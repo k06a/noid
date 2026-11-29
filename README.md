@@ -5,8 +5,12 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
 
 **Play: https://k06a.github.io/noid/**
 
-- Swipe anywhere to move the ship, hold **FIRE** to shoot (mouse / arrows / space on desktop).
-- Enemies and structures drop weapons and bonuses.
+- Swipe anywhere to move the ship (mouse / arrows on desktop). The field sizes itself to any screen.
+- Fire is automatic (tap FIRE or press F to toggle). Enemies and structures drop ammo types (arrows, rockets,
+  homing swarms, cluster shells, ricochet discs, laser, plasma, lightning, railgun, singularity bombs) and gun
+  upgrades: barrels ×2/×3/×5 and +1/+2/+3, fire rate ×2/×3/×5.
+- Black holes catch what flies past: bullets circle them, the ball swings round and peels away, and a dead-centre
+  hit tunnels straight through and comes out faster.
 - Space stations are built from modules: cut a module off from every reactor and it breaks away and blows.
 - Dyson spheres, asteroid belts, ringed planets, binary stars, black holes with real lensing.
 - Endless rounds: 3 generated waves, then a boss. Before each round pick 1 of 3 sectors

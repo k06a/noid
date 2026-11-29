@@ -1,9 +1,9 @@
 // ---------- the ship (paddle) and the balls ----------
-const P = { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false };
+const P = { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0 };
 let godMode = false, windX = 0;
 
 function resetPlayer() {
-  Object.assign(P, { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false });
+  Object.assign(P, { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0 });
 }
 const wideK = () => W / 180;                 // how much wider than the narrowest field we are
 const ballSpeed = () => (150 + min(80, (roundN - 1) * 5)) * D.ball * (P.fast > 0 ? 1.35 : 1) * pow(wideK(), .25);
@@ -18,7 +18,7 @@ function paddleFrame(dt) {
   P.vx = lerp(P.vx, (P.x - ox) / max(dt, .004), .4);
 }
 function paddleStep(dt) {
-  for (const k of ['inv', 'wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'squash', 'muz']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
+  for (const k of ['inv', 'wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'squash', 'muz', 'bmulT', 'rmulT']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
   const tw = 28 * pow(wideK(), .5) * D.pad * (P.wide > 0 ? 1.5 : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
 }
@@ -231,6 +231,8 @@ function drawPaddle() {
   const pc = SP.padC;
   g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, x - 4, ty - 2 - (P.muz > 0 ? 1 : 0), pc.w, pc.h);
   if (P.magnet > 0) { g.fillStyle = K[floor(timeNow * 8) % 2 ? 'r' : 'q']; g.fillRect(x - hw + 3, ty, 2 * hw - 6, 1); }
+  const nb = gunBarrels();
+  if (nb > 1) { g.fillStyle = K[P.bmulT > 0 ? 'n' : '7']; volley(nb, bx => g.fillRect(round(bx), ty - 1, 1, 1)); }
   if (P.jam > 0 && floor(timeNow * 6) % 2) text('×', x - 2, ty - 10, K.i);
   // thrusters
   const fl = floor(timeNow * 20) % 2;
@@ -264,5 +266,6 @@ function allBallsLost() {
   sfx('lost');
   hurtPlayer(25);
   P.inv = 1.4;
+  if (P.barrels > 1 && !godMode) { P.barrels--; popup(P.x, padY() - 22, T('lostBarrel'), K.i); }      // losing the ball costs a barrel
   if (!P.dead) later(.9, serveBall);
 }

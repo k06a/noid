@@ -52,7 +52,19 @@ function drawHud() {
   // weapon
   const w = P.wpn, id = w ? w.id : 'pulse';
   spr('i_' + id, hx + 3, by + 15);
-  text(T('w_' + id) + (w && w.lvl > 1 ? ' ' + '★'.repeat(w.lvl - 1) : ''), hx + 9, by + 12, K[WPN[id].col]);
+  const wn = T('w_' + id) + (w && w.lvl > 1 ? ' ' + '★'.repeat(w.lvl - 1) : '');
+  text(wn, hx + 9, by + 12, K[WPN[id].col]);
+  // gun read-out on the right: barrels and fire rate, with what is left of the timed boosts
+  let gx = hx + hw;
+  const gun = (lab, col, t, mx) => {
+    const tw = textW(lab);
+    text(lab, gx, by + 12, K[col], 2);
+    if (t > 0) bar(gx - tw, by + 10, tw, 1, t / mx, K[col], K['2']);
+    gx -= tw + 5;
+  };
+  if (P.rmulT > 0) gun('»' + P.rmul, 'i', P.rmulT, 10);
+  const nb = gunBarrels();
+  if (nb > 1) gun('×' + nb, P.bmulT > 0 ? 'm' : 'r', P.bmulT, 12);
   if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
   else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
   // timed effects, stacked above the console

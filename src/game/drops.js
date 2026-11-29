@@ -1,12 +1,17 @@
 // ---------- bonuses: fall out of enemies and structures, and yes, gravity bends them too ----------
 // c: w weapon, u utility, c cursed (only with the "glitch" modifier). w: weight.
 const DROPS = {
-  twin: { c: 'w', w: 10 }, spread: { c: 'w', w: 10 }, laser: { c: 'w', w: 7 }, missile: { c: 'w', w: 7 },
-  plasma: { c: 'w', w: 6 }, arc: { c: 'w', w: 6 }, rail: { c: 'w', w: 5 }, nova: { c: 'w', w: 3 },
+  arrow: { c: 'w', w: 9 }, rocket: { c: 'w', w: 8 }, swarm: { c: 'w', w: 7 }, cluster: { c: 'w', w: 5 }, rico: { c: 'w', w: 7 },
+  laser: { c: 'w', w: 6 }, plasma: { c: 'w', w: 5 }, arc: { c: 'w', w: 6 }, rail: { c: 'w', w: 5 }, nova: { c: 'w', w: 3 },
+  // gun upgrades. bx: barrels xN for a while, bp: +N barrels for the rest of the run, rx: fire rate xN for a while
+  bx2: { c: 'g', w: 7, k: 'bx', n: 2 }, bx3: { c: 'g', w: 4, k: 'bx', n: 3 }, bx5: { c: 'g', w: 1.5, k: 'bx', n: 5 },
+  bp1: { c: 'g', w: 8, k: 'bp', n: 1 }, bp2: { c: 'g', w: 4, k: 'bp', n: 2 }, bp3: { c: 'g', w: 1.5, k: 'bp', n: 3 },
+  rx2: { c: 'g', w: 7, k: 'rx', n: 2 }, rx3: { c: 'g', w: 4, k: 'rx', n: 3 }, rx5: { c: 'g', w: 1.5, k: 'rx', n: 5 },
   multi: { c: 'u', w: 11 }, wide: { c: 'u', w: 8 }, magnet: { c: 'u', w: 4 }, fire: { c: 'u', w: 6 },
   shield: { c: 'u', w: 7 }, repair: { c: 'u', w: 6 }, slow: { c: 'u', w: 4 }, x2: { c: 'u', w: 5 },
   shrink: { c: 'c', w: 1 }, fast: { c: 'c', w: 1 }, drain: { c: 'c', w: 1 }, jam: { c: 'c', w: 1 },
 };
+const MAX_PERM_BARRELS = 7, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
 const DROP_IDS = Object.keys(DROPS);
 let dropMeter = 0, dropNeed = .6;
 
@@ -20,6 +25,7 @@ function pickDrop() {
     let w = d.w;
     if (id == 'repair') w *= P.hp < 50 ? 3 : P.hp > 90 ? .3 : 1;
     if (id == 'multi' && balls.length > 5) w *= .2;
+    if (d.k == 'bp' && P.barrels >= MAX_PERM_BARRELS) continue;
     if (drops.some(o => o.id == id)) w *= .15;
     pool.push([id, w]); tot += w;
   }
@@ -31,7 +37,7 @@ function pickDrop() {
 function maybeDrop(x, y, p) {
   dropMeter += p * D.drop;
   if (dropMeter < dropNeed) return;
-  dropMeter = 0; dropNeed = rnd(.75, 1.3);
+  dropMeter = 0; dropNeed = rnd(.5, .95);
   spawnDrop(x, y, pickDrop());
 }
 function spawnDrop(x, y, id) {
@@ -55,9 +61,20 @@ function dropsStep(dt) {
 }
 function collect(d) {
   const id = d.id, cat = DROPS[id].c, y = padY() - 14;
-  ringFx(P.x, padY(), 4, 80, .25, K[cat == 'w' ? 'n' : cat == 'u' ? 'b' : '6']);
-  glowFx(P.x, padY(), 16, K[cat == 'w' ? 'm' : cat == 'u' ? 'a' : '5'], .3);
+  ringFx(P.x, padY(), 4, 80, .25, K[cat == 'w' || cat == 'g' ? 'n' : cat == 'u' ? 'b' : '6']);
+  glowFx(P.x, padY(), 16, K[cat == 'w' || cat == 'g' ? 'm' : cat == 'u' ? 'a' : '5'], .3);
   score += 25;
+  if (cat == 'g') {
+    const u = DROPS[id];
+    if (u.k == 'bp') P.barrels = min(MAX_PERM_BARRELS, P.barrels + u.n);
+    else {                                           // timed: a weaker pickup tops up the stronger one already running
+      const m = u.k == 'bx' ? 'bmul' : 'rmul', t = m + 'T', dur = u.k == 'bx' ? 12 : 10;
+      if (P[t] > 0 && P[m] >= u.n) P[t] = min(30, P[t] + dur / 2); else { P[m] = u.n; P[t] = dur; }
+    }
+    popup(P.x, y, T('g_' + u.k) + u.n, K[GUN_COL[u.k]]);
+    sfx('wpn', u.k == 'rx' ? 1.3 : 1); ringFx(P.x, padY(), 6, 110, .3, K[GUN_COL[u.k]], 1);
+    return;
+  }
   if (cat == 'w') {
     giveWeapon(id);
     popup(P.x, y, T('w_' + id) + (P.wpn.lvl > 1 ? ' ' + '★'.repeat(P.wpn.lvl) : ''), K.n);
@@ -84,8 +101,15 @@ function collect(d) {
 }
 function drawDrops() {
   for (const d of drops) {
-    const cat = DROPS[d.id].c, x = d.x, y = d.y + sin(d.t * 6) * 1;
-    spr(cat == 'w' ? 'chipW' : cat == 'u' ? 'chipU' : 'chipC', x, y, floor(d.t * 5) % 2);
+    const u = DROPS[d.id], cat = u.c, x = d.x, y = d.y + sin(d.t * 6) * 1, bl = floor(d.t * 5) % 2;
+    if (cat == 'g') {                                // gun upgrade: a wide plate with what it does written on it
+      const col = K[GUN_COL[u.k]];
+      panel(x - 8, y - 6, 17, 12, bl ? K['7'] : col, K['1']);
+      text(GUN_SIGN[u.k] + u.n, x + .5, y - 4, bl ? K.o : col, 1);
+      glow(x, y, 7, col, .6);
+      continue;
+    }
+    spr(cat == 'w' ? 'chipW' : cat == 'u' ? 'chipU' : 'chipC', x, y, bl);
     spr(cat == 'c' ? 'i_skull' : 'i_' + d.id, x, y);
     glow(x, y, 6, K[cat == 'w' ? 'l' : cat == 'u' ? '9' : '4'], .6);
   }

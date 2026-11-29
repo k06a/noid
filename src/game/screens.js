@@ -1,5 +1,5 @@
 // ---------- screens: play, sector choice, round summary, game over ----------
-let paused = false, slowMo = 1;
+let paused = false, slowMo = 1, shotTick = 0;
 
 function worldStep(dt) {
   runTimers(dt);
@@ -13,7 +13,8 @@ function worldStep(dt) {
   paddleStep(dt);
   fireStep(dt);
   for (let i = 0; i < balls.length; i++) if (!balls[i].dead) ballStep(balls[i], dt);
-  shotsStep(dt); eshotsStep(dt); dropsStep(dt); loosePartsStep(dt);
+  if (shotTick ^= 1) { shotsStep(dt * 2); eshotsStep(dt * 2); }      // bullets tick at 60 Hz: twice the budget for twice the bullets
+  dropsStep(dt); loosePartsStep(dt);
   prune(balls); prune(shots); prune(eshots); prune(foes); prune(solids); prune(bodies); prune(drops); prune(stations); prune(orbits); prune(formations);
   if (!balls.length && !P.serving && !P.dead) allBallsLost();
 }

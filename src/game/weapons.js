@@ -1,17 +1,23 @@
 // ---------- weapons: everything that leaves the ship is bent by gravity ----------
-// ammo: shots (or beam "fuel"); picking the same weapon again raises its level (max 3)
+// The gun has BARRELS (permanent +N pickups, timed xN multipliers) and a fire-RATE multiplier;
+// the ammo type decides what each barrel throws. Picking the same ammo again raises its level (max 3).
 const WPN = {
   pulse: { cd: .26, col: 'b' },
-  twin: { ammo: 110, cd: .1, col: 'n' },
-  spread: { ammo: 40, cd: .3, col: 'm' },
+  arrow: { ammo: 70, cd: .22, col: 'n' },      // fast, pierce several targets
+  rocket: { ammo: 22, cd: .42, col: 'j' },     // accelerate, explode
+  swarm: { ammo: 26, cd: .34, col: 'm' },      // small homing missiles
+  cluster: { ammo: 12, cd: .7, col: 'o' },     // bursts into a ring of arrows
+  rico: { ammo: 40, cd: .3, col: 'f' },        // bounces off walls and targets
   laser: { ammo: 100, col: 'i' },
-  missile: { ammo: 16, cd: .36, col: 'j' },
   plasma: { ammo: 14, cd: .48, col: 'b' },
   arc: { ammo: 34, cd: .25, col: 'f' },
   rail: { ammo: 8, cd: .75, col: 'e' },
   nova: { ammo: 3, cd: 1.3, col: '6' },
 };
+const MAX_BARRELS = 12, MAX_SHOTS = 230, SHOT_VOID = {};
 const railTrails = [];
+const gunBarrels = () => min(MAX_BARRELS, P.barrels * (P.bmulT > 0 ? P.bmul : 1));
+const gunRate = () => P.rmulT > 0 ? P.rmul : 1;
 
 function giveWeapon(id) {
   const w = P.wpn;
@@ -21,10 +27,17 @@ function giveWeapon(id) {
   P.wpn.max = P.wpn.ammo;
   P.cd = min(P.cd, .15);
 }
+function endWeapon() { P.wpn = null; popup(P.x, padY() - 14, T('w_pulse'), K.b); }
 function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
-  const s = { k, x, y, vx, vy, dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy) };
+  if (shots.length >= MAX_SHOTS) return SHOT_VOID;         // hard cap: spectacle must never cost frames
+  const s = { k, x, y, vx, vy, dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy), pc: 0, b: 0, n: 0 };
   shots.push(s);
   return s;
+}
+// n barrels spread along the ship and fanned out a little; fn(x, angle from straight up)
+function volley(n, fn) {
+  const w = min(P.w - 8, (n - 1) * 5), fan = min(.5, .055 * (n - 1));
+  for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) - .5 : 0; fn(P.x + t * w, t * fan); }
 }
 
 function fireStep(dt) {
@@ -34,29 +47,38 @@ function fireStep(dt) {
   if (inp.fire && launchAll()) P.cd = max(P.cd, .12);
   if (!autoFire && !inp.fire) return;
   if (P.jam > 0) return;
-  const w = P.wpn, id = w ? w.id : 'pulse', L = w ? w.lvl : 1, x = P.x, y = padY() - 6;
-  if (id == 'laser') { P.beam = { lvl: L }; w.ammo -= dt * 15; P.muz = .05; if (w.ammo <= 0) P.wpn = null; return; }
+  const w = P.wpn, id = w ? w.id : 'pulse', L = w ? w.lvl : 1, y = padY() - 6, n = gunBarrels(), rt = gunRate();
+  if (id == 'laser') {
+    P.beam = { lvl: L, n: min(3, ceil(n / 2)), k: 1 + .3 * (rt - 1), pts: [] };
+    w.ammo -= dt * 15; P.muz = .05;
+    if (w.ammo <= 0) endWeapon();
+    return;
+  }
   if (P.cd > 0) return;
-  P.cd = WPN[id].cd; P.muz = .07;
-  if (id == 'pulse') { shot('p', x, y, 0, -270, 1); sfx('shot'); }
-  else if (id == 'twin') {
-    shot('t', x - 5, y, 0, -330, 1); shot('t', x + 5, y, 0, -330, 1);
-    if (L > 1) shot('t', x, y - 2, 0, -330, L - 1);
-    sfx('twin');
-  } else if (id == 'spread') {
-    const n = 3 + L * 2;
-    for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .13; shot('s', x, y, sin(a) * 250, -cos(a) * 250, 1, 1.5, 1.6); }
-    sfx('spread');
-  } else if (id == 'missile') {
-    for (let i = 0; i < L; i++) { const s = shot('m', x + (i - (L - 1) / 2) * 8, y, (i - (L - 1) / 2) * 40 + rnd(-10, 10), -90, 6, 2, 5); s.tt = i * .05; }
+  P.cd = WPN[id].cd / rt; P.muz = .07;
+  if (id == 'pulse') { volley(n, (x, a) => shot('p', x, y, sin(a) * 270, -cos(a) * 270, 1)); sfx('shot'); }
+  else if (id == 'arrow') {
+    volley(n, (x, a) => { const s = shot('a', x, y, sin(a) * 380, -cos(a) * 380, 1, 1.5, 1.6); s.pc = 1 + L; s.hit = new Set(); });
+    sfx('arrow');
+  } else if (id == 'rocket') {
+    volley(min(6, ceil(n / 2)), (x, a) => shot('r', x, y, sin(a) * 70, -cos(a) * 70, 3 + L, 2, 3));
     sfx('missile');
+  } else if (id == 'swarm') {
+    volley(min(6, n), (x, a) => { shot('m', x, y, sin(a * 3) * 90 + rnd(-12, 12), -80, 1 + L, 2, 4.5).tt = rnd(.1); });
+    sfx('missile', 1.3);
+  } else if (id == 'cluster') {
+    volley(min(4, ceil(n / 3)), (x, a) => { shot('c', x, y, sin(a) * 170, -cos(a) * 170, 0, 2.5, rnd(.5, .62)).n = 6 + L * 2; });
+    sfx('plasma', 1.4);
+  } else if (id == 'rico') {
+    volley(min(6, n), (x, a) => { shot('k', x, y, sin(a * 2.2) * 250, -cos(a * 2.2) * 250, 1, 2, 5).b = 3 + L; });
+    sfx('rico');
   } else if (id == 'plasma') {
-    const s = shot('o', x, y - 2, 0, -150, 3 + L * 2, 4, 5); s.pierce = true; s.hit = new Set();
+    volley(min(4, ceil(n / 3)), (x, a) => { const s = shot('o', x, y - 2, sin(a) * 150, -cos(a) * 150, 3 + L * 2, 4, 5); s.pierce = true; s.hit = new Set(); });
     sfx('plasma');
-  } else if (id == 'arc') { fireArc(x, y, L); sfx('arc'); }
-  else if (id == 'rail') { fireRail(x, y, L); }
-  else if (id == 'nova') { shot('n', x, y, 0, -130, 0, 3, 1.1); sfx('nova'); }
-  if (w && --w.ammo <= 0) { P.wpn = null; popup(P.x, padY() - 14, T('w_pulse'), K.b); }
+  } else if (id == 'arc') { fireArc(P.x, y, L + (n >> 1)); sfx('arc'); }
+  else if (id == 'rail') { const k = min(3, ceil(n / 2)); for (let i = 0; i < k; i++) fireRail(P.x + (i - (k - 1) / 2) * 9, y, L); }
+  else if (id == 'nova') { shot('n', P.x, y, 0, -130, 0, 3, 1.1); sfx('nova'); }
+  if (w && --w.ammo <= 0) endWeapon();
 }
 
 // march a "photon" up from the ship; gravity bends it. cb(x,y) returns true to stop.
@@ -78,40 +100,45 @@ function holeAt(x, y) {
   for (const h of bodies) if ((h.kind == 'hole' || h.kind == 'nova') && h.gk > .2 && (x - h.x) ** 2 + (y - h.y) ** 2 < h.r * h.r) return true;
   return false;
 }
-// laser: runs once per rendered frame while the button is held
+// laser: runs once per rendered frame while firing; one beam per pair of barrels (up to 3)
 function beamFrame(dt) {
   const B = P.beam;
   if (!B) return;
-  const dps = 13 + B.lvl * 6;
-  let left = B.lvl >= 3 ? 2 : 1, last = null;
-  B.pts = trace(P.x, padY() - 6, 330, 430, (x, y) => {
-    if (holeAt(x, y)) return true;
-    for (let i = 0; i < solids.length; i++) {
-      const s = solids[i];
-      if (s.dead || s.ghost || s == last || !hitTest(x, y, 1, s)) continue;
-      damage(s, dps * dt, P);
-      if (chance(.5)) part(x, y, rnd(-50, 50), rnd(-50, 50), rnd(.15, .35), '7jihg', 1, 0, 2);
-      last = s;
-      if (s.inv || --left <= 0) return true;
-    }
-    return false;
-  });
+  const dps = (13 + B.lvl * 6) * B.k;
+  B.pts = [];
+  for (let j = 0; j < B.n; j++) {
+    let left = B.lvl >= 3 ? 2 : 1, last = null;
+    B.pts.push(trace(P.x + (j - (B.n - 1) / 2) * 8, padY() - 6, 330, 430, (x, y) => {
+      if (holeAt(x, y)) return true;
+      for (let i = 0; i < solids.length; i++) {
+        const s = solids[i];
+        if (s.dead || s.ghost || s == last || !hitTest(x, y, 1, s)) continue;
+        damage(s, dps * dt, P);
+        if (chance(.5)) part(x, y, rnd(-50, 50), rnd(-50, 50), rnd(.15, .35), '7jihg', 1, 0, 2);
+        last = s;
+        if (s.inv || --left <= 0) return true;
+      }
+      return false;
+    }));
+  }
   sfx('laser');
 }
 function drawBeam() {
   const B = P.beam;
-  if (!B || !B.pts) return;
-  const p = B.pts, fl = floor(timeNow * 40) % 2;
-  for (let i = 2; i < p.length; i += 2) {
-    const x = round(p[i]), y = round(p[i + 1]);
-    g.fillStyle = K[fl ? 'i' : 'j']; g.fillRect(x - 1, y - 1, 3, 3);
-    gg.fillStyle = K.i; gg.fillRect(x - 2, y - 1, 5, 3);
+  if (!B) return;
+  const fl = floor(timeNow * 40) % 2;
+  for (const p of B.pts) {
+    for (let i = 2; i < p.length; i += 2) {
+      const x = round(p[i]), y = round(p[i + 1]);
+      g.fillStyle = K[fl ? 'i' : 'j']; g.fillRect(x - 1, y - 1, 3, 3);
+      gg.fillStyle = K.i; gg.fillRect(x - 2, y - 1, 5, 3);
+    }
+    g.fillStyle = K['7'];
+    for (let i = 2; i < p.length; i += 2) g.fillRect(round(p[i]), round(p[i + 1]) - 1, 1, 3);
+    const n = p.length;
+    glow(p[n - 2], p[n - 1], 5, K.i, .9);
+    disc(p[n - 2], p[n - 1], 2, K['7']);
   }
-  g.fillStyle = K['7'];
-  for (let i = 2; i < p.length; i += 2) g.fillRect(round(p[i]), round(p[i + 1]) - 1, 1, 3);
-  const n = p.length;
-  glow(p[n - 2], p[n - 1], 5, K.i, .9);
-  disc(p[n - 2], p[n - 1], 2, K['7']);
 }
 function fireRail(x, y, L) {
   const hit = new Set();
@@ -168,20 +195,33 @@ function novaStep(b, dt) {
     boom(b.x, b.y, 3.5, '7654321'); shock(b.x, b.y, 1.2, 190);
   }
 }
+// a cluster shell opens into a ring of piercing arrows
+function clusterBurst(s) {
+  const a0 = rnd(TAU);
+  for (let i = 0; i < s.n; i++) {
+    const a = a0 + i * TAU / s.n, q = shot('a', s.x, s.y, cos(a) * 300, sin(a) * 300, 1, 1.5, .8);
+    q.pc = 1; q.hit = new Set();
+  }
+  boom(s.x, s.y, 1.6, '7onml', true); ringFx(s.x, s.y, 2, 120, .22, K.o); sfx('spread');
+}
+function shotExpire(s) {
+  if (s.k == 'n') detonateNova(s.x, s.y);
+  else if (s.k == 'm') { blast(s.x, s.y, 9, 1, P); boom(s.x, s.y, 1, '7nml', true); }
+  else if (s.k == 'r') { blast(s.x, s.y, 14, 2, P); boom(s.x, s.y, 1.6, '7jihg'); }
+  else if (s.k == 'c') clusterBurst(s);
+}
 
 function shotsStep(dt) {
   for (const s of shots) {
+    if (s.dead) continue;
     s.t += dt;
-    if ((s.life -= dt) <= 0) {
-      s.dead = true;
-      if (s.k == 'n') detonateNova(s.x, s.y); else if (s.k == 'm') { blast(s.x, s.y, 13, 2, P); boom(s.x, s.y, 1.5, '7jihg'); }
-      continue;
-    }
+    if ((s.life -= dt) <= 0) { s.dead = true; shotExpire(s); continue; }
+    const k = s.k;
     grav(s.x, s.y);
-    const gk = s.k == 'n' ? .3 : 1;
+    const gk = k == 'n' ? .3 : 1;
     s.vx += GX * dt * gk; s.vy += GY * dt * gk;
-    if (s.k != 'n' && holeCapture(s, dt) && s.life < 1.2) s.life += dt * .5;      // orbiting bullets linger a little
-    if (s.k == 'm') {                                   // homing missile
+    if (k != 'n' && holeCapture(s, dt) && s.life < 1.2) s.life += dt * .5;      // orbiting bullets linger a little
+    if (k == 'm') {                                     // homing
       if ((s.tt -= dt) <= 0) { s.tt = .15; s.tg = nearestTarget(s.x, s.y - 30, 150); }
       const tg = s.tg;
       let ax = 0, ay = -1;
@@ -189,23 +229,43 @@ function shotsStep(dt) {
       s.vx += ax * 620 * dt; s.vy += ay * 620 * dt;
       const sp = hypot(s.vx, s.vy);
       if (sp > 210) { s.vx *= 210 / sp; s.vy *= 210 / sp; }
-      if (chance(.5)) part(s.x, s.y, -s.vx * .2 + rnd(-8, 8), -s.vy * .2 + rnd(-8, 8), rnd(.2, .5), 'onmts3', 1, 0, 1);
+      if (chance(.3)) part(s.x, s.y, -s.vx * .2 + rnd(-8, 8), -s.vy * .2 + rnd(-8, 8), rnd(.2, .4), 'onmts3', 1, 0, 1);
+    } else if (k == 'r') {                              // rocket: keeps accelerating along its heading
+      const sp = hypot(s.vx, s.vy) || 1, ns = min(430, sp + 620 * dt);
+      s.vx *= ns / sp; s.vy *= ns / sp; s.v0 = ns;
+      if (chance(.35)) part(s.x, s.y, -s.vx * .1 + rnd(-10, 10), -s.vy * .1 + rnd(-10, 10), rnd(.2, .45), '7nmlts', 1, 0, 1);
+    } else if (k == 'c') {
+      const d = 1 - min(1, dt * 1.5); s.vx *= d; s.vy *= d;
     }
     s.x += s.vx * dt; s.y += s.vy * dt;
+    if (k == 'k') {                                     // ricochet: walls throw it back
+      if (s.x < 2 || s.x > W - 2) { s.vx = s.x < 2 ? abs(s.vx) : -abs(s.vx); s.b--; }
+      if (s.y < TOPY + 2) { s.vy = abs(s.vy); s.b--; }
+      if (s.b < 0) { s.dead = true; continue; }
+    }
     if (s.x < -6 || s.x > W + 6 || s.y < TOPY - 4 || s.y > H + 6) { s.dead = true; continue; }
     if (holeAt(s.x, s.y)) { s.dead = true; part(s.x, s.y, 0, 0, .2, '7n', 1); continue; }
-    if (s.k == 'o') for (const e of eshots) { const dx = e.x - s.x, dy = e.y - s.y; if (dx * dx + dy * dy < 36) { e.dead = true; part(e.x, e.y, 0, 0, .2, 'fb9', 1); } }
+    if (k == 'o') for (const e of eshots) { const dx = e.x - s.x, dy = e.y - s.y; if (dx * dx + dy * dy < 36) { e.dead = true; part(e.x, e.y, 0, 0, .2, 'fb9', 1); } }
     for (let i = 0; i < solids.length; i++) {
       const o = solids[i];
       if (o.dead || o.ghost || !hitTest(s.x, s.y, s.r, o)) continue;
       if (s.hit) { if (s.hit.has(o)) continue; s.hit.add(o); }
-      if (s.k == 'n') { s.dead = true; detonateNova(s.x, s.y); break; }
-      if (o.mir && !o.inv && (s.k == 'p' || s.k == 't' || s.k == 's')) {          // mirror plating throws bullets back
+      if (k == 'n' || k == 'c') { s.dead = true; shotExpire(s); break; }
+      if (o.mir && !o.inv && (k == 'p' || k == 'a' || k == 'k')) {            // mirror plating throws bullets back
         s.dead = true; eshot(s.x, s.y, s.vx * .25 + rnd(-15, 15), 80, 1); sfx('zap'); o.flash = .08; break;
       }
+      const nx = CNX, ny = CNY;
       damage(o, s.dmg, P);
-      if (s.k == 'm') { blast(s.x, s.y, 13, 2, P); boom(s.x, s.y, 1.5, '7jihg'); }
-      else part(s.x, s.y, rnd(-30, 30), rnd(10, 50), .2, '7' + WPN[s.k == 'p' ? 'pulse' : s.k == 't' ? 'twin' : s.k == 's' ? 'spread' : 'plasma'].col, 1);
+      if (k == 'm' || k == 'r') { s.dead = true; shotExpire(s); break; }
+      part(s.x, s.y, rnd(-30, 30), rnd(10, 50), .2, k == 'a' ? '7nm' : k == 'k' ? '7fe' : '7ba', 1);
+      if (k == 'k') {
+        const dn = s.vx * nx + s.vy * ny;
+        if (dn < 0) { s.vx -= 2 * dn * nx; s.vy -= 2 * dn * ny; }
+        s.x += nx * 2; s.y += ny * 2;
+        if (--s.b < 0) s.dead = true;
+        break;
+      }
+      if (k == 'a') { if (o.inv || --s.pc < 0) { s.dead = true; break; } continue; }
       if (!s.pierce || o.inv) { s.dead = true; break; }
     }
   }
@@ -213,22 +273,39 @@ function shotsStep(dt) {
   prune(railTrails);
 }
 function drawShots() {
+  const many = shots.length > 120;                      // crowded sky: cheaper strokes, no per-bullet glow
   for (const s of shots) {
-    const x = round(s.x), y = round(s.y);
-    if (s.k == 'p' || s.k == 't') {                    // a streak laid along the bullet's heading: it leans as gravity turns it
-      const sp = hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, tw = s.k == 't';
-      line(x - ux * 4, y - uy * 4, x - ux * 2, y - uy * 2, K[tw ? 'm' : 'a']);
-      line(x - ux * 1.5, y - uy * 1.5, x + ux * 2, y + uy * 2, K[tw ? 'o' : 'f']);
-      gg.globalAlpha = .8; line(x - ux * 4, y - uy * 4, x + ux * 2, y + uy * 2, K[tw ? 'm' : 'a'], gg); gg.globalAlpha = 1;
-    }
-    else if (s.k == 's') { g.fillStyle = K.n; g.fillRect(x - 1, y - 1, 2, 2); glowRect(x - 1, y - 1, 3, 3, K.m, .7); }
-    else if (s.k == 'm') {
-      const a = atan2(s.vy, s.vx), cx = cos(a), sy = sin(a);
-      g.fillStyle = K.v; g.fillRect(x - 1, y - 1, 3, 3);
-      g.fillStyle = K.i; g.fillRect(round(x + cx * 2), round(y + sy * 2), 1, 1);
-      g.fillStyle = K.n; g.fillRect(round(x - cx * 2.5), round(y - sy * 2.5), 1, 1);
-      glow(x - cx * 3, y - sy * 3, 2, K.m, .8);
-    } else if (s.k == 'o') {
+    const x = round(s.x), y = round(s.y), k = s.k;
+    if (k == 'p' || k == 'a' || k == 'r' || k == 'm') {  // streaks laid along the heading: they lean as gravity turns them
+      const sp = hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp;
+      if (k == 'p') {
+        line(x - ux * 4, y - uy * 4, x - ux * 2, y - uy * 2, K.a);
+        line(x - ux * 1.5, y - uy * 1.5, x + ux * 2, y + uy * 2, K.f);
+        if (!many) { gg.globalAlpha = .8; line(x - ux * 4, y - uy * 4, x + ux * 2, y + uy * 2, K.a, gg); gg.globalAlpha = 1; }
+      } else if (k == 'a') {
+        line(x - ux * 5, y - uy * 5, x + ux * 3, y + uy * 3, K.n);
+        g.fillStyle = K['7']; g.fillRect(round(x + ux * 4), round(y + uy * 4), 1, 1);
+        g.fillStyle = K.m;
+        g.fillRect(round(x - ux * 5 - uy * 1.5), round(y - uy * 5 + ux * 1.5), 1, 1); g.fillRect(round(x - ux * 5 + uy * 1.5), round(y - uy * 5 - ux * 1.5), 1, 1);
+        g.fillRect(round(x + ux * 2 - uy * 1.5), round(y + uy * 2 + ux * 1.5), 1, 1); g.fillRect(round(x + ux * 2 + uy * 1.5), round(y + uy * 2 - ux * 1.5), 1, 1);
+        if (!many) { gg.globalAlpha = .7; line(x - ux * 4, y - uy * 4, x + ux * 4, y + uy * 4, K.m, gg); gg.globalAlpha = 1; }
+      } else {
+        const big = k == 'r';
+        line(x - ux * (big ? 4 : 2), y - uy * (big ? 4 : 2), x + ux * 2, y + uy * 2, K.v);
+        if (big) line(x - ux * 4 + uy, y - uy * 4 - ux, x + ux + uy, y + uy - ux, K.u);
+        g.fillStyle = K.i; g.fillRect(round(x + ux * 3), round(y + uy * 3), 1, 1);
+        g.fillStyle = K.n; g.fillRect(round(x - ux * (big ? 5.5 : 3.5)), round(y - uy * (big ? 5.5 : 3.5)), 1, 1);
+        glow(x - ux * 4, y - uy * 4, big ? 3 : 2, K.m, .8);
+      }
+    } else if (k == 'k') {
+      const w = floor(s.t * 18) % 2;
+      g.fillStyle = K.e; g.fillRect(x - 2, y - 2, 4, 4);
+      g.fillStyle = K[w ? '7' : 'f']; if (w) { g.fillRect(x - 2, y - 1, 4, 2); } else g.fillRect(x - 1, y - 2, 2, 4);
+      if (!many) glowRect(x - 3, y - 3, 6, 6, K.e, .7);
+    } else if (k == 'c') {
+      disc(x, y, 2, K.o); g.fillStyle = K[floor(s.t * 20) % 2 ? 'i' : 'm']; g.fillRect(x - 1, y - 1, 2, 2);
+      glow(x, y, 5, K.n, .8);
+    } else if (k == 'o') {
       const w = floor(s.t * 14) % 2;
       disc(x, y, 4, K.a); disc(x, y, 3, K.b); disc(x - 1, y - 1, 1 + w, K['7']);
       glow(x, y, 8, K.a, .7);

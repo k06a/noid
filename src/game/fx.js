@@ -31,6 +31,7 @@ function ringFx(x, y, r0, vr, life, col = K.o, thick = 0) { ringsFx.push({ x, y,
 function glowFx(x, y, r, col, life) { glows.push({ x, y, r, c: col, l: life, m: life }); }
 function popup(x, y, txt, col = K.n, big = 0) {
   if (pops.length > 14) pops.shift();
+  for (const p of pops) if (abs(p.y - y) < 8 && abs(p.x - x) < 70) y = p.y - 9;      // never print two lines on top of each other
   pops.push({ x: clamp(x, 22, W - 22), y, txt, c: col, l: big ? 1.5 : .9, m: big ? 1.5 : .9, big });
 }
 function bolt(pts, col = K.f, life = .13) { bolts.push({ pts, c: col, l: life }); }
