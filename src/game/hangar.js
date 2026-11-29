@@ -2,12 +2,33 @@
 // Ships differ in hull, gun and — above all — in how many artifact slots they have.
 // Artifacts come out of boss capsules; each carries one to three stats that can be compared.
 const SHIPS = [
-  { n: ['VANGUARD', 'АВАНГАРД'], d: ['BALANCED ALL-ROUNDER', 'УНИВЕРСАЛ БЕЗ СЛАБЫХ МЕСТ'], hull: 100, wide: 1, rate: 1, dmg: 1, slots: 3, barrels: 1, need: 0 },
-  { n: ['LANCER', 'УЛАН'], d: ['FAST GUNS, THIN HULL', 'БЫСТРЫЕ ПУШКИ, ТОНКИЙ КОРПУС'], hull: 70, wide: .85, rate: 1.3, dmg: 1.15, slots: 3, barrels: 1, need: 1 },
-  { n: ['BASTION', 'БАСТИОН'], d: ['WIDE, TOUGH, TWO BARRELS', 'ШИРОКИЙ, КРЕПКИЙ, ДВА СТВОЛА'], hull: 160, wide: 1.25, rate: .85, dmg: 1, slots: 2, barrels: 2, need: 3 },
-  { n: ['ARTIFICER', 'АРТИФЕКТОР'], d: ['FIVE ARTIFACT SLOTS', 'ПЯТЬ СЛОТОВ ДЛЯ АРТЕФАКТОВ'], hull: 90, wide: 1, rate: 1, dmg: .9, slots: 5, barrels: 1, need: 5 },
+  { n: ['VANGUARD', 'АВАНГАРД'], d: ['BALANCED ALL-ROUNDER', 'УНИВЕРСАЛ БЕЗ СЛАБЫХ МЕСТ'], hull: 100, wide: 1, rate: 1, dmg: 1, slots: 3, barrels: 1, need: 0, c: 'b' },
+  { n: ['LANCER', 'УЛАН'], d: ['FAST GUNS, THIN HULL', 'БЫСТРЫЕ ПУШКИ, ТОНКИЙ КОРПУС'], hull: 70, wide: .85, rate: 1.3, dmg: 1.15, slots: 3, barrels: 1, need: 1, c: 'j', m: '9g ah bi fj' },
+  { n: ['BASTION', 'БАСТИОН'], d: ['WIDE, TOUGH, TWO BARRELS', 'ШИРОКИЙ, КРЕПКИЙ, ДВА СТВОЛА'], hull: 160, wide: 1.25, rate: .85, dmg: 1, slots: 2, barrels: 2, need: 3, c: 'n', m: '9k al bm fn' },
+  { n: ['ARTIFICER', 'АРТИФЕКТОР'], d: ['FIVE ARTIFACT SLOTS', 'ПЯТЬ СЛОТОВ ДЛЯ АРТЕФАКТОВ'], hull: 90, wide: 1, rate: 1, dmg: .9, slots: 5, barrels: 1, need: 5, c: '6', m: '94 a5 b6 f7' },
+  { n: ['HORNET', 'ШЕРШЕНЬ'], d: ['RAPID FIRE, NARROW', 'ШКВАЛЬНЫЙ ОГОНЬ, УЗКИЙ'], hull: 60, wide: .8, rate: 1.55, dmg: .9, slots: 3, barrels: 1, need: 7, c: 'r', m: '9p aq br fr' },
+  { n: ['WARDEN', 'СТРАЖ'], d: ['A WALL WITH A GUN', 'СТЕНА С ПУШКОЙ'], hull: 220, wide: 1.35, rate: .75, dmg: 1.1, slots: 2, barrels: 1, need: 9, c: 'u', m: '9s at bu fv' },
+  { n: ['HYDRA', 'ГИДРА'], d: ['THREE LIGHT BARRELS', 'ТРИ ЛЁГКИХ СТВОЛА'], hull: 100, wide: 1.1, rate: .85, dmg: .8, slots: 3, barrels: 3, need: 12, c: 'm', m: '9g al bm fn' },
+  { n: ['RAZOR', 'БРИТВА'], d: ['HEAVY HITS, THIN HULL', 'ТЯЖЁЛЫЙ УДАР, ТОНКИЙ КОРПУС'], hull: 75, wide: .9, rate: .9, dmg: 1.5, slots: 3, barrels: 1, need: 15, c: 'e', m: '9c ad be ff' },
+  { n: ['ORACLE', 'ОРАКУЛ'], d: ['SIX ARTIFACT SLOTS', 'ШЕСТЬ СЛОТОВ ДЛЯ АРТЕФАКТОВ'], hull: 85, wide: 1, rate: .95, dmg: .85, slots: 6, barrels: 1, need: 18, c: 'o', m: '9l am bn fo' },
+  { n: ['TITAN', 'ТИТАН'], d: ['HUGE, TOUGH, TWO BARRELS', 'ОГРОМНЫЙ, КРЕПКИЙ, ДВА СТВОЛА'], hull: 260, wide: 1.45, rate: .9, dmg: 1.2, slots: 3, barrels: 2, need: 22, c: '5', m: '9c a4 b5 f6' },
+  { n: ['PHANTOM', 'ФАНТОМ'], d: ['FAST AND DEADLY', 'БЫСТРЫЙ И СМЕРТОНОСНЫЙ'], hull: 90, wide: 1.05, rate: 1.35, dmg: 1.3, slots: 4, barrels: 2, need: 26, c: 'i', m: '93 a5 bi fj' },
+  { n: ['ZENITH', 'ЗЕНИТ'], d: ['THE BEST OF EVERYTHING', 'ЛУЧШЕЕ ВО ВСЁМ'], hull: 150, wide: 1.2, rate: 1.25, dmg: 1.25, slots: 5, barrels: 3, need: 30, c: '7', m: '95 a6 b7 fo' },
 ];
-for (const [i, m] of [[1, '9g ah bi fj'], [2, '9k al bm fn'], [3, '94 a5 b6 f7']]) for (const n of ['padCap', 'padM', 'padC']) recolor(n + i, n, m);
+defSprites(`
+#lock
+.sss.
+s...s
+s...s
+nnnnn
+nmkmn
+nmmmn
+nnnnn
+`);
+SHIPS.forEach((s, i) => { if (s.m) for (const n of ['padCap', 'padM', 'padC']) recolor(n + i, n, s.m); });
+// the list opens gradually: every open ship, the next locked one in full, the one after as a silhouette
+const SHIP_AHEAD = 2;
+const shipsShown = () => { let i = 0; while (i < SHIPS.length && shipOpen(i)) i++; return min(SHIPS.length, i + SHIP_AHEAD); };
 
 // rarity tiers, shared by capsules and artifacts. k: text colour, g: glow, ramp: particles
 const RAR = [
@@ -122,27 +143,32 @@ SCR.hangar = {
     const seen = h => y + h > top && y < bot;
     text(T('shipsHdr'), ox + 2, y, K['5']); y += 10;
     // ---- ships ----
-    for (let i = 0; i < SHIPS.length; i++) {
-      const s = SHIPS[i], op = shipOpen(i), sel = i == si, h = 24;
+    const shown = shipsShown();
+    for (let i = 0; i < shown; i++) {
+      // open ships in full; the first locked one dimmed with a lock; the one after it only as a silhouette
+      const s = SHIPS[i], op = shipOpen(i), fog = !op && i > 0 && !shipOpen(i - 1), sel = i == si, h = 20;
       if (seen(h)) {
-        const col = K[['b', 'j', 'n', '6'][i]], sl = shipSlots(i), sx = i || '', hw = round(14 * s.wide), cx = ox + 21, py = y + 3;
+        const col = K[s.c], sl = shipSlots(i), sx = i || '', hw = round(min(18, 14 * s.wide)), cx = ox + 21, py = y + 2;
         panel(ox, y, cw, h, sel ? K['7'] : op ? K['4'] : K['3'], sel ? K['2'] : K['1']);
-        if (!op) g.globalAlpha = .4;
         const c = SP['padCap' + sx], m = SP['padM' + sx], pc = SP['padC' + sx];
+        g.globalAlpha = op ? 1 : fog ? .12 : .4;
         g.drawImage(ATLAS, m.x, m.y, 1, 7, cx - hw + 6, py, 2 * hw - 12, 7);
         g.drawImage(ATLAS, c.x, c.y, 6, 7, cx - hw, py, 6, 7);
         g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
         g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
         g.globalAlpha = 1;
-        text(s.n[LANG], ox + 44, y + 3, op ? col : K.t);
+        text(fog ? '???' : s.n[LANG], ox + 44, y + 2, op ? col : fog ? K['4'] : K.t);
         if (op) {
           // slots: one square each, filled where an add-on sits
-          for (let k = 0; k < s.slots; k++) { const a = sl[k] && artById(sl[k]), qx = ox + cw - 5 - (s.slots - k) * 7; g.fillStyle = a ? rarCol(a.r) : K['4']; g.fillRect(qx, y + 4, 5, 5); if (!a) { g.fillStyle = K['1']; g.fillRect(qx + 1, y + 5, 3, 3); } }
-          cols(y + 14, [fmtMul(s.rate), fmtMul(s.dmg), '', s.hull, '', s.barrels], sel ? K.v : K.u);
-        } else text(T('locked') + s.need, ox + 30, y + 14, K.i);
+          for (let k = 0; k < s.slots; k++) { const a = sl[k] && artById(sl[k]), qx = ox + cw - 5 - (s.slots - k) * 7; g.fillStyle = a ? rarCol(a.r) : K['4']; g.fillRect(qx, y + 3, 5, 5); if (!a) { g.fillStyle = K['1']; g.fillRect(qx + 1, y + 4, 3, 3); } }
+          cols(y + 11, [fmtMul(s.rate), fmtMul(s.dmg), '', s.hull, '', s.barrels], sel ? K.v : K.u);
+        } else {
+          g.globalAlpha = fog ? .5 : 1; spr('lock', ox + cw - 9, y + 6); g.globalAlpha = 1;
+          text(T('locked') + s.need, ox + 44, y + 11, fog ? K['4'] : K.i);
+        }
         if (sel) { g.fillStyle = col; g.fillRect(ox + 2, y + 2, 2, h - 4); glow(cx, py + 3, hw, col, .3); }
       }
-      if (tp && tapped(ox, y, cw, h)) { hg.ship = i; hg.sure = 0; sfx('tick'); }
+      if (tp && !fog && tapped(ox, y, cw, h)) { hg.ship = i; hg.sure = 0; sfx('tick'); }
       y += h + 2;
     }
     // ---- add-ons ----
@@ -153,17 +179,17 @@ SCR.hangar = {
     y += 10;
     const list = meta.arts.slice().sort((a, b) => worn.has(b.id) - worn.has(a.id) || b.r - a.r || a.id - b.id);      // what is fitted comes first, right under the ships
     for (const a of list) {
-      const h = 23, on = worn.has(a.id);
+      const h = 21, on = worn.has(a.id);
       if (seen(h)) {
         const col = rarCol(a.r);
         panel(ox, y, cw, h, on ? K.r : K['3'], on ? K['2'] : K['1']);
-        artTile(a, ox + 3, y + 3, false);
-        text(artName(a), ox + 24, y + 3, col);
+        artTile(a, ox + 3, y + 2, false);
+        text(artName(a), ox + 24, y + 2, col);
         if (on) {                                          // fitted: a green tick
           g.fillStyle = K.r;
           g.fillRect(ox + cw - 11, y + 6, 2, 2); g.fillRect(ox + cw - 10, y + 7, 2, 2); g.fillRect(ox + cw - 9, y + 6, 2, 2); g.fillRect(ox + cw - 8, y + 5, 2, 2); g.fillRect(ox + cw - 7, y + 4, 2, 2);
         } else text('×', ox + cw - 10, y + 2, hg.sure == a.id ? K.i : K['4']);      // scrap (tap twice)
-        cols(y + 13, STAT_KEYS.map(k => a.s[k] ? '+' + a.s[k] : ''), on ? K['7'] : K.v);
+        cols(y + 12, STAT_KEYS.map(k => a.s[k] ? '+' + a.s[k] : ''), on ? K['7'] : K.v);
       }
       if (tp && !on && tapped(ox + cw - 15, y, 15, 12)) {
         if (hg.sure != a.id) { hg.sure = a.id; sfx('tick'); }
@@ -172,7 +198,7 @@ SCR.hangar = {
         hg.sure = 0;
         if (on) { slots[slots.indexOf(a.id)] = 0; saveMeta(); sfx('tick'); }
         else if (!open || used >= sh.slots) { hg.msg = 1.2; sfx('bad', 1.3, .5); }
-        else { slots[slots.indexOf(0)] = a.id; saveMeta(); sfx('wpn'); ringFx(ox + 11, y + 11 , 4, 60, .25, rarCol(a.r)); }
+        else { slots[slots.indexOf(0)] = a.id; saveMeta(); sfx('wpn'); ringFx(ox + 11, y + 10, 4, 60, .25, rarCol(a.r)); }
       }
       y += h + 2;
     }
