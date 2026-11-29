@@ -1,4 +1,7 @@
 [
+  { "v": "0.27.0",
+    "en": ["Fractions: a number enemy with a denominator in the way. Reduce it, multiply the denominator away, then finish the whole number", "They come once ×2 or ×3 is on board, with denominators built from those multipliers, and pay more coins", "The guns do true arithmetic: 6/8 ÷ 2 reduces to 3/4, 3/4 × 2 = 3/2, 7/4 - 1 = 3/4; the part a shot changed lights up"],
+    "ru": ["Дроби: числовой враг, которому мешает знаменатель. Сократи, домножь знаменатель до единицы и добей целое число", "Появляются, когда на борту есть ×2 или ×3, знаменатели собраны из этих множителей, монет платят больше", "Пушки считают честно: 6/8 ÷ 2 сокращается до 3/4, 3/4 × 2 = 3/2, 7/4 - 1 = 3/4; изменённая часть дроби подсвечивается"] },
   { "v": "0.26.0",
     "en": ["The Equation is a real equation now: 2(3x+4) = 26, and every shot lands on both sides at once", "No shot is wasted: a good one peels a layer, a bad one writes a new one. Brackets burst apart and you move in", "The loot itself sits where x is, and the answer is how much of it you get. Small equations fly in the waves as loot capsules"],
     "ru": ["Уравнение стало настоящим: 2(3x+4) = 26, и каждый выстрел ложится сразу на обе стороны", "Пустых выстрелов нет: удачный снимает слой, неудачный дописывает новый. Скобки разлетаются, и ты уходишь внутрь", "На месте x сидит сам лут, а ответ говорит, сколько его достанется. Маленькие уравнения летают в волнах как капсулы с лутом"] },
