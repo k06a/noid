@@ -43,6 +43,7 @@ function volley(n, fn) {
 
 function fireStep(dt) {
   P.cd -= dt;
+  const pb = P.beam;               // the beam is traced once per rendered frame: keep that trace for the draw
   P.beam = null;
   if (P.dead) return;
   if (inp.fire && launchAll()) P.cd = max(P.cd, .12);
@@ -50,7 +51,7 @@ function fireStep(dt) {
   if (P.jam > 0) return;
   const w = P.wpn, id = w ? w.id : 'pulse', L = w ? w.lvl : 1, y = padY() - 6, n = gunBarrels(), rt = gunRate();
   if (id == 'laser') {
-    P.beam = { lvl: L, n: min(3, ceil(n / 2)), k: 1 + .3 * (rt - 1), pts: [] };
+    P.beam = { lvl: L, n: min(3, ceil(n / 2)), k: 1 + .3 * (rt - 1), pts: pb ? pb.pts : [] };
     w.ammo -= dt * 15 / PWR_SLOW; P.muz = .05;
     if (w.ammo <= 0) endWeapon();
     return;
@@ -83,18 +84,46 @@ function fireStep(dt) {
 }
 
 // march a "photon" up from the ship; gravity bends it. cb(x,y) returns true to stop.
+// Near a black hole light meets the photon ring: inside PH_R hole radii its outward motion bleeds
+// away and it winds round the hole on a tight spiral (PH_TURNS turns once settled, about 3 counting the way in) before it sinks in.
+// RAYW is true while the photon is inside that zone, so beams can cut everything on the orbit.
+const PH_R = 9, PH_TURNS = 2.5, PH_EPS = Math.log(PH_R) / (TAU * PH_TURNS), PH_EXTRA = 1100;
+let RAYW = false;
 function trace(x, y, v, maxLen, cb) {
-  let dx = 0, dy = -1;
+  let dx = 0, dy = -1, extra = 0, ring = null, rd = 0;
   const pts = [x, y], ds = 2.5;
-  for (let l = 0; l < maxLen; l += ds) {
+  RAYW = false;
+  for (let l = 0; l < maxLen + extra; l += ds) {
     grav(x, y);
     dx += GX * ds / (v * v); dy += GY * ds / (v * v);
-    const n = hypot(dx, dy); dx /= n; dy /= n;
+    let n = hypot(dx, dy); dx /= n; dy /= n;
+    RAYW = false;
+    for (let i = 0; i < bodies.length; i++) {
+      const h = bodies[i];
+      if (h.kind != 'hole' || h.gk <= .2) continue;
+      const ox = x - h.x, oy = y - h.y, d2 = ox * ox + oy * oy, rc = h.r * PH_R;
+      if (d2 > rc * rc) continue;
+      const d = sqrt(d2) || 1, rx = ox / d, ry = oy / d;
+      let ur = dx * rx + dy * ry, ut = -dx * ry + dy * rx;
+      if (abs(ut) < .1 && ur < 0) break;                          // aimed at the centre: falls straight in
+      ur += (-PH_EPS - ur) * min(1, ds * .55 * (1 - d / rc) * h.gk);
+      ut = (ut < 0 ? -1 : 1) * sqrt(max(0, 1 - ur * ur));
+      dx = ur * rx - ut * ry; dy = ur * ry + ut * rx;
+      RAYW = true;
+      if (ur < 0 && ur > -PH_EPS * 2.5 && extra < PH_EXTRA) extra += ds;
+      ring = h; rd = d + ur * ds;
+      break;
+    }
     x += dx * ds; y += dy * ds;
+    if (ring) {          // a straight step drifts outwards on a tight curve: put the photon back on its spiral
+      const ox = x - ring.x, oy = y - ring.y, k = rd / (hypot(ox, oy) || 1);
+      x = ring.x + ox * k; y = ring.y + oy * k; ring = null;
+    }
     pts.push(x, y);
     if (x < 0 || x > W || y < TOPY || y > H) break;
     if (cb(x, y)) break;
   }
+  RAYW = false;
   return pts;
 }
 function holeAt(x, y) {
@@ -114,10 +143,10 @@ function beamFrame(dt) {
       for (let i = 0; i < solids.length; i++) {
         const s = solids[i];
         if (s.dead || s.ghost || s == last || !hitTest(x, y, 1, s)) continue;
-        damage(s, dps * dt, P);
+        damage(s, dps * dt * (RAYW ? .6 : 1), P);          // light wound round a hole has spent some of its bite
         if (chance(.5)) part(x, y, rnd(-50, 50), rnd(-50, 50), rnd(.15, .35), '7jihg', 1, 0, 2);
         last = s;
-        if (s.inv || --left <= 0) return true;
+        if (s.inv || (!RAYW && --left <= 0)) return true;      // a ring-wound beam slices on through
       }
       return false;
     }));

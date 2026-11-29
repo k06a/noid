@@ -42,11 +42,16 @@
 <p align="center">
   <img src="assets/screens/iphone-title.png" width="132" alt="Title">
   <img src="assets/screens/iphone-hangar.png" width="132" alt="Hangar: ships and artifacts">
-  <img src="assets/screens/iphone-blackhole.png" width="132" alt="A black hole bends the arrows">
+  <img src="assets/screens/iphone-blackhole.png" width="132" alt="A laser wound three times round a black hole, cutting the squadrons in orbit">
   <img src="assets/screens/iphone-dyson.png" width="132" alt="Dyson sphere">
   <img src="assets/screens/iphone-boss.png" width="132" alt="Boss: the Overseer">
   <img src="assets/screens/iphone-loot.png" width="132" alt="Boss loot capsules">
   <br><sub>iPhone (393 × 852): title · hangar · black hole · Dyson sphere · boss · loot capsules</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/ipad-blackhole.png" width="620" alt="A black hole winds the laser into a spiral that slices the ships orbiting it">
+  <br><sub>A black hole catches the laser in its photon ring: three turns round the hole, through every ship on the way</sub>
 </p>
 
 <p align="center">
@@ -66,7 +71,9 @@
   ball in play; hit it on the way up to smash it. Fire is automatic (tap FIRE or press `F` to toggle).
 - **Gravity for everything.** Planets, stars and black holes pull the ball, bullets and falling bonuses. Bullets
   lean along their path and circle black holes; a ball that grazes one swings round and peels away, a dead-centre
-  hit tunnels straight through and comes out faster.
+  hit tunnels straight through and comes out faster. A black hole pulls far harder than its size suggests once you
+  are close, and it has a photon ring: a laser or rail shot that grazes it is wound three times round the hole and
+  cuts every ship on those orbits before it sinks in; aimed a little wider, it slingshots off sideways instead.
 - **A living sky.** Bodies orbit each other, collide and chip into fragments, stars go supernova, black holes strip
   matter off whatever strays close, swallow it and merge. Squadrons hold orbit around all of them.
 - **Things to break.** Space stations built from modules — cut a module off from every reactor and it drifts away
