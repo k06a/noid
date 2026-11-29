@@ -1,4 +1,7 @@
 [
+  { "v": "0.18.0",
+    "en": ["Rescue puzzles time your answer: the faster you solve, the bigger the jump in level", "Fifteen levels now, and ten new kinds at the top: percent, rings with overlaps, chances, adding pies, jumps past zero, angles at a point, right triangles, line graphs, blocks of cubes, clock-hand angles"],
+    "ru": ["Задачи на спасение засекают время: чем быстрее ответ, тем больше скачок уровня", "Уровней теперь пятнадцать, наверху десять новых видов: проценты, круги с пересечением, шансы, сложение долей, прыжки через ноль, углы в точке, прямоугольные треугольники, графики, блоки кубиков, угол между стрелками"] },
   { "v": "0.17.1",
     "en": ["Math-gun buttons are finger-sized on any device, with a wider touch area"],
     "ru": ["Кнопки матем. пушек размером под палец на любом устройстве, зона нажатия шире"] },
