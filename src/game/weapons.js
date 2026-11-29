@@ -76,7 +76,7 @@ function fireStep(dt) {
   } else if (id == 'plasma') {
     volley(min(4, ceil(n / 3)), (x, a) => { const s = shot('o', x, y - 2, sin(a) * 150, -cos(a) * 150, 3 + L * 2, 4, 5); s.pierce = true; s.hit = new Set(); });
     sfx('plasma');
-  } else if (id == 'arc') { fireArc(P.x, y, L + (n >> 1)); sfx('arc'); }
+  } else if (id == 'arc') { fireArc(P.x, y, L, n); sfx('arc'); P.cd = max(P.cd, .08); }
   else if (id == 'rail') { const k = min(3, ceil(n / 2)); for (let i = 0; i < k; i++) fireRail(P.x + (i - (k - 1) / 2) * 9, y, L); }
   else if (id == 'nova') { shot('n', P.x, y, 0, -130, 0, 3, 1.1); sfx('nova'); }
   if (w && (w.ammo -= 1 / PWR_SLOW) <= 1e-6) endWeapon();
@@ -159,26 +159,44 @@ function fireRail(x, y, L) {
   shock(x, y - 10, .35, 220); shake(2.5); aberr(2); sfx('rail');
   P.squash = .15;
 }
-function fireArc(x, y, L) {
-  const hit = new Set(), pts = [[x, y]];
-  let cx = x, cy = y, range = 230;
-  for (let n = 0; n < 2 + L * 2; n++) {
-    let best = null, bd = range * range;
-    for (const s of solids) {
-      if (s.dead || s.inv || s.ghost || hit.has(s)) continue;
-      const dx = s.x - cx, dy = s.y - cy;
-      if (n == 0 && (dy > -8 || abs(dx) > -dy * .9)) continue;      // first jump: a cone above the ship
-      const d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = s; }
-    }
-    if (!best) break;
-    hit.add(best); pts.push([best.x, best.y]);
-    cx = best.x; cy = best.y; range = 46;
-    damage(best, 2 * P.st.dmg, P);
-    sparks(cx, cy, 5, '7fed', 60, .3);
+// Lightning is a chain reaction: whatever is struck passes the charge on to its 2-3 nearest untouched
+// neighbours, one generation per step. POWER = ammo level x barrels (timed xN boosts included) x the
+// loadout's damage — the factors multiply — and it sets how far a jump reaches and how many steps it lives.
+function fireArc(x, y, L, n) {
+  const pw = (1 + .5 * (L - 1)) * (1 + .12 * (n - 1)) * P.st.dmg;
+  const R = min(100, (30 + 12 * pw) * P.st.rad), depth = min(6, 1 + floor(pw)), hit = new Set();
+  let first = null, bd = 230 * 230;
+  for (const s of solids) {                              // first strike: nearest target in a cone above the ship
+    if (s.dead || s.inv || s.ghost || s.shd) continue;
+    const dx = s.x - x, dy = s.y - y;
+    if (dy > -8 || abs(dx) > -dy * .9) continue;
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; first = s; }
   }
-  if (pts.length == 1) pts.push([x + rnd(-14, 14), y - 60]);
-  bolt(pts, K.f);
+  if (!first) { bolt([[x, y], [x + rnd(-14, 14), y - 60]], K.f); return; }
+  hit.add(first);
+  arcStep([[x, y, first]], 0, R, depth, pw, hit);
+}
+function arcStep(front, gen, R, depth, pw, hit) {
+  const next = [], dmg = 2 * P.st.dmg * pow(.85, gen), R2 = R * R;
+  for (const [fx, fy, s] of front) {
+    const sx = s.x, sy = s.y;
+    if (bolts.length < 90) bolt([[fx, fy], [sx, sy]], gen ? K.e : K.f, .14);
+    damage(s, dmg, P);
+    sparks(sx, sy, 3, '7fed', 60, .3);
+    if (gen >= depth) continue;
+    // the charge jumps on: the nearest neighbours inside its reach, two of them — three when it is strong
+    const cand = [];
+    for (let i = 0; i < solids.length; i++) {
+      const o = solids[i];
+      if (o.dead || o.inv || o.ghost || o.shd || hit.has(o)) continue;
+      const d = (o.x - sx) * (o.x - sx) + (o.y - sy) * (o.y - sy);
+      if (d < R2) cand.push([d, o]);
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    for (let i = 0, br = 2 + (chance(min(.9, .22 * pw)) ? 1 : 0); i < br && i < cand.length && hit.size < 48; i++) { hit.add(cand[i][1]); next.push([sx, sy, cand[i][1]]); }
+  }
+  if (next.length) { later(.06, () => arcStep(next, gen + 1, R, depth, pw, hit)); sfx('arc', 1 + gen * .14, .6); }
 }
 // singularity bomb: a short-lived black hole that eats bullets and grinds whatever is near
 function detonateNova(x, y) {

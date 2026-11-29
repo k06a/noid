@@ -75,6 +75,8 @@
 - **Guns that grow.** Ten ammo types (arrows, rockets, homing swarms, cluster shells, ricochet discs, laser,
   plasma, lightning, railgun, singularity bombs) and stacking boosts: barrels ×2/×3/×5 and +1/+2/+3, fire rate
   ×2/×3/×5, wingmen, shockwave bombs. Boosts multiply, and a column on the left shows each one running down.
+  Lightning is a chain reaction: every target struck passes the charge on to its 2–3 nearest neighbours, step by
+  step, and its reach and depth grow with the gun's power (level × barrels × damage).
 - **Endless rounds.** Three generated waves, then one of five bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand: common, rare, epic, legendary, cosmic — each
