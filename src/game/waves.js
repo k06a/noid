@@ -5,7 +5,7 @@ let roundStats = { score: 0, kills: 0, t: 0 };
 // waveState: 0 fighting, 1 wave cleared (short breather), 2 boss warning, 3 boss fight, 4 boss dying
 
 const fieldY = fr => round(TOPY + 9 + (H - 172 - TOPY) * fr);     // 0 = top of the play field, 1 = lowest spot for scenery
-const fCols = () => clamp(round((4.6 + roundN * .45) * sqrt(D.count)), 4, 9);
+const fCols = () => clamp(round((4.6 + roundN * .45) * sqrt(D.count) * pow(wideK(), .85)), 4, min(9 * wideK(), (W - 36) / 16) | 0);
 const fRows = () => clamp(round((1.8 + roundN * .3) * sqrt(D.count)), 2, 5);
 
 function enemyPool() {
@@ -53,18 +53,19 @@ const ARCH = {
   station: [1, 6, 1, 1, () => {
     const cls = clamp(floor((roundN - 1) / 2.5) + floor(D.big / 2), 0, 2);
     const st = mkStation(pick(TPL_SIZE[cls]), W / 2, 26);
+    if (W >= 264) for (const sd of [-1, 1]) mkStation(pick([0, 0, 1]), W / 2 + sd * (W / 2 - 46), 30 + rndi(0, 16), { ax: 3 });   // wide field: satellites on the flanks
     if (roundN > 1 || sector.type != 1) mkFormation(W / 2, 26 + st.rows * CS + 12, max(4, fCols() - 2), mkRows(1));
     addWeavers(floor(roundN / 3));
   }],
   twin: [1, 4, 1, 3, () => {
-    mkStation(0, 38, 26, { ax: 4 });
-    mkStation(pick([0, 1]), 132, 40, { ax: 4 });
+    mkStation(0, W / 2 - 52, 26, { ax: 4 });
+    mkStation(pick([0, 1]), W / 2 + 42, 40, { ax: 4 });
     mkFormation(W / 2, 100, max(4, fCols() - 2), mkRows(2));
   }],
   dyson: [1, 5, 2, 1, () => {
     const n = clamp(2 + floor((roundN - 1) / 3) + D.rings, 2, 4);
     mkDyson(W / 2, 44 + 21 + (n - 1) * 12, n);
-    addWeavers(1 + floor(roundN / 3));
+    addWeavers(1 + floor(roundN / 3) + (W > 260 ? 2 : 0));
   }],
   hole: [2, 1, 5, 1, () => {
     const h = mkBody('hole', W / 2, fieldY(.72), 6 + min(2, floor(roundN / 4)));
@@ -119,7 +120,7 @@ function buildWave() {
       break;
     }
   }
-  if (D.holes) { const y = fieldY(.9); mkBody('hole', W / 2, y, 5, { gm: .55 + D.holes * .1, wander: { x: W / 2, y, ax: 60, ay: 16, fx: .23, fy: .37, p: rnd(TAU) } }); }
+  if (D.holes) { const y = fieldY(.9); mkBody('hole', W / 2, y, 5, { gm: .55 + D.holes * .1, wander: { x: W / 2, y, ax: W / 2 - 30, ay: 16, fx: .23, fy: .37, p: rnd(TAU) } }); }
   if (D.flare && !bodies.some(b => b.kind == 'star')) mkBody('star', pick([22, W - 22]), fieldY(.3), 6, { sub: rndi(0, 2) });
   if (D.pulsar) mkBody('star', pick([18, W - 18]), fieldY(.6), 5, { sub: 3 }).pul = 1;
   if (D.drift) for (const b of bodies) if (!b.orb && !b.wander && b.kind != 'well' && !b.dyson) b.wander = { x: b.bx, y: b.by, ax: 5 * D.drift, ay: 2.5 * D.drift, fx: .31, fy: .47, p: rnd(TAU) };

@@ -27,7 +27,7 @@ export async function open(file = 'dist/dev.html', { w = 360, h = 640, dsf = 2, 
   const shot = async name => { const p = path.join(root, 'shots', name + '.png'); await page.screenshot({ path: p }); return p; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // logical (180 x H) -> viewport coordinates
-  const toView = async (x, y) => page.evaluate((x, y) => { const r = document.getElementById('c').getBoundingClientRect(); return [r.left + x / 180 * r.width, r.top + y / (r.height / r.width * 180) * r.height]; }, x, y);
+  const toView = async (x, y) => page.evaluate((x, y) => { const r = document.getElementById('c').getBoundingClientRect(); const [w, h] = window.NOID.size; return [r.left + x / w * r.width, r.top + y / h * r.height]; }, x, y);
   const tap = async (x, y) => { const [vx, vy] = await toView(x, y); await page.touchscreen.tap(vx, vy); };
   return { browser, page, errors, shot, sleep, tap, toView };
 }

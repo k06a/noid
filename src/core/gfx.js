@@ -1,6 +1,7 @@
 // ---------- canvases, palette, sprite atlas, pixel primitives ----------
-const W = 180;
-let H = 320, SCALE = 3;
+// logical size of the play field in art pixels: never less than 180 x 300, grows to fill any screen
+let W = 180, H = 320, SCALE = 3;
+const MINW = 180, MINH = 300, MAXW = 400, MAXH = 420;
 const cv = document.getElementById('c');
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const scene = mkCanvas(W, H), glowCv = mkCanvas(W, H);
@@ -27,17 +28,21 @@ function resize() {
   const cs = getComputedStyle(document.body);
   const vw = max(50, innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
   const vh = max(50, innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
-  const a = vh / vw;
-  const h = a < 1.5 ? 320 : clamp(round(W * a), 300, 400);
-  SCALE = min(vw / W, vh / h);
+  // one art pixel = k css pixels, chosen so that the field is at least MINW x MINH and fills the screen
+  const k = min(vw / MINW, vh / MINH);
+  const w = clamp(floor(vw / k + .01), MINW, MAXW), h = clamp(floor(vh / k + .01), MINH, MAXH);
+  SCALE = min(vw / w, vh / h);
   const dpr = min(devicePixelRatio || 1, 2);
-  cv.style.width = round(W * SCALE) + 'px';
+  cv.style.width = round(w * SCALE) + 'px';
   cv.style.height = round(h * SCALE) + 'px';
-  const bw = round(W * SCALE * dpr), bh = round(h * SCALE * dpr);
+  const bw = round(w * SCALE * dpr), bh = round(h * SCALE * dpr);
   if (cv.width != bw || cv.height != bh) { cv.width = bw; cv.height = bh; }
-  if (h != H || scene.height != h) {
-    H = h;
+  if (w != W || h != H || scene.width != w || scene.height != h) {
+    const dw = w - W;
+    W = w; H = h;
+    scene.width = glowCv.width = w;
     scene.height = glowCv.height = h;
+    if (dw && typeof worldShift == 'function') worldShift(dw / 2);
   }
   g.imageSmoothingEnabled = gg.imageSmoothingEnabled = false;
   if (typeof PFX != 'undefined') PFX.resize();

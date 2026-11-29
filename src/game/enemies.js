@@ -20,7 +20,7 @@ let formations = [];
 // enemy bullet. k: 0 pellet, 1 reflected, 2 plasma, 3 heavy
 function eshot(x, y, vx, vy, k = 0) {
   if (eshots.length > 140) return;
-  eshots.push({ x, y, vx, vy, k, r: k == 3 ? 3 : 1.5, dmg: [8, 6, 10, 14][k], life: 9, t: 0, dead: false });
+  eshots.push({ x, y, vx, vy, k, r: k == 3 ? 3 : 1.5, dmg: [8, 6, 10, 14][k], life: 9, t: 0, dead: false, v0: hypot(vx, vy) });
 }
 function aimShot(x, y, spd, spread, k = 0) {
   const a = atan2(padY() - y, P.x - x) + rnd(-spread, spread), s = spd * D.bspd;
@@ -65,7 +65,7 @@ function mkFoe(kind, x, y, o = {}) {
 // rows: array of kind names (top row first). o: sx, sy, spd, maxY, mask(c,r)
 function mkFormation(cx, y, cols, rows, o = {}) {
   const sx = o.sx || 16, sy = o.sy || 13;
-  const f = { x: cx, y: y - 300, by: y, ey: 300, lv: 0, dir: rsign(), spd: (o.spd || 11) * D.espd, n: 0, total: 0, maxY: o.maxY || H - 150, fireT: rnd(1.5, 3), diveT: rnd(3, 6), members: [], dead: false };
+  const f = { x: cx, y: y - 300, by: y, ey: 300, lv: 0, dir: rsign(), spd: (o.spd || 11) * D.espd * pow(wideK(), .5), n: 0, total: 0, maxY: o.maxY || H - 150, fireT: rnd(1.5, 3), diveT: rnd(3, 6), members: [], dead: false };
   for (let r = 0; r < rows.length; r++) for (let c = 0; c < cols; c++) {
     if (o.mask && !o.mask(c, r)) continue;
     const kind = rows[r], w = kind == 'carrier' ? 2 : 1;
@@ -185,6 +185,7 @@ function eshotsStep(dt) {
     s.t += dt;
     grav(s.x, s.y);
     s.vx += GX * dt; s.vy += GY * dt;
+    holeCapture(s, dt);
     s.x += s.vx * dt; s.y += s.vy * dt;
     if ((s.life -= dt) <= 0 || s.x < -4 || s.x > W + 4 || s.y < TOPY - 8 || s.y > lossY() + 6) { s.dead = true; continue; }
     if (!P.dead && abs(s.x - P.x) < P.w / 2 + s.r && abs(s.y - py) < 3.5 + s.r) { s.dead = true; hurtPlayer(s.dmg, s.x); continue; }

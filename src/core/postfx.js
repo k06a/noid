@@ -1,22 +1,25 @@
 // ---------- post-processing: bloom, gravitational lensing, shockwaves, CRT ----------
 // The whole game is drawn into a tiny 2D canvas (180 x ~320..400). This module uploads it
 // to WebGL every frame and runs three cheap passes. Without WebGL it just blits.
-const fxs = { shake: 0, sx: 0, sy: 0, ab: 0, fl: 0, fc: [1, 1, 1], sh: [], lens: [], tint: [1, 1, 1], crt: 1 };
+const fxs = { shake: 0, sx: 0, sy: 0, ab: 0, fl: 0, fc: [1, 1, 1], sh: [], lens: [], tint: [1, 1, 1], crt: 1, zx: 0, zy: 0, zm: 0 };
 function shake(a) { fxs.shake = min(7, max(fxs.shake, a)); }
 function flash(a, c) { if (a >= fxs.fl) { fxs.fl = a; fxs.fc = c || [1, 1, 1]; } }
 function aberr(a) { fxs.ab = max(fxs.ab, a); }
+// punch-in zoom centred on a point (decays by itself)
+function zoomPunch(x, y, a = .12) { fxs.zx = x; fxs.zy = y; fxs.zm = max(fxs.zm, a); }
 function shock(x, y, a = 1, s = 150) { if (fxs.sh.length >= 6) fxs.sh.shift(); fxs.sh.push({ x, y, r: 1, a, s }); }
 function fxUpdate(dt) {
   fxs.shake *= pow(.0015, dt); if (fxs.shake < .06) fxs.shake = 0;
   fxs.sx = round(rnd(-1, 1) * fxs.shake); fxs.sy = round(rnd(-1, 1) * fxs.shake);
   fxs.ab = max(0, fxs.ab - dt * 4);
   fxs.fl = max(0, fxs.fl - dt * 3);
+  fxs.zm *= pow(.0008, dt); if (fxs.zm < .002) fxs.zm = 0;
   for (const s of fxs.sh) { s.r += s.s * dt; s.a -= dt * 1.5; }
   fxs.sh = fxs.sh.filter(s => s.a > 0);
 }
 
 const PFX = (() => {
-  let gl = null, ctx2 = null, pB, pF, tS, tG, tA, tB, fA, fB, fbH = 0;
+  let gl = null, ctx2 = null, pB, pF, tS, tG, tA, tB, fA, fB, fbH = 0, fbW = 0;
   const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
   // separable blur; with X=1 it first extracts saturated-bright pixels and adds the glow layer
   const FB = `precision mediump float;varying vec2 v;uniform sampler2D S,G;uniform vec2 D;uniform float X;
@@ -29,10 +32,11 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;
+varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;
 vec2 sb(vec2 p){vec2 sc=O/R;vec2 i=floor(p),c=p-i-.5;vec2 rg=.5-.5/sc;vec2 t=(c-clamp(c,-rg,rg))*sc+.5;vec2 u=(i+t)/R;return vec2(u.x,1.-u.y);}
 void main(){
 vec2 p=vec2(v.x,1.-v.y)*R;
+p=Z.xy+(p-Z.xy)*(1.-Z.z);
 float hole=0.,ring=0.;
 for(int i=0;i<4;i++){vec4 l=L[i];if(l.z>0.){vec2 d=p-l.xy;float r=length(d)+.0001;
 float k=l.w*l.z*l.z*l.z/(r*r)*(1.-smoothstep(l.z*3.,l.z*6.,r));p-=d/r*min(k,r*2.5);
@@ -115,8 +119,8 @@ gl_FragColor=vec4(c,1.);}`;
       ctx2.globalAlpha = 1;
       return;
     }
-    if (fbH != H) {
-      fbH = H;
+    if (fbH != H || fbW != W) {
+      fbH = H; fbW = W;
       for (const t of [tA, tB]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
     }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -151,7 +155,8 @@ gl_FragColor=vec4(c,1.);}`;
     const pxs = cv.height / H;
     gl.uniform3f(pF.u('M'), fxs.ab, fxs.crt && pxs >= 3 ? .2 : 0, fxs.crt ? .55 : 0);
     gl.uniform3f(pF.u('TN'), fxs.tint[0], fxs.tint[1], fxs.tint[2]);
+    gl.uniform3f(pF.u('Z'), fxs.zx, fxs.zy, fxs.zm);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
-  return { present, resize() { fbH = 0; }, get ok() { return !!gl; } };
+  return { present, resize() { fbH = fbW = 0; }, get ok() { return !!gl; } };
 })();

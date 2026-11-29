@@ -22,7 +22,7 @@ function giveWeapon(id) {
   P.cd = min(P.cd, .15);
 }
 function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
-  const s = { k, x, y, vx, vy, dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0 };
+  const s = { k, x, y, vx, vy, dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy) };
   shots.push(s);
   return s;
 }
@@ -179,6 +179,7 @@ function shotsStep(dt) {
     grav(s.x, s.y);
     const gk = s.k == 'n' ? .3 : 1;
     s.vx += GX * dt * gk; s.vy += GY * dt * gk;
+    if (s.k != 'n' && holeCapture(s, dt) && s.life < 1.2) s.life += dt * .5;      // orbiting bullets linger a little
     if (s.k == 'm') {                                   // homing missile
       if ((s.tt -= dt) <= 0) { s.tt = .15; s.tg = nearestTarget(s.x, s.y - 30, 150); }
       const tg = s.tg;
@@ -213,8 +214,12 @@ function shotsStep(dt) {
 function drawShots() {
   for (const s of shots) {
     const x = round(s.x), y = round(s.y);
-    if (s.k == 'p') { g.fillStyle = K.f; g.fillRect(x, y - 2, 1, 4); g.fillStyle = K.b; g.fillRect(x, y + 2, 1, 2); glowRect(x - 1, y - 2, 3, 5, K.a, .8); }
-    else if (s.k == 't') { g.fillStyle = K.o; g.fillRect(x, y - 2, 1, 5); g.fillStyle = K.m; g.fillRect(x, y + 3, 1, 2); glowRect(x - 1, y - 2, 3, 6, K.m, .8); }
+    if (s.k == 'p' || s.k == 't') {                    // a streak laid along the bullet's heading: it leans as gravity turns it
+      const sp = hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, tw = s.k == 't';
+      line(x - ux * 4, y - uy * 4, x - ux * 2, y - uy * 2, K[tw ? 'm' : 'a']);
+      line(x - ux * 1.5, y - uy * 1.5, x + ux * 2, y + uy * 2, K[tw ? 'o' : 'f']);
+      gg.globalAlpha = .8; line(x - ux * 4, y - uy * 4, x + ux * 2, y + uy * 2, K[tw ? 'm' : 'a'], gg); gg.globalAlpha = 1;
+    }
     else if (s.k == 's') { g.fillStyle = K.n; g.fillRect(x - 1, y - 1, 2, 2); glowRect(x - 1, y - 1, 3, 3, K.m, .7); }
     else if (s.k == 'm') {
       const a = atan2(s.vy, s.vx), cx = cos(a), sy = sin(a);

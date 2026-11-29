@@ -27,6 +27,40 @@ function grav(x, y) {
   }
 }
 
+// Bullets that stray close to a black hole are caught: their radial speed bleeds away, they circle
+// it faster and faster and slowly sink in. Returns true while the bullet is in the hole's grip.
+function holeCapture(s, dt) {
+  for (let i = 0; i < bodies.length; i++) {
+    const h = bodies[i];
+    if ((h.kind != 'hole' && h.kind != 'nova') || h.gk <= .2) continue;
+    const dx = s.x - h.x, dy = s.y - h.y, d2 = dx * dx + dy * dy, rc = h.r * 6.2;
+    if (d2 > rc * rc) continue;
+    const d = sqrt(d2) || 1, rx = dx / d, ry = dy / d, sp = min(hypot(s.vx, s.vy), s.v0 * 1.3) || 1;
+    let vr = s.vx * rx + s.vy * ry, vt = -s.vx * ry + s.vy * rx;
+    if (abs(vt) < sp * .1 && vr < 0) return false;                 // aimed at the centre: falls straight in
+    vr += (-9 - vr) * min(1, dt * 26 * (1 - d / rc));
+    vr = clamp(vr, -sp, sp);
+    vt = (vt < 0 ? -1 : 1) * sqrt(max(0, sp * sp - vr * vr));
+    s.vx = vr * rx - vt * ry; s.vy = vr * ry + vt * rx;
+    return true;
+  }
+  return false;
+}
+// the field got wider / narrower (rotation, window resize): keep everything centred
+function worldShift(dx) {
+  for (const a of [balls, shots, eshots, foes, drops, looseParts, ptc, pops, ringsFx, glows]) for (const o of a) o.x += dx;
+  const seen = new Set();
+  for (const b of bodies) {
+    b.x += dx;
+    if (b.bx !== undefined) b.bx += dx;
+    if (b.wander) b.wander.x += dx;
+    if (b.orb && b.orb.c.kind === undefined && !seen.has(b.orb.c)) { seen.add(b.orb.c); b.orb.c.bx += dx; }
+  }
+  for (const st of stations) st.bx += dx;
+  for (const f of formations) f.x += dx;
+  P.x += dx;
+}
+
 // ---- circle vs solid (box: hw/hh, circle: r). On hit: normal in CNX/CNY, depth in CPEN ----
 let CNX = 0, CNY = 0, CPEN = 0, CORNER = false;
 function hitTest(x, y, r, s) {

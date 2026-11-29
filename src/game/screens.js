@@ -76,10 +76,10 @@ SCR.choose = {
     bgDraw();
     textS(T('round') + ' ' + roundN, W / 2, 5, K.o, 1, 2);
     text(T('choose'), W / 2, 23, K.u, 1);
-    const y0 = 34, ch = min(76, floor((H - y0 - 20) / 3) - 4), cw = W - 16;
+    const y0 = 34, ch = min(76, floor((H - y0 - 20) / 3) - 4), cw = min(W - 16, 196), x0 = round((W - cw) / 2);
     for (let i = 0; i < 3; i++) {
       const o = offers[i], y = y0 + i * (ch + 4), col = K[TYPE_COL[o.type]];
-      const ap = clamp(scrT * 4 - i * .5, 0, 1), x = 8 + round((1 - smooth(ap)) * W);
+      const ap = clamp(scrT * 4 - i * .5, 0, 1), x = x0 + round((1 - smooth(ap)) * W);
       const sel = chosen == i;
       if (chosen >= 0 && !sel) g.globalAlpha = .35;
       panel(x, y, cw, ch, sel && floor(scrT * 20) % 2 ? K['7'] : col, K['1']);
@@ -99,9 +99,9 @@ SCR.choose = {
       g.globalAlpha = 1;
       if (chosen < 0 && ap >= 1 && (tapped(x, y, cw, ch) || inp.num == i + 1)) { chosen = i; chooseT = scrT; sfx('select'); flash(.25, [1, 1, 1]); }
     }
-    spr('i_repair', 11, H - 9);
-    bar(17, H - 11, 50, 4, P.hp / P.max, K.b);
-    text(score, W - 8, H - 12, K.v, 2);
+    spr('i_repair', x0 + 3, H - 9);
+    bar(x0 + 9, H - 11, 50, 4, P.hp / P.max, K.b);
+    text(score, x0 + cw, H - 12, K.v, 2);
     if (chosen >= 0 && scrT - chooseT > .5) startRound(offers[chosen]);
   },
 };
@@ -126,7 +126,7 @@ SCR.clear = {
     rows.forEach((r, i) => {
       if (scrT < .3 + i * .22) return;
       const ry = y + 40 + i * 13;
-      text(r[0], 30, ry, K.u); text(r[1], W - 30, ry, i == 4 ? K.n : K.v, 2);
+      text(r[0], W / 2 - 60, ry, K.u); text(r[1], W / 2 + 60, ry, i == 4 ? K.n : K.v, 2);
     });
     if (scrT > 1.5 && button((W - 96) / 2, y + 116, 96, 16, T('next'), K.b, inp.enter || (inp.tap && scrT > 2))) { roundN++; setScreen('choose'); }
   },

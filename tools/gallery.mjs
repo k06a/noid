@@ -19,7 +19,7 @@ const scenes = {
   pause: ["NOID.start(2,9,9);NOID.wave('belt');setTimeout(()=>{paused=true},2500)", 3.2],
   nova: ["NOID.start(0,5,6);NOID.god();NOID.wave('pincer');giveWeapon('nova')", 4.2],
 };
-const t = await open('dist/dev.html', { touch: false, lang });
+const t = await open('dist/dev.html', { touch: false, lang, w: +(process.env.VW || 360), h: +(process.env.VH || 640), dsf: +(process.env.DSF || 2) });
 await t.sleep(600);
 await t.page.evaluate(() => {
   window.__bot = setInterval(() => {

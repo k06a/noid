@@ -5,25 +5,26 @@ let godMode = false, windX = 0;
 function resetPlayer() {
   Object.assign(P, { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false });
 }
-const ballSpeed = () => (150 + min(80, (roundN - 1) * 5)) * D.ball * (P.fast > 0 ? 1.35 : 1);
+const wideK = () => W / 180;                 // how much wider than the narrowest field we are
+const ballSpeed = () => (150 + min(80, (roundN - 1) * 5)) * D.ball * (P.fast > 0 ? 1.35 : 1) * pow(wideK(), .25);
 
 function paddleFrame(dt) {
   if (P.dead) return;
   const ox = P.x;
   if (inp.mx != null) P.x += (inp.mx - P.x) * min(1, dt * 28);
-  P.x += inp.dx + inp.kx * 240 * dt;
+  P.x += inp.dx + inp.kx * 240 * wideK() * dt;
   const hw = P.w / 2 + 1;
   P.x = clamp(P.x, hw, W - hw);
   P.vx = lerp(P.vx, (P.x - ox) / max(dt, .004), .4);
 }
 function paddleStep(dt) {
   for (const k of ['inv', 'wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'squash', 'muz']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
-  const tw = 28 * D.pad * (P.wide > 0 ? 1.5 : 1) * (P.shrink > 0 ? .62 : 1);
+  const tw = 28 * pow(wideK(), .5) * D.pad * (P.wide > 0 ? 1.5 : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
 }
 
 function newBall(x, y, vx, vy) {
-  const b = { x, y, vx, vy, r: 2.2, stuck: false, off: 0, auto: 0, fire: 0, idle: 0, flat: 0, nog: 0, hole: null, ht: 0, trail: [], dead: false };
+  const b = { x, y, vx, vy, r: 2.2, stuck: false, off: 0, auto: 0, fire: 0, idle: 0, flat: 0, nog: 0, noorb: 0, boost: 0, orb: null, trail: [], dead: false };
   balls.push(b);
   return b;
 }
@@ -47,7 +48,6 @@ function igniteBall(b) {
 function splitBalls() {
   for (const b of balls.slice()) {
     if (balls.length >= 10) break;
-    if (b.hole) continue;
     const s = ballSpeed();
     let vx = b.vx, vy = b.vy;
     if (b.stuck) { vx = 0; vy = -s; }
@@ -75,39 +75,43 @@ function ballStep(b, dt) {
     if ((b.auto -= dt) <= 0 || P.dead) launchBall(b);
     return;
   }
-  if (b.hole) {                               // inside a black hole: wait, then get spat out
-    const h = b.hole;
-    b.x = h.x; b.y = h.y;
-    if ((b.ht -= dt) <= 0 || h.dead) {
-      const a = chance(.75) ? rnd(-PI, 0) : rnd(TAU), s = ballSpeed() * 1.5;
-      b.hole = null; b.nog = .7; b.idle = 0;
-      b.x = h.x + cos(a) * (h.r + 4); b.y = h.y + sin(a) * (h.r + 4);
-      b.vx = cos(a) * s; b.vy = sin(a) * s;
-      shock(h.x, h.y, .5, 170); sfx('spit'); sparks(b.x, b.y, 12, '7onml', 90, .5);
-    }
-    return;
-  }
   b.idle += dt;
   if (b.fire > 0) b.fire -= dt;
-  if (b.nog > 0) b.nog -= dt;
-  else { grav(b.x, b.y); b.vx += GX * dt; b.vy += GY * dt; }
-  b.vx += windX * dt;
-  // keep the speed near its target: gravity may bend and briefly boost, never stall
-  const sp = hypot(b.vx, b.vy) || 1, tg = ballSpeed() * (b.fire > 0 ? 1.12 : 1);
-  const ns = clamp(sp + (tg - sp) * min(1, dt * 2.5), tg * .6, tg * 1.9);
-  b.vx *= ns / sp; b.vy *= ns / sp;
-  if (abs(b.vy) < ns * .14) { if ((b.flat += dt) > .6) { b.vy += (b.vy < 0 ? -1 : 1) * ns * .3; b.flat = 0; } } else b.flat = 0;
-  if (b.idle > 11) {                          // stuck in an orbit: cut it loose towards the ship
-    b.idle = 5; b.nog = 2.5;
-    const a = rnd(-.6, .6);
-    b.vx = sin(a) * ns; b.vy = cos(a) * ns;
-    ringFx(b.x, b.y, 3, 40, .3, K.b);
+  if (b.noorb > 0) b.noorb -= dt;
+  if (b.boost > 0) b.boost -= dt;
+  const o = b.orb;
+  if (o && (o.h.dead || o.h.gk <= .2)) b.orb = null;
+  if (b.orb) {
+    // captured by a black hole: spiral in to the periapsis, swing round, then peel away
+    const h = o.h, u = (o.t += dt) / o.T, sp = ballSpeed() * 1.3;
+    const k = u < .3 ? 1 - smooth(u / .3) : u > .72 ? smooth((u - .72) / .28) : 0;
+    const R = o.Rp + ((u < .3 ? o.R0 : o.R1) - o.Rp) * k;
+    o.a += o.dir * sp / R * dt;
+    const nx = h.x + cos(o.a) * R, ny = h.y + sin(o.a) * R;
+    b.vx = (nx - b.x) / dt; b.vy = (ny - b.y) / dt;
+    b.x = nx; b.y = ny; b.idle = 0;
+    if (u >= 1) releaseBall(b, 1.15);
+  } else {
+    if (b.nog > 0) b.nog -= dt;
+    else { grav(b.x, b.y); b.vx += GX * dt; b.vy += GY * dt; }
+    b.vx += windX * dt;
+    // keep the speed near its target: gravity may bend and briefly boost, never stall
+    const sp = hypot(b.vx, b.vy) || 1, tg = ballSpeed() * (b.fire > 0 ? 1.12 : 1) * (1 + .75 * clamp(b.boost / 1.2, 0, 1));
+    const ns = clamp(sp + (tg - sp) * min(1, dt * 2.5), tg * .6, tg * 1.9);
+    b.vx *= ns / sp; b.vy *= ns / sp;
+    if (abs(b.vy) < ns * .14) { if ((b.flat += dt) > .6) { b.vy += (b.vy < 0 ? -1 : 1) * ns * .3; b.flat = 0; } } else b.flat = 0;
+    if (b.idle > 11) {                          // going nowhere: cut it loose towards the ship
+      b.idle = 5; b.nog = 2.5;
+      const a = rnd(-.6, .6);
+      b.vx = sin(a) * ns; b.vy = cos(a) * ns;
+      ringFx(b.x, b.y, 3, 40, .3, K.b);
+    }
+    b.x += b.vx * dt; b.y += b.vy * dt;
   }
-  b.x += b.vx * dt; b.y += b.vy * dt;
 
-  if (b.x < b.r + 1) { b.x = b.r + 1; if (b.vx < 0) { b.vx = -b.vx; sfx('wall'); } }
-  else if (b.x > W - b.r - 1) { b.x = W - b.r - 1; if (b.vx > 0) { b.vx = -b.vx; sfx('wall'); } }
-  if (b.y < TOPY + b.r) { b.y = TOPY + b.r; if (b.vy < 0) { b.vy = -b.vy; sfx('wall'); } }
+  if (b.x < b.r + 1) { b.x = b.r + 1; if (b.vx < 0) { b.vx = -b.vx; sfx('wall'); if (b.orb) releaseBall(b, 1); } }
+  else if (b.x > W - b.r - 1) { b.x = W - b.r - 1; if (b.vx > 0) { b.vx = -b.vx; sfx('wall'); if (b.orb) releaseBall(b, 1); } }
+  if (b.y < TOPY + b.r) { b.y = TOPY + b.r; if (b.vy < 0) { b.vy = -b.vy; sfx('wall'); if (b.orb) releaseBall(b, 1); } }
 
   const py = padY();
   if (b.vy > 0 && !P.dead && b.y + b.r >= py - 3 && b.y - b.r <= py + 2 && abs(b.x - P.x) <= P.w / 2 + b.r) {
@@ -132,15 +136,19 @@ function ballStep(b, dt) {
       return;
     }
   }
-  for (let i = 0; i < bodies.length; i++) {
+  if (!b.orb) for (let i = 0; i < bodies.length; i++) {
     const h = bodies[i];
     if (h.kind != 'hole' || h.gk <= .2) continue;
-    const dx = b.x - h.x, dy = b.y - h.y;
-    if (dx * dx + dy * dy < (h.r + 1) * (h.r + 1)) {
-      b.hole = h; b.ht = .55; b.trail.length = 0;
-      sfx('suck'); ringFx(h.x, h.y, h.r + 9, -30, .28, K.n);
-      return;
-    }
+    const dx = b.x - h.x, dy = b.y - h.y, d2 = dx * dx + dy * dy, rc = h.r * 4.6;
+    if (d2 < (h.r + 1.5) * (h.r + 1.5)) { punchThrough(b, h); return; }       // dead centre: straight through
+    if (d2 > rc * rc || b.noorb > 0) continue;
+    const sp = hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp;
+    const imp = abs(dx * uy - dy * ux);                                         // how far off-centre the ball is aimed
+    if (dx * ux + dy * uy >= 0 || imp < h.r * 1.2) continue;                    // leaving, or on course for the centre
+    const R0 = sqrt(d2), Rp = clamp(imp * .8, h.r * 2, rc * .72), R1 = rc * 1.2, turns = rnd(1.1, 1.7);
+    b.orb = { h, t: 0, a: atan2(dy, dx), dir: dx * b.vy - dy * b.vx < 0 ? -1 : 1, R0, Rp, R1, T: turns * TAU * ((R0 + Rp) * .15 + Rp * .42 + (Rp + R1) * .14) / (ballSpeed() * 1.3) };
+    sfx('suck', 1.4, .5);
+    break;
   }
   for (let i = 0; i < solids.length; i++) {
     const s = solids[i];
@@ -151,18 +159,46 @@ function ballStep(b, dt) {
     if (b.fire > 0 && !s.inv && !s.shd && !(s.sh > 0)) {      // fireball burns straight through what it kills
       damage(s, 3, b); b.idle = 0;
       if (s.dead) continue;
-    } else if (damage(s, 1, b)) b.idle = 0;
+    } else if (damage(s, b.boost > 0 ? 2 : 1, b)) b.idle = 0;
     b.x += nx * pen; b.y += ny * pen;
     const dn = b.vx * nx + b.vy * ny;
     if (dn < 0) { b.vx -= 2 * dn * nx; b.vy -= 2 * dn * ny; }
-    if (s.inv) sfx('wall', .7);
+    if (b.orb) releaseBall(b, 1);
+    if (s.body) {                              // planets and stars: a clean, springy bounce
+      b.nog = .45; b.idle = min(b.idle, 4);
+      sfx('wall', .7); ringFx(b.x - nx * b.r, b.y - ny * b.r, 1, 45, .2, K.f);
+      sparks(b.x - nx * b.r, b.y - ny * b.r, 5, s.kind == 'star' ? '7onml' : 'vfuts', 55, .3);
+    } else if (s.inv) sfx('wall', .7);
     break;
   }
 }
 
+// leave an orbit along the current heading
+function releaseBall(b, k) {
+  const sp = hypot(b.vx, b.vy) || 1, s = ballSpeed() * k;
+  b.vx *= s / sp; b.vy *= s / sp;
+  b.orb = null; b.noorb = 1.3; b.nog = .5;
+}
+// a ball that hits a black hole dead centre tunnels through and comes out the far side, faster
+function punchThrough(b, h) {
+  const sp = hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp, ex = b.x, ey = b.y, s = ballSpeed() * 1.75;
+  b.x = h.x + ux * (h.r + 4); b.y = h.y + uy * (h.r + 4);
+  b.vx = ux * s; b.vy = uy * s;
+  b.boost = 1.6; b.nog = .7; b.noorb = 1.2; b.idle = 0; b.trail.length = 0;
+  hitStop = max(hitStop, .07);
+  zoomPunch(h.x, h.y, .16); shock(h.x, h.y, 1.1, 240); aberr(2.4); flash(.16, [.8, .9, 1]); shake(3);
+  const pts = [];
+  for (let i = 0; i <= 12; i++) pts.push(lerp(ex - ux * 12, b.x + ux * 16, i / 12), lerp(ey - uy * 12, b.y + uy * 16, i / 12));
+  railTrails.push({ pts, l: .3, m: .3 });
+  for (let i = 0; i < 18; i++) { const a = atan2(uy, ux) + rnd(-.5, .5), v = rnd(60, 220); part(b.x, b.y, cos(a) * v, sin(a) * v, rnd(.2, .55), '7feda9', 1, 0, 1.5); }
+  ringFx(h.x, h.y, h.r + 2, 170, .35, K['7'], 1); ringFx(h.x, h.y, h.r + 2, 90, .5, K.e);
+  sfx('spit'); sfx('rail', 1.5, .45);
+  if (h.onPunch) h.onPunch(b);
+}
+
 function ballsFrame() {
   for (const b of balls) {
-    if (b.hole || b.stuck) continue;
+    if (b.stuck) continue;
     b.trail.push(b.x, b.y);
     if (b.trail.length > 16) b.trail.splice(0, 2);
     if (b.fire > 0 && chance(.6)) part(b.x + rnd(-1, 1), b.y + rnd(-1, 1), rnd(-8, 8), rnd(-8, 8), rnd(.2, .45), 'onmlk', 1, 0, 1);
@@ -170,11 +206,10 @@ function ballsFrame() {
 }
 function drawBalls() {
   for (const b of balls) {
-    if (b.hole) continue;
-    const f = b.fire > 0, tr = b.trail, ramp = f ? 'kllmmnno' : '89aabbff';
+    const f = b.fire > 0, tr = b.trail, ramp = f ? 'kllmmnno' : b.boost > 0 ? 'deefff77' : '89aabbff';
     for (let i = 0; i < tr.length; i += 2) { g.fillStyle = K[ramp[i >> 1]]; g.fillRect(round(tr[i]) - (i > 9 ? 1 : 0), round(tr[i + 1]) - (i > 9 ? 1 : 0), i > 9 ? 2 : 1, i > 9 ? 2 : 1); }
     spr(f ? 'ballF' : 'ball', b.x, b.y);
-    glow(b.x, b.y, f ? 5 : 3, f ? K.m : K.a, .7);
+    glow(b.x, b.y, f || b.boost > 0 ? 5 : 3, f ? K.m : b.boost > 0 ? K.e : K.a, .7);
   }
 }
 

@@ -116,7 +116,7 @@ function drawGrid(y0, t) {
     g.fillStyle = K[k < .25 ? '3' : k < .6 ? '4' : '5'];
     g.fillRect(0, round(y), W, 1);
   }
-  for (let i = -9; i <= 9; i++) line(W / 2 + i * 5, y0, W / 2 + i * 34, H, K[abs(i) < 5 ? '4' : '3']);
+  for (let i = -16; i <= 16; i++) line(W / 2 + i * 5, y0, W / 2 + i * 34, H, K[abs(i) < 5 ? '4' : '3']);
 }
 
 let wantStart = false;
@@ -155,7 +155,7 @@ SCR.title = {
 };
 
 // debug / test hook (kept tiny on purpose)
-window.NOID = { get screen() { return scrName; } };
+window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; } };
 
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));

@@ -125,7 +125,7 @@ function bossOverseer() {
     if (b.y < b.ty - .5) b.y += (b.ty - b.y) * min(1, dt * 1.6) + dt * 6; else b.intro = false;
     const ph = phaseOf(b);
     if (b.beam > 0) b.x += clamp(P.x - b.x, -1, 1) * (15 + ph * 7) * dt;
-    else if (b.charge <= 0) b.x += (W / 2 + sin(b.t * (.45 + ph * .1)) * 54 - b.x) * min(1, dt * 2);
+    else if (b.charge <= 0) b.x += (W / 2 + sin(b.t * (.45 + ph * .1)) * (W / 2 - 36) - b.x) * min(1, dt * 2);
     b.x = clamp(b.x, 26, W - 26);
     hull.x = eye.x = b.x; hull.y = b.y; eye.y = b.y + 11;
     for (const p of b.pods) { p.x = b.x + p.side * 27; p.y = b.y + 9; }
@@ -214,11 +214,12 @@ function bossCitadel() {
 // ---- 2: THE MAW — a hungry black hole; shatter its anchor crystals to expose the core ----
 function bossMaw() {
   const hp = bossBaseHp(), y0 = fieldY(.5);
-  const hole = mkBody('hole', W / 2, y0, 9, { gm: 1.1, wander: { x: W / 2, y: y0, ax: 40, ay: 14, fx: .31, fy: .53, p: 0 } });
+  const hole = mkBody('hole', W / 2, y0, 9, { gm: 1.1, wander: { x: W / 2, y: y0, ax: W * .22, ay: 14, fx: .31, fy: .53, p: 0 } });
   const b = { id: 2, name: T('bs2'), hp, max: hp, t: 0, intro: true, at: 3, seq: 0, exposed: 0, surge: 0, n: 5, ring: null, x: W / 2, y: y0 };
   const core = bossPart({ r: 7 }, () => b.exposed > 0 ? 2 : 0);
   core.ghost = true;
   const gm0 = hole.gm;
+  hole.onPunch = () => { if (boss == b && !b.intro) { b.hp -= b.max * .04; popup(hole.x, hole.y - 18, '-' + round(b.max * .04), K.n); } };
   const ANCH_T = {
     kill(p) {
       boom(p.x, p.y, 2, '76543'); debris(p.x, p.y, 6, '76543'); award(150, p.x, p.y); maybeDrop(p.x, p.y, .3);
@@ -362,7 +363,7 @@ function bossWyrm() {
   for (let i = 0; i < N; i++) { const s = { x: W / 2, y: -80, r: 5, hp: segHp, max: segHp, last: segHp, flash: 0, T: SEG_T, dead: false }; solids.push(s); b.segs.push(s); }
   const head = bossPart({ r: 7 }, () => b.segs.some(s => !s.dead) ? .5 : 1.7);
   const yc = fieldY(.45);
-  const path = t => [W / 2 + sin(t * .62) * 70 + sin(t * 1.7) * 7, yc + sin(t * .94 + 1) * (36 + 26 * pow(max(0, sin(t * .23)), 4)) + cos(t * .5) * 9 - b.ent];
+  const path = t => [W / 2 + sin(t * .62) * (W / 2 - 20) + sin(t * 1.7) * 7, yc + sin(t * .94 + 1) * (36 + 26 * pow(max(0, sin(t * .23)), 4)) + cos(t * .5) * 9 - b.ent];
   b.update = dt => {
     const ph = phaseOf(b), sp = 1 + ph * .22;
     b.t += dt * sp;
