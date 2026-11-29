@@ -73,6 +73,7 @@ function renderStar(r, seed, ramp) {
 
 const BODY_T = { kill() { }, draw: drawBody };
 const GBODY = .04;                    // body-to-body gravity
+const HOLE_CORE = 5, HOLE_PULL = 1.6, HOLES_MAX = 3;      // hole-to-hole: repulsive core, stronger mutual pull, most free holes at once
 let PDT = 0;
 
 // radius is the one source of truth: pull, reach and softening follow from it
@@ -120,6 +121,7 @@ function pairOrbit(a, c, dir = rsign()) {
 function bodiesPhysics(dt) {
   PDT = dt;
   const n = bodies.length, vmax = 40 + D.drift * 8;
+  const crowd = freeHoles().length > 1;          // holes in company roam the whole upper field, squadron or not
   for (let i = 0; i < n; i++) {
     const a = bodies[i];
     if (a.cool > 0) a.cool -= dt;
@@ -128,14 +130,18 @@ function bodiesPhysics(dt) {
     for (let j = 0; j < n; j++) {
       const c = bodies[j];
       if (j == i || c.dead || !(c.gm > 0) || c.kind == 'nova' || c.ey > 0 || c.leaving || c.off) continue;
-      const dx = c.bx - a.bx, dy = c.by - a.by, d2 = dx * dx + dy * dy, s = a.r + c.r, d = sqrt(d2) + .01, f = GBODY * c.gm / (d2 + s * s);
+      const dx = c.bx - a.bx, dy = c.by - a.by, d2 = dx * dx + dy * dy, s = a.r + c.r, d = sqrt(d2) + .01;
+      let f = GBODY * c.gm / (d2 + s * s);
+      // two holes never merge: inside HOLE_CORE radii the pull fades and turns into a push, so a close pass
+      // ends in a slingshot and a group of holes keeps trading partners like a three-body system
+      if (a.kind == 'hole' && c.kind == 'hole') f *= HOLE_PULL * clamp(2 * d / (s * HOLE_CORE) - 1, -3, 1);
       ax += dx / d * f; ay += dy / d * f;
       if (j > i || !c.free) bodyPair(a, c, dx / d, dy / d, d);
       if (a.dead) break;
     }
     if (a.dead) continue;
     // soft walls keep the system over the upper field, away from the ship
-    const e = a.ext + 3, x1 = W - e, y0 = TOPY + e, y1 = max(y0 + 8, H - 152 - a.r);
+    const e = (a.kind == 'hole' && crowd ? min(a.ext, a.r * 2 + 10) : a.ext) + 3, x1 = W - e, y0 = TOPY + e, y1 = max(y0 + 8, H - 152 - a.r);
     if (a.bx < e) ax += (e - a.bx) * 4; else if (a.bx > x1) ax -= (a.bx - x1) * 4;
     if (a.by < y0) ay += (y0 - a.by) * 4; else if (a.by > y1) ay -= (a.by - y1) * 4;
     a.vx += ax * dt; a.vy += ay * dt;
@@ -147,7 +153,7 @@ function bodiesPhysics(dt) {
 // contact between a and c; (nx,ny) points from a to c
 function bodyPair(a, c, nx, ny, d) {
   const ha = a.kind == 'hole', hc = c.kind == 'hole';
-  if (ha && hc) { if (d < a.r + c.r + 1) mergeHoles(a, c); return; }
+  if (ha && hc) return;                                                        // holes are forever: they neither merge nor break
   if (ha || hc) { accrete(ha ? a : c, ha ? c : a, d); return; }
   const pen = a.r + c.r - d;
   if (pen <= 0) return;
@@ -243,24 +249,7 @@ function accrete(h, b, d) {
   if (b.r < 5.5) { destroyBody(b, true); boom(b.bx, b.by, 2.5, '7onmlk'); h.r = min(13, h.r + .6); shock(h.bx, h.by, .7, 150); } else bodyMass(b);
   bodyMass(h);
 }
-function mergeHoles(a, c) {
-  if (!a.free && c.free) { const t = a; a = c; c = t; }                       // a scripted hole (a boss) always survives
-  if (!c.free && !a.free) return;
-  const keep = c.free ? a : c, gone = c.free ? c : a, M = keep.gm + gone.gm;
-  if (keep.free) {
-    keep.bx = (keep.bx * keep.gm + gone.bx * gone.gm) / M; keep.by = (keep.by * keep.gm + gone.by * gone.gm) / M;
-    keep.vx = (keep.vx * keep.gm + gone.vx * gone.gm) / M; keep.vy = (keep.vy * keep.gm + gone.vy * gone.gm) / M;
-  }
-  keep.r = min(14, hypot(keep.r, gone.r));
-  destroyBody(gone, true);
-  bodyMass(keep);
-  const x = keep.bx, y = keep.by;
-  for (let i = 0; i < 3; i++) later(i * .12, () => shock(x, y, 1.5 - i * .3, 150 + i * 60));
-  zoomPunch(x, y, .2); flash(.6, [.9, .8, 1]); aberr(4.5); shake(7); hitStop = max(hitStop, .1);
-  ringFx(x, y, 4, 200, .6, K['6'], 1);
-  sfx('boom2', .5); sfx('rail', .5);
-  popup(x, y - 20, T('merger'), K['6'], 1);
-}
+const freeHoles = () => bodies.filter(b => b.kind == 'hole' && b.free && !b.dead && !b.leaving);
 
 function bodyStep(b, dt) {
   b.t += dt;
@@ -280,10 +269,10 @@ function bodyStep(b, dt) {
     b.bx = w.x + sin(b.t * w.fx + w.p) * w.ax; b.by = w.y + sin(b.t * w.fy) * w.ay;
   }
   if (b.leaving) b.lv += dt * (40 + b.lv * 2);
-  b.x = b.bx; b.y = b.by - b.ey + b.lv;
+  b.x = b.bx; b.y = b.by - b.ey + (b.kind == 'hole' ? -b.lv : b.lv);          // holes lift away, the rest sinks past the ship
   b.gk = D.grav * clamp(1 - b.ey / 50, 0, 1) * (b.leaving ? max(0, 1 - b.lv / 40) : 1);
   if (b.off) b.gk = 0;
-  if (b.y - b.r > H + 40) b.dead = true;
+  if (b.y - b.r > H + 40 || (b.leaving && b.y + b.r < -40)) b.dead = true;
   if (b.kind == 'hole') for (const p of b.disk) p.a += p.w * dt;
   if (b.kind == 'nova') novaStep(b, dt);
   // a moving world grinds down whatever it runs into; a hole simply eats it
@@ -293,6 +282,7 @@ function bodyStep(b, dt) {
     for (let i = 0; i < solids.length; i++) {
       const s = solids[i];
       if (s.body || s.dead || s.ghost || s.inv || s.ob == b || (s.orb && s.orb.c == b)) continue;
+      if (hole && ((s.ob && s.ob.kind == 'hole') || (s.orb && s.orb.c.kind == 'hole'))) continue;      // escorts of a neighbouring hole know how to skirt this one
       const dx = s.x - b.x, dy = s.y - b.y, rr = b.r + (s.r || min(s.hw, s.hh)) * .8 + (hole ? 2 : 0);
       if (dx * dx + dy * dy > rr * rr) continue;
       if (hole) {
@@ -375,4 +365,10 @@ function drawBody(b) {
     glow(x, y, r + 5, K.l, .35);
   }
 }
-function leaveBodies() { for (const b of bodies) if (b.kind != 'nova' && b.kind != 'well') b.leaving = b.ghost = true; }
+// end of a wave: planets and stars drift off; black holes stay for the whole round and leave only with holes = true
+function leaveBodies(holes = true) {
+  for (const b of bodies) {
+    if (b.kind == 'nova' || b.kind == 'well' || (b.kind == 'hole' && !holes)) continue;
+    b.leaving = b.ghost = true;
+  }
+}
