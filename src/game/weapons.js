@@ -14,7 +14,7 @@ const WPN = {
   rail: { ammo: 8, cd: .75, col: 'e' },
   nova: { ammo: 3, cd: 1.3, col: '6' },
 };
-const MAX_BARRELS = 12, MAX_SHOTS = 230, SHOT_VOID = {};
+const MAX_BARRELS = 16, MAX_SHOTS = 300, SHOT_VOID = {};
 const railTrails = [];
 const gunBarrels = () => min(MAX_BARRELS, P.barrels * (P.bmulT > 0 ? P.bmul : 1));
 const gunRate = () => P.rmulT > 0 ? P.rmul : 1;
@@ -38,6 +38,7 @@ function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
 function volley(n, fn) {
   const w = min(P.w - 8, (n - 1) * 5), fan = min(.5, .055 * (n - 1));
   for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) - .5 : 0; fn(P.x + t * w, t * fan); }
+  if (P.droneT > 0 && fn.length > 1) { fn(P.x - P.w / 2 - 8, 0); fn(P.x + P.w / 2 + 8, 0); }      // wingmen join every volley
 }
 
 function fireStep(dt) {

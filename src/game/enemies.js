@@ -11,6 +11,12 @@ const EK = {
   phantom: { s: 'ePhan', hp: 2, sc: 110, hw: 5, hh: 4, drop: .12, ramp: '7654' },
   sniper: { s: 'eSnip', hp: 3, sc: 130, hw: 5, hh: 5, drop: .15, ramp: '7jihg' },
   grav: { s: 'eGrav', hp: 5, sc: 160, hw: 6, hh: 5, drop: .2, ramp: '7654b' },
+  seeker: { s: 'eSeek', hp: 1, sc: 40, hw: 4, hh: 3, drop: .05, ramp: '7jih', free: 1 },           // homes in on the ship
+  shielder: { s: 'eShld', hp: 3, sc: 140, hw: 5, hh: 4, drop: .22, ramp: '7fba9' },             // bubbles its neighbours
+  spinner: { s: 'eSpin', hp: 4, sc: 150, hw: 5, hh: 5, drop: .22, ramp: '7vutn', free: 1 },      // sprays in four directions
+  thief: { s: 'eThief', hp: 2, sc: 120, hw: 4, hh: 4, drop: .3, ramp: '7654n', free: 1, noreq: 1 }, // snatches falling bonuses
+  charger: { s: 'eRam', hp: 3, sc: 130, hw: 5, hh: 5, drop: .16, ramp: 'vutsm' },               // rams straight down
+  healer: { s: 'eHeal', hp: 2, sc: 120, hw: 5, hh: 4, drop: .2, ramp: '7vrq' },                 // patches up the pack
   mini: { s: 'eMini', hp: 1, sc: 25, hw: 3, hh: 2, drop: .03, ramp: 'orq', free: 1 },
   bomb: { s: 'bomb', hp: 1, sc: 30, hw: 3, hh: 3, r: 3, drop: 0, ramp: '7nml', free: 1, noreq: 1 },
   meteor: { s: 'rockS', hp: 2, sc: 40, hw: 3, hh: 3, r: 3.3, drop: .06, ramp: 'utss3', free: 1, noreq: 1 },
@@ -38,6 +44,8 @@ const FOE_T = {
     if (big > 1) debris(e.x, e.y, 4, k.ramp);
     if (e.k == 'split') for (const d of [-5, 5]) { const m = mkFoe('mini', e.x + d, e.y); m.ey = 0; m.vx = d * 8; }
     if (e.k == 'bomb') bombBlast(e, false);
+    if (e.loot) { spawnDrop(e.x, e.y, e.loot); spawnDrop(e.x + 8, e.y - 6, pickDrop()); }      // the thief gives it back, with interest
+    if ((e.elite || e.hw > 8) && e.y < H - 80) spawnDrop(e.x, e.y, pickDrop());
     if (D.revenge && !k.noreq && e.y < H - 90 && chance(D.revenge)) aimShot(e.x, e.y, 75, .1, 2);
   },
   hurt() { sfx('ehit'); },
@@ -57,7 +65,7 @@ function mkFoe(kind, x, y, o = {}) {
     if (SP[k.s + 'E']) e.spr = k.s + 'E';
   }
   if (kind == 'grav') bodies.push({ kind: 'well', own: e, x, y, r: 0, gm: -42e4, range: 48, soft: 90, gk: 0, t: rnd(9), dead: false });
-  if (kind == 'weaver') e.ey = 120;
+  if (kind == 'weaver' || kind == 'spinner') e.ey = 120;
   foes.push(e); solids.push(e);
   return e;
 }
@@ -171,6 +179,41 @@ function foeStep(e, dt) {
     e.x = clamp(e.x + e.vx * dt, 4, W - 4); e.y += e.vy * dt;
     if (!P.dead && abs(e.x - P.x) < P.w / 2 + 3 && abs(e.y - py) < 6) { hurtPlayer(8, e.x); e.hp = 0; e.dead = true; FOE_T.kill(e); return; }
     if (e.y > H - 18) e.y = TOPY - 6;
+  } else if (e.st == 6) {                                // charger: straight down, flat out
+    e.vy = min(e.vy + 520 * dt, 245 * D.espd);
+    e.y += e.vy * dt;
+    if (chance(.4)) part(e.x + rnd(-3, 3), e.y - 5, rnd(-10, 10), -40, .3, 'onmlk', 1);
+    if (!P.dead && abs(e.x - P.x) < P.w / 2 + e.hw && abs(e.y - py) < 5 + e.hh) { hurtPlayer(18, e.x); e.hp = 0; e.dead = true; FOE_T.kill(e); return; }
+    if (e.y > H - 16) { e.y = -12; e.st = f ? 2 : 5; e.tt = 0; }
+  } else if (k == 'seeker') {
+    const dx = P.x - e.x, dy = py - e.y, d = hypot(dx, dy) || 1, sp = (70 + min(40, roundN * 4)) * D.espd, q = min(1, dt * 2.4);
+    e.vx += (dx / d * sp - e.vx) * q; e.vy += (max(.35, dy / d) * sp - e.vy) * q;
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    if (chance(.3)) part(e.x, e.y - 3, rnd(-6, 6), -20, .25, 'nmlk', 1);
+    if (!P.dead && abs(e.x - P.x) < P.w / 2 + 4 && abs(e.y - py) < 6) { hurtPlayer(10, e.x); e.hp = 0; e.dead = true; FOE_T.kill(e); return; }
+    if (e.y > H - 18) { e.dead = true; boom(e.x, e.y, 1, e.K.ramp, true); return; }
+  } else if (k == 'spinner') {
+    if (e.ey > 0) e.ey = max(0, e.ey - dt * 70);
+    e.x = W / 2 + sin(e.t * .4 * D.espd + e.ph) * (W / 2 - 18);
+    e.y = e.cy + sin(e.t * 1.1 + e.ph) * 8 - e.ey;
+    if ((e.cd -= dt) <= 0 && e.ey <= 0) {
+      e.cd = 1.7 / D.fire; e.oa += .55;
+      for (let i = 0; i < 4; i++) { const a = e.oa + i * PI / 2; eshot(e.x + cos(a) * 6, e.y + sin(a) * 6, cos(a) * 58 * D.bspd, sin(a) * 58 * D.bspd); }
+      sfx('ebul');
+    }
+  } else if (k == 'thief') {
+    // go for the nearest falling bonus; once it has one, hang about at the top, out of reach of the ship
+    let tx = W / 2 + sin(e.t * .7 + e.ph) * (W / 2 - 20), ty = TOPY + 14, sp = 60;
+    if (!e.loot) {
+      let best = null, bd = 1e9;
+      for (const d of drops) { const q = (d.x - e.x) ** 2 + (d.y - e.y) ** 2; if (q < bd && d.y < py - 30) { bd = q; best = d; } }
+      if (best) {
+        tx = best.x; ty = best.y; sp = 105;
+        if (bd < 49) { e.loot = best.id; best.dead = true; popup(e.x, e.y - 8, T('stolen'), K['6']); sfx('bad', 1.4, .6); }
+      }
+    }
+    const dx = tx - e.x, dy = ty - e.y, d = hypot(dx, dy);
+    if (d > 1) { const s = min(d, sp * D.espd * dt); e.x += dx / d * s; e.y += dy / d * s; }
   } else if (k == 'bomb' || k == 'meteor') {
     grav(e.x, e.y);
     e.vx += GX * dt * .5; e.vy += GY * dt * .5;
@@ -195,6 +238,24 @@ function foeStep(e, dt) {
       if ((e.aim -= dt) <= 0) { e.beam = .28; e.hitp = false; sfx('beam', 1.6, .6); shake(1.2); }
     } else if ((e.cd2 -= dt) <= 0 && f && f.ey <= 0) { e.cd2 = rnd(4.5, 7.5) / D.fire; e.aim = 1.1; e.bx = e.x; sfx('charge', 1.4, .5); }
     if (e.aim > 0) e.bx = e.x;
+  } else if (k == 'charger' && !e.st) {
+    if (e.aim > 0) { if ((e.aim -= dt) <= 0) { e.st = 6; e.vy = 30; sfx('launch', .6); } }
+    else if ((e.cd2 -= dt) <= 0 && f && f.ey <= 0) { e.cd2 = rnd(5, 9) / D.dive; e.aim = .8; sfx('charge', 2, .4); }
+  } else if (k == 'shielder') {
+    if ((e.cd2 -= dt) <= 0) {
+      e.cd2 = 3;
+      for (const o of foes) {
+        if (o == e || o.dead || o.noreq || o.sh > 0 || o.k == 'shielder' || abs(o.x - e.x) > 30 || abs(o.y - e.y) > 26) continue;
+        o.sh = 1; bolt([[e.x, e.y], [o.x, o.y]], K.b, .12);
+      }
+    }
+  } else if (k == 'healer') {
+    if ((e.cd2 -= dt) <= 0) {
+      e.cd2 = 2.2;
+      let best = null;
+      for (const o of foes) if (o != e && !o.dead && o.hp < o.max && abs(o.x - e.x) < 50 && abs(o.y - e.y) < 40 && (!best || o.hp / o.max < best.hp / best.max)) best = o;
+      if (best) { best.hp = min(best.max, best.hp + 2); bolt([[e.x, e.y], [best.x, best.y]], K.r, .15); ringFx(best.x, best.y, 7, -25, .22, K.r); }
+    }
   } else if (k == 'carrier') {
     if ((e.cd2 -= dt) <= 0 && f && f.ey <= 0) { e.cd2 = rnd(5, 8); if (foes.length < 34) for (const d of [-7, 7]) { const m = mkFoe('mini', e.x + d, e.y + 6); m.vx = d * 6; } sfx('spawn'); }
   }
@@ -230,7 +291,11 @@ function drawEshots() {
 function drawFoe(e) {
   const f = floor(e.t * 3) % 2, x = e.x, y = e.y;
   if (e.ghost) { if (floor(timeNow * 12) % 3 == 0) { g.globalAlpha = .3; spr(e.spr, x, y, f); g.globalAlpha = 1; } return; }
-  if (e.flash > 0) sprW(e.spr, x, y, f); else spr(e.spr, x, y, f);
+  const jx = e.k == 'charger' && e.aim > 0 ? rsign() : 0;                  // a charger shakes before it goes
+  if (e.flash > 0) sprW(e.spr, x + jx, y, f); else spr(e.spr, x + jx, y, f);
+  if (jx || e.st == 6) glow(x, y, 7, K.m, .6);
+  if (e.k == 'shielder') dots(x, y, 13 + sin(e.t * 4), K['9'], 14, e.t);
+  if (e.loot) { spr('chipC', x, y - 9, floor(e.t * 6) % 2); }
   if (e.sh > 0) { circ(x, y, max(e.hw, e.hh) + 3, K[floor(timeNow * 8) % 2 ? 'b' : 'a']); glow(x, y, e.hw + 3, K.a, .3); }
   if (e.k == 'sniper') {
     if (e.aim > 0) {

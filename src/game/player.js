@@ -1,9 +1,9 @@
 // ---------- the ship (paddle) and the balls ----------
-const P = { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0 };
+const P = { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 };
 let godMode = false, windX = 0;
 
 function resetPlayer() {
-  Object.assign(P, { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0 });
+  Object.assign(P, { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 });
 }
 const wideK = () => W / 180;                 // how much wider than the narrowest field we are
 const ballSpeed = () => (150 + min(80, (roundN - 1) * 5)) * D.ball * (P.fast > 0 ? 1.35 : 1) * pow(wideK(), .25);
@@ -18,8 +18,8 @@ function paddleFrame(dt) {
   P.vx = lerp(P.vx, (P.x - ox) / max(dt, .004), .4);
 }
 function paddleStep(dt) {
-  for (const k of ['inv', 'wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'squash', 'muz', 'bmulT', 'rmulT']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
-  const tw = 28 * pow(wideK(), .5) * D.pad * (P.wide > 0 ? 1.5 : 1) * (P.shrink > 0 ? .62 : 1);
+  for (const k of ['inv', 'wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'squash', 'muz', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
+  const tw = 28 * pow(wideK(), .5) * D.pad * (P.wide > 0 ? P.wk : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
 }
 
@@ -234,6 +234,7 @@ function drawPaddle() {
   const nb = gunBarrels();
   if (nb > 1) { g.fillStyle = K[P.bmulT > 0 ? 'n' : '7']; volley(nb, bx => g.fillRect(round(bx), ty - 1, 1, 1)); }
   if (P.jam > 0 && floor(timeNow * 6) % 2) text('×', x - 2, ty - 10, K.i);
+  if (P.droneT > 0 && (P.droneT > 3 || floor(timeNow * 8) % 2)) for (const sd of [-1, 1]) { const dx = x + sd * (hw + 8), dy = ty + 2 + round(sin(timeNow * 5 + sd) * 1.5); spr('drone', dx, dy); glow(dx, dy + 2, 3, K.m, .5); }
   // thrusters
   const fl = floor(timeNow * 20) % 2;
   g.fillStyle = K[fl ? 'm' : 'n'];

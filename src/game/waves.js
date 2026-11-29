@@ -1,18 +1,18 @@
 // ---------- rounds: 3 generated waves, then a boss; forever ----------
 const WAVES_PER_ROUND = 3;
-let waveT = 0, waveState = 0, clearT = 0, reinfLeft = 0, meteorT = 0, usedArch = [], banner = null;
+let waveT = 0, waveState = 0, clearT = 0, reinfLeft = 0, meteorT = 0, seekT = 8, usedArch = [], banner = null;
 let roundStats = { score: 0, kills: 0, t: 0 };
 // waveState: 0 fighting, 1 wave cleared (short breather), 2 boss warning, 3 boss fight, 4 boss dying
 
 const fieldY = fr => round(TOPY + 9 + (H - 172 - TOPY) * fr);     // 0 = top of the play field, 1 = lowest spot for scenery
-const fCols = () => clamp(round((4.6 + roundN * .45) * sqrt(D.count) * pow(wideK(), .85)), 4, min(9 * wideK(), (W - 36) / 16) | 0);
-const fRows = () => clamp(round((1.8 + roundN * .3) * sqrt(D.count)), 2, 5);
+const fCols = () => clamp(round((5.2 + roundN * .5) * sqrt(D.count) * pow(wideK(), .85)), 5, min(9 * wideK(), (W - 36) / 16) | 0);
+const fRows = () => clamp(round((2.3 + roundN * .36) * sqrt(D.count)), 2, 6);
 
 function enemyPool() {
   const r = roundN + (sector.type == 0 ? 1 : 0), p = ['grunt', 'grunt', 'diver'];
   if (r >= 2) p.push('aimer', 'split');
-  if (r >= 3) p.push('tank', 'bomber', 'aimer');
-  if (r >= 4) p.push('phantom', 'sniper');
+  if (r >= 3) p.push('tank', 'bomber', 'aimer', 'charger', 'healer');
+  if (r >= 4) p.push('phantom', 'sniper', 'shielder', 'charger');
   if (r >= 5) p.push('grav', 'carrier', 'tank');
   return p;
 }
@@ -28,14 +28,16 @@ function mkRows(n) {
   }
   return rows;
 }
+// free flyers: weavers, and from round 3 spinners among them; there is always at least one from round 2 on
 function addWeavers(n) {
-  for (let i = 0; i < n; i++) mkFoe('weaver', W / 2, -20, { cy: fieldY(.25 + .5 * random()) });
+  if (roundN > 1) n++;
+  for (let i = 0; i < n; i++) mkFoe(roundN > 2 && chance(.4) ? 'spinner' : 'weaver', W / 2, -20, { cy: fieldY(.2 + .55 * random()) });
 }
 function showBanner(txt, sub, col = K.o, dur = 1.8) { banner = { txt, sub, col, t: 0, dur }; }
 
 // enemies fit to circle a body (no two-slot carriers, no formation-only snipers)
-const squadKinds = () => enemyPool().filter(k => k != 'carrier' && k != 'sniper' && k != 'grav');
-const squadN = n => max(3, round(n * sqrt(D.count) * (1 + roundN * .05)));
+const squadKinds = () => enemyPool().filter(k => k != 'carrier' && k != 'sniper' && k != 'grav' && k != 'charger');
+const squadN = n => max(3, round(n * 1.3 * sqrt(D.count) * (1 + roundN * .06)));
 const ARCH = {
   // name: [weight assault, fortress, anomaly, min round, build]
   inv: [6, 1, 2, 1, () => {
@@ -113,6 +115,12 @@ const ARCH = {
     if (roundN > 1) mkSquad(p, 39, squadN(5), squadKinds(), -.4 * sd); else mkOrbit(p, 40, 14, -.35 * sd, { rock: true });
     mkFormation(W / 2, 22, fCols(), mkRows(2), { maxY: 34 });
   }],
+  // clouds of small fry around a few big ones
+  swarm: [5, 1, 2, 2, () => {
+    for (let i = 0, n = round((14 + roundN * 2) * sqrt(D.count) * wideK()); i < n && i < 44; i++) mkFoe('mini', rnd(10, W - 10), -8 - rnd(90));
+    mkFormation(W / 2, 22, max(4, fCols() - 2), mkRows(2), { maxY: 60 });
+    addWeavers(2);
+  }],
   // three worlds thrown at each other: something is going to break
   clash: [1, 1, 4, 3, () => {
     const y = fieldY(.6), n = W > 240 ? 4 : 3;
@@ -149,8 +157,8 @@ function buildWave() {
   if (D.holes) { const h = mkBody('hole', rnd(30, W - 30), fieldY(.9), 5, { gm: .55 + D.holes * .1 }), v = 12 + D.holes * 2, an = rnd(TAU); h.vx = cos(an) * v; h.vy = sin(an) * v * .6; }      // a rogue hole on the loose
   if (D.flare && !bodies.some(b => b.kind == 'star')) mkBody('star', pick([22, W - 22]), fieldY(.3), 6, { sub: rndi(0, 2) });
   if (D.pulsar) mkBody('star', pick([18, W - 18]), fieldY(.6), 5, { sub: 3 }).pul = 1;
-  reinfLeft = ceil(D.reinf / 2);
-  meteorT = 3;
+  reinfLeft = ceil(D.reinf / 2) + (roundN > 1 ? 1 : 0);          // from round 2 every wave gets a second helping
+  meteorT = 3; seekT = rnd(6, 10);
 }
 
 function startRun() {
@@ -166,7 +174,7 @@ function startRound(offer) {
   waveN = 0; usedArch = [];
   roundStats = { score, kills, t: 0, combo: 0 };
   maxCombo = 0;
-  for (const k of ['wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast']) P[k] = 0;
+  for (const k of ['wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'droneT']) P[k] = 0;
   P.x = W / 2;
   bgNebula(offer.type * 1000 + offer.lvl * 37 + roundN * 7 + 3);
   setScreen('play');
@@ -194,7 +202,7 @@ function waveCleared() {
   score += round(bonus * D.score);
   popup(W / 2, fieldY(.5), T('waveClear') + ' +' + round(bonus * D.score), K.b, 1);
   for (const e of eshots) { e.dead = true; part(e.x, e.y, 0, 0, .3, '7ji', 1); }
-  for (const e of foes) if (e.noreq && !e.dead) { e.dead = true; boom(e.x, e.y, 1, e.K.ramp, true); }
+  for (const e of foes) if (e.noreq && !e.dead) { e.dead = true; boom(e.x, e.y, 1, e.K.ramp, true); if (e.loot) spawnDrop(e.x, e.y, e.loot); }
   for (const p of looseParts) p.lt = min(p.lt, rnd(.1, .5));
   for (const st of stations) st.leaving = true;
   leaveBodies();
@@ -209,6 +217,13 @@ function directorStep(dt) {
       const m = mkFoe('meteor', rnd(10, W - 10), TOPY - 4);
       m.vy = rnd(34, 56); m.vx = rnd(-16, 16);
       if (chance(.3)) { m.spr = 'rockM'; m.r = 5; m.hp = m.max = 4; }
+    }
+    // packs of seekers keep the pressure on; a thief shows up when there is something to steal
+    if (roundN > 1 && (seekT -= dt) <= 0 && foes.length < 60) {
+      seekT = rnd(9, 14) / D.dive;
+      const n = 2 + min(4, floor(roundN / 3)), x0 = rnd(20, W - 20);
+      for (let i = 0; i < n; i++) mkFoe('seeker', clamp(x0 + (i - n / 2) * 12, 8, W - 8), TOPY - 6 - i * 5);
+      if (drops.length && roundN > 1 && !foes.some(e => e.k == 'thief' && !e.dead) && chance(.6)) mkFoe('thief', pick([-6, W + 6]), TOPY + 20);
     }
     const left = reqLeft();
     if (reinfLeft > 0 && waveT > 6 && (left <= 3 || waveT > 22)) {

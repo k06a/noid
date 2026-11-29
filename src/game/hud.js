@@ -62,7 +62,7 @@ function drawHud() {
     if (t > 0) bar(gx - tw, by + 10, tw, 1, t / mx, K[col], K['2']);
     gx -= tw + 5;
   };
-  if (P.rmulT > 0) gun('»' + P.rmul, 'i', P.rmulT, 10);
+  if (P.rmulT > 0) gun('»' + P.rmul, 'i', P.rmulT, 12);
   const nb = gunBarrels();
   if (nb > 1) gun('×' + nb, P.bmulT > 0 ? 'm' : 'r', P.bmulT, 12);
   if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
@@ -75,7 +75,8 @@ function drawHud() {
     bar(ex, by - 2, 7, 1, t / mx, K[col], K['2']);
     ex += 10;
   };
-  eff('i_wide', P.wide, 20, 'b'); eff('i_magnet', P.magnet, 16, 'r'); eff('i_x2', P.x2, 20, 'n'); eff('i_slow', P.slow, 7, 'e');
+  eff('i_wide', P.wide, 20, 'b'); eff('i_magnet', P.magnet, 16, 'r'); eff('i_x2', P.x2, 20, 'n'); eff('i_slow', P.slow, 7, 'e'); eff('i_drone', P.droneT, 20, 'm');
+  if (P.x2 > 0 && P.smul > 2) text('×' + P.smul, ex + 1, by - 9, K.n);
   eff('i_skull', max(P.shrink, P.fast, P.jam), 12, '6');
   if (balls.length > 1) { spr('ball', W - 6, by - 6); text('×' + balls.length, W - 10, by - 9, K.f, 2); }
 }

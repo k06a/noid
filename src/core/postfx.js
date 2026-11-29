@@ -1,7 +1,8 @@
 // ---------- post-processing: bloom, gravitational lensing, shockwaves, CRT ----------
 // The whole game is drawn into a tiny 2D canvas (180 x ~320..400). This module uploads it
 // to WebGL every frame and runs three cheap passes. Without WebGL it just blits.
-const fxs = { shake: 0, sx: 0, sy: 0, ab: 0, fl: 0, fc: [1, 1, 1], sh: [], lens: [], tint: [1, 1, 1], crt: 1, zx: 0, zy: 0, zm: 0 };
+const fxs = { shake: 0, sx: 0, sy: 0, ab: 0, fl: 0, fc: [1, 1, 1], sh: [], lens: [], tint: [1, 1, 1], crt: 1, zx: 0, zy: 0, zm: 0,
+  fov: 0, fovT: 0, turn: 0, turnT: 0 };     // speed view: how wide the lens is (0..1) and how hard we bank (-1..1)
 function shake(a) { fxs.shake = min(7, max(fxs.shake, a)); }
 function flash(a, c) { if (a >= fxs.fl) { fxs.fl = a; fxs.fc = c || [1, 1, 1]; } }
 function aberr(a) { fxs.ab = max(fxs.ab, a); }
@@ -14,6 +15,8 @@ function fxUpdate(dt) {
   fxs.ab = max(0, fxs.ab - dt * 4);
   fxs.fl = max(0, fxs.fl - dt * 3);
   fxs.zm *= pow(.0008, dt); if (fxs.zm < .002) fxs.zm = 0;
+  fxs.fov += (fxs.fovT - fxs.fov) * min(1, dt * 3.5); if (fxs.fov < .003) fxs.fov = 0;
+  fxs.turn += (fxs.turnT - fxs.turn) * min(1, dt * 5);
   for (const s of fxs.sh) { s.r += s.s * dt; s.a -= dt * 1.5; }
   fxs.sh = fxs.sh.filter(s => s.a > 0);
 }
@@ -32,18 +35,27 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;
+varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;uniform vec2 V;
 vec2 sb(vec2 p){vec2 sc=O/R;vec2 i=floor(p),c=p-i-.5;vec2 rg=.5-.5/sc;vec2 t=(c-clamp(c,-rg,rg))*sc+.5;vec2 u=(i+t)/R;return vec2(u.x,1.-u.y);}
 void main(){
 vec2 p=vec2(v.x,1.-v.y)*R;
 p=Z.xy+(p-Z.xy)*(1.-Z.z);
+vec2 fq=vec2(0.);
+if(V.x>.002){
+float T=12.,Bt=R.y-26.;vec2 c=vec2(R.x*.5,(T+Bt)*.5),hs=vec2(R.x*.5,(Bt-T)*.5);
+fq=(p-c)/hs;
+float w=clamp(1.-fq.x*fq.x,0.,1.)*clamp(1.-fq.y*fq.y,0.,1.)*V.x;
+p+=(p-c)*.34*w;
+p.x+=V.y*w*(c.y-p.y)*.22;
+p.y+=V.y*w*(p.x-c.x)*.11;
+fq*=w;}
 float hole=0.,ring=0.;
 for(int i=0;i<4;i++){vec4 l=L[i];if(l.z>0.){vec2 d=p-l.xy;float r=length(d)+.0001;
 float k=l.w*l.z*l.z*l.z/(r*r)*(1.-smoothstep(l.z*3.,l.z*6.,r));p-=d/r*min(k,r*2.5);
 hole=max(hole,1.-smoothstep(l.z-.7,l.z+.7,r));
 float e=(r-l.z*1.16)/1.3;ring+=exp(-e*e);}}
 for(int i=0;i<6;i++){vec4 q=Q[i];if(q.w>0.){vec2 d=p-q.xy;float r=length(d)+.0001;float w=r-q.z;p-=d/r*q.w*7.*exp(-w*w/45.);}}
-vec2 a=vec2(M.x,0.);
+vec2 a=vec2(M.x,0.)+fq*3.;
 vec3 c=vec3(texture2D(S,sb(p+a)).r,texture2D(S,sb(p)).g,texture2D(S,sb(p-a)).b);
 vec2 ub=vec2(p.x/R.x,1.-p.y/R.y);
 vec3 b=texture2D(B,ub).rgb;
@@ -156,6 +168,7 @@ gl_FragColor=vec4(c,1.);}`;
     gl.uniform3f(pF.u('M'), fxs.ab, fxs.crt && pxs >= 3 ? .2 : 0, fxs.crt ? .55 : 0);
     gl.uniform3f(pF.u('TN'), fxs.tint[0], fxs.tint[1], fxs.tint[2]);
     gl.uniform3f(pF.u('Z'), fxs.zx, fxs.zy, fxs.zm);
+    gl.uniform2f(pF.u('V'), fxs.fov, fxs.turn);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   return { present, resize() { fbH = fbW = 0; }, get ok() { return !!gl; } };

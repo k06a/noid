@@ -43,6 +43,12 @@ SCR.play = {
     const tt = P.slow > 0 ? [.72, .9, 1.2] : [1, 1, 1];
     for (let i = 0; i < 3; i++) fxs.tint[i] += (tt[i] - fxs.tint[i]) * min(1, dt * 6);
     paddleFrame(dt);
+    let fv = bgWarp * .95;
+    if (P.rmulT > 0) fv = max(fv, min(.48, .16 + .06 * P.rmul) * min(1, P.rmulT));
+    if (P.fast > 0) fv = max(fv, .45);
+    for (const b of balls) if (b.boost > .4) fv = max(fv, .5);
+    fxs.fovT = P.dead ? 0 : fv;
+    fxs.turnT = clamp(P.vx / 150, -1, 1);
     if (inp.act || inp.enter) launchAll();
     const gdt = dt * gameSpeed * (hitStop > 0 ? 0 : 1);
     fxStep(gdt);

@@ -8,10 +8,11 @@ const DROPS = {
   bp1: { c: 'g', w: 8, k: 'bp', n: 1 }, bp2: { c: 'g', w: 4, k: 'bp', n: 2 }, bp3: { c: 'g', w: 1.5, k: 'bp', n: 3 },
   rx2: { c: 'g', w: 7, k: 'rx', n: 2 }, rx3: { c: 'g', w: 4, k: 'rx', n: 3 }, rx5: { c: 'g', w: 1.5, k: 'rx', n: 5 },
   multi: { c: 'u', w: 11 }, wide: { c: 'u', w: 8 }, magnet: { c: 'u', w: 4 }, fire: { c: 'u', w: 6 },
-  shield: { c: 'u', w: 7 }, repair: { c: 'u', w: 6 }, slow: { c: 'u', w: 4 }, x2: { c: 'u', w: 5 },
+  shield: { c: 'u', w: 7 }, repair: { c: 'u', w: 6 }, slow: { c: 'u', w: 4 }, x2: { c: 'u', w: 6 },
+  smart: { c: 'u', w: 4 }, drone: { c: 'u', w: 5 },
   shrink: { c: 'c', w: 1 }, fast: { c: 'c', w: 1 }, drain: { c: 'c', w: 1 }, jam: { c: 'c', w: 1 },
 };
-const MAX_PERM_BARRELS = 7, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
+const MAX_PERM_BARRELS = 8, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
 const DROP_IDS = Object.keys(DROPS);
 let dropMeter = 0, dropNeed = .6;
 
@@ -37,7 +38,7 @@ function pickDrop() {
 function maybeDrop(x, y, p) {
   dropMeter += p * D.drop;
   if (dropMeter < dropNeed) return;
-  dropMeter = 0; dropNeed = rnd(.5, .95);
+  dropMeter = 0; dropNeed = rnd(.3, .6);
   spawnDrop(x, y, pickDrop());
 }
 function spawnDrop(x, y, id) {
@@ -67,11 +68,12 @@ function collect(d) {
   if (cat == 'g') {
     const u = DROPS[id];
     if (u.k == 'bp') P.barrels = min(MAX_PERM_BARRELS, P.barrels + u.n);
-    else {                                           // timed: a weaker pickup tops up the stronger one already running
-      const m = u.k == 'bx' ? 'bmul' : 'rmul', t = m + 'T', dur = u.k == 'bx' ? 12 : 10;
-      if (P[t] > 0 && P[m] >= u.n) P[t] = min(30, P[t] + dur / 2); else { P[m] = u.n; P[t] = dur; }
+    else {                                           // timed boosts multiply: x2 on top of x3 is x6, and the clock is extended
+      const m = u.k == 'bx' ? 'bmul' : 'rmul', t = m + 'T';
+      P[m] = min(u.k == 'bx' ? MAX_BMUL : MAX_RMUL, (P[t] > 0 ? P[m] : 1) * u.n);
+      P[t] = min(30, P[t] + (u.k == 'bx' ? 12 : 10));
     }
-    popup(P.x, y, T('g_' + u.k) + u.n, K[GUN_COL[u.k]]);
+    popup(P.x, y, T('g_' + u.k) + (u.k == 'bp' ? u.n : P[u.k == 'bx' ? 'bmul' : 'rmul']), K[GUN_COL[u.k]]);
     sfx('wpn', u.k == 'rx' ? 1.3 : 1); ringFx(P.x, padY(), 6, 110, .3, K[GUN_COL[u.k]], 1);
     return;
   }
@@ -91,13 +93,23 @@ function collect(d) {
   }
   popup(P.x, y, T('b_' + id), K.b); sfx('pick');
   if (id == 'multi') splitBalls();
-  else if (id == 'wide') P.wide = 20;
+  else if (id == 'wide') { P.wk = min(2.3, (P.wide > 0 ? P.wk : 1) * 1.4); P.wide = min(40, P.wide + 18); }
   else if (id == 'magnet') P.magnet = 16;
   else if (id == 'fire') for (const b of balls) igniteBall(b);
   else if (id == 'shield') P.shield = min(3, P.shield + 2);
   else if (id == 'repair') P.hp = min(P.max, P.hp + 30);
   else if (id == 'slow') P.slow = 7;
-  else if (id == 'x2') P.x2 = 20;
+  else if (id == 'x2') { P.smul = min(MAX_SMUL, (P.x2 > 0 ? P.smul : 1) * 2); P.x2 = min(40, P.x2 + 16); popup(P.x, y - 9, '×' + P.smul, K.n); }
+  else if (id == 'drone') P.droneT = min(45, P.droneT + 20);
+  else if (id == 'smart') smartBomb();
+}
+// shockwave: one ring of force across the whole field
+function smartBomb() {
+  const x = P.x, y = padY();
+  for (const e of eshots) { e.dead = true; part(e.x, e.y, 0, -30, .3, '7ji', 1); }
+  for (let i = solids.length; i--;) { const s = solids[i]; if (!s.dead && !s.inv && !s.ghost) damage(s, s.hp > 50 ? 12 : 4, P); }
+  for (let i = 0; i < 3; i++) later(i * .1, () => { shock(x, y, 1.3 - i * .3, 260); ringFx(x, y, 6, 330 - i * 70, .7, K[i ? 'b' : '7'], 1); });
+  flash(.4, [.7, 1, .95]); zoomPunch(x, y, .08); shake(5); aberr(3); sfx('boom2', 1.2); sfx('rail', .8);
 }
 function drawDrops() {
   for (const d of drops) {

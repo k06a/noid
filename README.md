@@ -18,6 +18,10 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
 - Endless rounds: 3 generated waves, then a boss. Before each round pick 1 of 3 sectors
   (Assault / Fortress / Anomaly) from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 
+- Boosts multiply (×2 on top of ×3 is ×6), wingmen and shockwave bombs drop too; 18 kinds of enemies, among them
+  homing seekers, shield projectors, rams, healers, spinners and thieves that snatch falling bonuses.
+- Speed view: during warps and fire-rate boosts the lens widens, and steering banks the whole view into the turn.
+
 A top-10 leaderboard with names is kept on the device.
 
 ## Build

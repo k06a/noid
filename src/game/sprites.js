@@ -343,6 +343,60 @@ b566ww7 .566ww7
 .556b77 .55b677
 ..556bb ..556bb
 ....555 ....555
+#eSeek m
+i...h n...h
+hi.hi hi.hi
+.hiij .hiij
+.hijv .hijv
+..hij ..hij
+..hii ..hii
+...hi ...hi
+#eShld m
+...9bb ...9bb
+..9bff ..9bf7
+.9bbbb .9bbbb
+9aaaaa 9aaaaa
+9avvvv 9avvvv
+9avwwv 9avwwv
+.9aaaa .9aaaa
+..9..9 .9...9
+.9...b ..9..b
+#eSpin q
+...sss ...sss
+..sttt ..sttt
+.stuun .stuum
+sttuuu sttuuu
+stuuvv stuuvv
+stnuvi stmuvj
+#eThief m
+..555 ..555
+.5666 .5666
+56w66 56w66
+56666 56666
+.5665 .5665
+n.565 .n565
+nn.5. n.n5.
+.n... n....
+#eRam m
+s....s s....s
+ss..st ss..st
+stsstu stsstu
+stuuuv stuuuv
+smmuvv smmuvv
+stuuhi stuuhi
+.stuuu .stuuu
+..stuu ..stuu
+...stt ...stm
+....sm ....sn
+#eHeal m
+..qqqq ..qqqq
+.qvvvv .qvvvv
+qvvvrr qvvvrr
+qvrrrr qvrrrr
+qvvvrr qvvvrr
+.qvvvv .qvvvv
+..q.qq ..q.qq
+.q...q q....q
 #eMini m
 ..rr ..rr
 .rro .rro
@@ -517,6 +571,27 @@ v.v..v.
 ....v..
 ....vvv
 .......
+#i_smart
+n..n..n
+.n.n.n.
+..non..
+nno7onn
+..non..
+.n.n.n.
+n..n..n
+#i_drone
+.......
+...v...
+..vbv..
+.vbfbv.
+vvvvvvv
+.m...m.
+.......
+#drone m
+..9b
+.9bf
+9avv
+.m..
 #i_skull
 .vvvvv.
 vvvvvvv
