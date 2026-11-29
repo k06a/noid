@@ -150,7 +150,7 @@ node tools/assets.mjs      # regenerate favicon, icons and the link preview from
 node tools/screens.mjs     # regenerate the screenshots above
 ```
 
-Releases are git tags (`vX.Y.Z`); every push to `main` is built and deployed to GitHub Pages by
+Releases are git tags (`vX.Y.Z`), set by CI from the `package.json` version; every push to `main` is built and deployed to GitHub Pages by
 `.github/workflows/pages.yml`. The same workflow commits the packed build to `index.html` in the repo root, so the
 current game is always in the repo; don't edit or commit that file by hand, it is overwritten on every push. Each release gets a short entry in `notes.json` (English and Russian): the running
 game polls `build.json`, shows an **Update** button when a newer version is out, and lists those notes.
