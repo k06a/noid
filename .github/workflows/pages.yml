@@ -30,6 +30,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Release tags follow package.json: every commit on main that changed the version gets tag
+      # v<version> if it has none yet (this also backfills missed ones). Runs before the build so the
+      # version label (git describe) already sees the tag. Pushes with GITHUB_TOKEN start no workflows.
+      - name: Tag new versions
+        if: github.ref == 'refs/heads/main'
+        run: |
+          new=()
+          for sha in $(git log --format=%H -G'"version"' -- package.json); do
+            tag="v$(git show "$sha:package.json" | node -p "JSON.parse(require('fs').readFileSync(0)).version")"
+            git rev-parse -q --verify "refs/tags/$tag" >/dev/null && continue
+            git tag "$tag" "$sha" && new+=("refs/tags/$tag") && echo "tag $tag -> ${sha::7}"
+          done
+          if [ ${#new[@]} -gt 0 ]; then git push -q origin "${new[@]}"; else echo "all versions tagged"; fi
       - run: npm run build
       # Keep a copy of the packed game in the repo root, so index.html is always there and current.
       # Pushes made with GITHUB_TOKEN start no workflows, so this cannot loop.
