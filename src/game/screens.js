@@ -96,6 +96,12 @@ SCR.play = {
 
 // ---- pick 1 of 3 sectors ----
 let offers = null, chosen = -1, chooseT = 0;
+// the guns a sector's tasks call for, in their own colours, ending at x
+function reqGuns(o, x, y) {
+  if (!o.req || !o.req.length) return;
+  for (let i = o.req.length; i--;) { const q = mgDef(o.req[i]), lab = mgLabel(q); text(lab, x, y, K[q.c], 2); x -= textW(lab) + 4; }
+  text('★', x, y, K.o, 2);
+}
 // tall card for landscape screens: everything stacked, text wrapped to the card
 function sectorCardTall(o, x, y, cw, ch, col) {
   g.fillStyle = col; g.fillRect(x + 2, y + 2, cw - 4, 11);
@@ -109,6 +115,7 @@ function sectorCardTall(o, x, y, cw, ch, col) {
   }
   const fy = y + ch - 11;
   if (my < fy - 34) for (const ln of wrapText(T(['dA', 'dF', 'dX'][o.type]), cw - 12)) { text(ln, x + 6, my + 2, K['4']); my += 9; }
+  reqGuns(o, x + cw - 6, fy - 22);
   fit(cw - 8); text(T('bs' + o.boss), x + cw / 2, fy - 11, K.t, 1);
   text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
   text('×' + (1 + o.lvl * .12).toFixed(2), x + cw - 6, fy, K.n, 2);
@@ -122,7 +129,11 @@ function sectorCardWide(o, x, y, cw, ch, col) {
     fit(cw - 40); text(Lp(MODS[mi], 2), x + 6, my, K.v);
     for (let k = 0; k < 5; k++) { g.fillStyle = k < t ? col : K['3']; g.fillRect(x + cw - 30 + k * 5, my + 1, 3, 5); }
   });
-  if (ch > 60) { fit(cw - 12); text(T(['dA', 'dF', 'dX'][o.type]), x + 6, y + ch - 21, K['4']); }
+  if (ch > 60) {                                          // the sector in a few words, when they fit beside the guns its tasks call for
+    const d = T(['dA', 'dF', 'dX'][o.type]), room = cw - 16 - 18 * (o.req && o.req.length ? o.req.length + 1 : 0);
+    if (textW(d) <= room) text(d, x + 6, y + ch - 21, K['4']);
+    reqGuns(o, x + cw - 6, y + ch - 21);
+  }
   const fy = y + ch - 11;
   text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
   text(T('bs' + o.boss), x + cw / 2 + 6, fy, K.t, 1);
@@ -155,7 +166,12 @@ SCR.choose = {
     bar(fx + 9, fy + 7, 50, 4, P.hp / P.max, K.b);
     text(score, x0 + bw, fy + 5, K.v, 2);
     if (chosen < 0 && btn(x0, fy, UI.BACK, T('menu'), B_PLAIN, { hot: inp.pause })) { clearWorld(); setScreen('title'); return; }
-    if (chosen >= 0 && scrT - chooseT > .5) startRound(offers[chosen]);
+    if (chosen >= 0 && scrT - chooseT > .5) {
+      // the round brings the guns its tasks need; the player is asked only when some gun has to stay at home
+      const o = offers[chosen];
+      mgReq = o.req || [];
+      if (mgChoice()) setScreen('hangar', { offer: o }); else startRound(o);
+    }
   },
 };
 
