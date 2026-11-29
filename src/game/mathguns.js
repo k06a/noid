@@ -201,3 +201,82 @@ function mgPar(v, ids = mgLoadout(), m = 0, d = 1) {
   }
   return -1;
 }
+
+// ---- linked numbers: several numbers that take every round together ----
+// One round lands on all of them at once, and it only goes through when the operation applies to every one that is
+// still above zero: 12 and 18 take ÷2 and ÷3, but ÷5 is refused by both and the round is spent. So the divisors
+// the numbers share are the fast way down, and nobody has to say "greatest common divisor".
+// vs: the values, ms: their moduli (0 a plain number, 12 a clock). A member at 0 is gone and no longer has a say.
+// Returns the new values, or null when some member refuses; bad (optional) collects the indices that refused.
+function mgLink(vs, q, ms = [], bad) {
+  const out = [];
+  let ok = true;
+  for (let i = 0; i < vs.length; i++) {
+    if (!vs[i]) { out.push(0); continue; }
+    const r = mgApply(vs[i], q, ms[i] | 0);
+    if (r === null) { ok = false; if (bad) bad.push(i); }
+    out.push(r);
+  }
+  return ok ? out : null;
+}
+// The shortest way to bring a linked group to zero with these guns: the gun ids in order, or null when none was
+// found. Breadth-first, so the first answer is the shortest. Values may wander up to a few times the biggest start
+// (multiplying further out never pays) and the search gives up after cap states.
+function mgSolve(vs, ids = mgLoadout(), ms = [], cap = 40000) {
+  const qs = ids.map(mgDef), B = 2 * MG_TOP + 1, lim = max(36, 3 * max(...vs.map(abs)));
+  const key = a => a.reduce((k, v) => k * B + v + MG_TOP, 0);
+  const seen = new Map([[key(vs), null]]), todo = [vs];
+  for (let i = 0; i < todo.length && todo.length < cap; i++) {
+    const x = todo[i];
+    if (x.every(v => !v)) { const path = []; for (let k = key(x), p; (p = seen.get(k)); k = p[0]) path.unshift(p[1]); return path; }
+    for (const g of qs) {
+      const y = mgLink(x, g, ms);
+      if (!y || y.some(v => abs(v) > lim)) continue;
+      const k = key(y);
+      if (!seen.has(k)) { seen.set(k, [key(x), g.id]); todo.push(y); }
+    }
+  }
+  return null;
+}
+// A linked group of k for the field: a common part built from the divisors on board, times a small factor of its
+// own for each member (12 and 18 are 6·2 and 6·3). From level 2 the whole group may sit a step off its round
+// numbers (13 and 19: subtract first), from level 3 it may arrive below zero. With clock, one member is a clock
+// whose hour shares a divisor with the rest when it can. Kept only when the shortest way through the link is no
+// longer than taking the numbers one at a time, so a link never makes a wave longer.
+// Items are a number or { c: hour }; par is the length of the shortest way.
+function mgGroup(lvl, k, ids = mgLoadout(), clock = false) {
+  const qs = ids.map(mgDef), of = op => qs.filter(q => q.op == op && q.n > 0).map(q => q.n), divs = of('÷'), subs = of('-'), adds = of('+');
+  const top = min(MG_TOP, round(8 + 8 * lvl + 2 * lvl * lvl)), cmax = 2 + min(5, floor(lvl)) + (k > 2);
+  let best = null;
+  for (let t = 0; t < 14; t++) {
+    let c = 1;
+    for (let i = 0; i < 1 + lvl / 2 && divs.length; i++) { const d = pick(divs); if (c * d * cmax > top) break; c *= d; }
+    const cof = shuffle(Array.from({ length: cmax }, (_, i) => i + 1)).slice(0, k);
+    let vs = cof.map(f => c * f);
+    const ms = vs.map(() => 0);
+    if (clock) {
+      const hs = []; for (let h = 1; h < CLOCK_M; h++) if (mgGcd(h, c) > 1) hs.push(h);
+      vs[0] = hs.length ? pick(hs) : mgClock(); ms[0] = CLOCK_M;
+    }
+    if (lvl >= 2 && chance(min(.5, .1 * lvl))) {
+      const r = adds.length && chance(.35) ? -rndi(1, max(...adds)) : rndi(1, max(...subs));
+      vs = vs.map((v, i) => ms[i] ? ((v + r) % ms[i] + ms[i]) % ms[i] || 1 : max(1, v + r));
+    }
+    if (lvl >= 3 && !clock && chance(.18)) vs = vs.map(v => -v);
+    if (new Set(vs).size < k && k > 1 && t < 10) continue;                 // twins are dull
+    const path = mgSolve(vs, ids, ms);
+    if (!path) continue;
+    const solo = vs.reduce((s, v, i) => s + mgPar(v, ids, ms[i]), 0), g = { items: vs.map((v, i) => ms[i] ? { c: v } : v), vs, ms, par: path.length, solo, path };
+    if (path.length <= solo) return g;
+    if (!best || g.par - g.solo < best.par - best.solo) best = g;
+  }
+  if (best) return best;
+  const vs = Array.from({ length: k }, (_, i) => (i + 1) * (divs[0] || 2));        // nothing fitted: the plainest group there is
+  return { items: vs, vs, ms: vs.map(() => 0), par: (mgSolve(vs, ids) || []).length, solo: vs.reduce((s, v) => s + mgPar(v, ids), 0), path: mgSolve(vs, ids) };
+}
+// numbers zeroed outside a hit (the smart round pays for the whole puzzle at once): returns the guns just earned
+function mgZeroed(n) {
+  const before = MG.filter(mgOpen).length;
+  meta.zeroed = (meta.zeroed | 0) + n;
+  return MG.filter(mgOpen).slice(before);
+}

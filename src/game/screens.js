@@ -27,6 +27,7 @@ function drawWorld() {
   gg.save(); gg.translate(fxs.sx, fxs.sy);
   bodiesUnder(); orbitsUnder();
   for (const b of bodies) drawBody(b);
+  drawLinks();
   for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (!s.body && !s.dead) s.T.draw(s); }
   if (boss) boss.draw();
   drawDrops(); drawShots(); drawMath(); drawEshots(); drawBeam(); drawBalls(); drawPaddle();
@@ -174,7 +175,7 @@ SCR.clear = {
       const ry = y + 40 + i * 13;
       text(r[0], W / 2 - 60, ry, K.u); text(r[1], W / 2 + 60, ry, i == 4 ? K.n : K.v, 2);
     });
-    if (scrT > 1.5 && button((W - 96) / 2, y + 116, 96, 16, T('next'), K.b, inp.enter || (inp.tap && scrT > 2))) { roundN++; setScreen('choose'); }
+    if (scrT > 1.5 && button((W - 96) / 2, y + 116, 96, 16, T('next'), K.b, inp.enter || (inp.tap && scrT > 2))) { if (typeof smDue == 'function' && smDue()) setScreen('smart'); else { roundN++; setScreen('choose'); } }
   },
 };
 
@@ -281,6 +282,7 @@ Object.assign(window.NOID, {
   ineq(v = 24, lo = 5, hi = 9, ls = true, hs = true) { return mkIneq({ iq: { lo, hi, ls, hs }, v }, W / 2, fieldY(.3)); },
   press(i) { mathPress(i); },
   nums() { return foes.filter(e => e.num && !e.dead).map(e => e.dn ? mgFrS(e.v, e.dn) : e.v); },
+  link(...vs) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(vs.map(v => v), fieldY(.3), 1).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
   info() { return { scr: scrName, score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id }; },

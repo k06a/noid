@@ -10,7 +10,7 @@
     },
     {
       "name": "late",
-      "files": ["late/bosses.js", "late/equation.js", "late/loot.js", "late/music.js", "late/puzzles.js", "late/fp3d.js"]
+      "files": ["late/bosses.js", "late/equation.js", "late/loot.js", "late/music.js", "late/puzzles.js", "late/smart.js", "late/fp3d.js"]
     }
   ]
 }
