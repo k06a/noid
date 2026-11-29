@@ -879,7 +879,16 @@ function fpNumHit(e) {
   if ((e._nc || 0) > timeNow) return;
   e._nc = timeNow + .22;
   let best = null, br = 1e9;
-  for (const g0 of mguns) { if (g0.ammo <= 0 || g0.cd > 0) continue; const r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : mgApply(e.v, g0.q); if (r !== null && abs(r) < br) { br = abs(r); best = g0; } }
+  // a plain number takes the gun that leaves the least; on a clock the least is a trap (-3 from 1 goes round for ever),
+  // so there the gun is the one whose result is the fewest rounds from twelve
+  const ids = mguns.map(g0 => g0.q.id);
+  for (const g0 of mguns) {
+    if (g0.ammo <= 0 || g0.cd > 0) continue;
+    const r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : mgApply(e.v, g0.q, e.mod);
+    if (r === null) continue;
+    const cost = e.mod ? mgPar(r, ids, e.mod) : abs(r);
+    if (cost >= 0 && cost < br) { br = cost; best = g0; }
+  }
   if (!best) { e.nope = .3; sfx('tick', .6, .6); return; }
   const q = mgTake(best);
   e._op = { txt: mgLabel(q), c: numBtnCol(q), t: timeNow + .6 };
@@ -1390,6 +1399,11 @@ function fpHud(dt) {
     if (s.num && d < 900) {                          // the number itself, and the operation that just landed
       textS(s.eq ? eqStr(s.eq) : s.v, p[0] + 1, p[1] - r - 9, K[s.nope > 0 ? 'i' : s.v > 99 ? 'n' : s.v > 9 ? 'o' : 'b'], 1);
       if (s._op && s._op.t > timeNow) text(s._op.txt, p[0] + r + 3, p[1] - 3, s._op.c);
+      if (s.mod) {                                   // a clock: a dial beside the number, the hand on its hour
+        const dx = p[0] - 12, dy = p[1] - r - 6, a = (s.va % s.mod + s.mod) % s.mod * TAU / s.mod;
+        disc(dx, dy, 5, K['1']); circ(dx, dy, 5, K[s.bell > 0 ? 'n' : 'u']); px(dx, dy - 5, K.n);
+        line(dx, dy, dx + sin(a) * 4, dy - cos(a) * 4, K['7']);
+      }
     }
   }
   F3.nearest = near;
