@@ -26,6 +26,8 @@ function drawHud() {
     text('×' + combo, 3, 14, K.i);
     bar(3, 22, 18, 1, comboT / 2.8, K.i, K['2']);
   }
+  // lives: the ship in hand plus the spares
+  if (!P.dead) { const n = P.perk.revive + 1, lx = W - 42; if (n > 4) text('♥' + n, lx, 2, K.i, 2); else for (let i = 0; i < n; i++) text('♥', lx - i * 7, 2, K.i, 2); }
   // pause button
   g.fillStyle = K.u; g.fillRect(W - 10, 2, 2, 7); g.fillRect(W - 6, 2, 2, 7);
   if (typeof fpEnter == 'function') { panel(W - 37, 1, 18, 10, K.b, K['1']); text('3D', W - 28, 2, K.b, 1); }      // first-person 3D
@@ -76,7 +78,7 @@ function drawHud() {
 // Left edge, growing upwards from the console: every power-up in effect, with a bar that drains as it runs out.
 const pwrMax = {};
 function drawPowerColumn(by) {
-  let y = by - 12;
+  let y = by - 12 - (mguns.length ? mguns.length * 16 + 2 : 0);      // above the left math-gun column
   const row = (key, t, col, icon, label) => {
     if (!(t > 0)) { pwrMax[key] = 0; return; }
     const mx = pwrMax[key] = max(pwrMax[key] || 0, t), fr = t / mx;
