@@ -146,7 +146,8 @@ SCR.choose = {
     bgDraw();
     textS(T('round') + ' ' + roundN, W / 2, 5, K.o, 1, 2);
     text(T('choose'), W / 2, 23, K.u, 1);
-    const land = W > H, y0 = 34, gap = 5;                     // landscape: the three cards stand side by side
+    if (offers[0].plan) { fit(W - 12); text(skThemeName(offers[0].plan), W / 2, 33, offers[0].plan.fresh ? K.n : K.b, 1); }      // what the round's maths is about
+    const land = W > H, y0 = 44, gap = 5;                     // landscape: the three cards stand side by side
     const cw = land ? min(190, floor((W - 16 - gap * 2) / 3)) : min(W - 16, 196);
     const ch = land ? min(176, H - y0 - UI.H - UI.M - UI.GG) : min(76, floor((H - y0 - UI.H - UI.M - UI.G) / 3) - 4);
     const x0 = round((W - (land ? cw * 3 + gap * 2 : cw)) / 2);
@@ -182,7 +183,7 @@ SCR.clear = {
   enter() {
     const heal = min(P.max - P.hp, 30), bonus = round(500 * roundN * D.score / 10) * 10;
     P.hp += heal; score += bonus;
-    clearInfo = { heal: round(heal), bonus, kills: kills - roundStats.kills, combo: maxCombo, gain: score - roundStats.score, t: roundStats.t };
+    clearInfo = { heal: round(heal), bonus, kills: kills - roundStats.kills, combo: maxCombo, gain: score - roundStats.score, t: roundStats.t, sk: skRound, lvl: skAll() };
     fxs.tint = [1, 1, 1]; slowMo = 1; gameSpeed = 1;
     if (score > store.get('best', 0)) store.set('best', score);
     if (roundN > meta.cleared) { meta.cleared = roundN; saveMeta(); }      // rounds cleared unlock ships
@@ -193,13 +194,21 @@ SCR.clear = {
     const c = clearInfo, y = round(H * .2);
     textS(T('clear'), W / 2, y, K.b, 1, 2);
     text(T('round') + ' ' + roundN + '  ' + sector.id, W / 2, y + 20, K[TYPE_COL[sector.type]], 1);
-    const rows = [[T('kills'), c.kills], [T('maxCombo'), '×' + c.combo], [T('bonus'), '+' + c.bonus], [T('repaired'), '+' + c.heal + '%'], [T('score'), score]];
+    const rows = [[T('kills'), c.kills], [T('maxCombo'), '×' + c.combo], [T('bonus'), '+' + c.bonus], [T('repaired'), '+' + c.heal + '%'], [T('score'), score, K.n]];
+    // the maths of the round: how many rounds were taken, how many it could have been, and where that moved the level
+    const k = c.sk, st = k && k.ok + k.bad;
+    if (st) {
+      const d = c.lvl - k.lvl, up = d > .004, dn = d < -.004;
+      rows.push([T('acc'), round(100 * k.ok / st) + '%', K.b], [T('steps'), st + ' / ' + k.par, K.b],
+        [T('mlvl'), (up ? '▲ ' : dn ? '▼ ' : '') + c.lvl.toFixed(1), up ? K.r : dn ? K.i : K.v]);
+    }
+    const rh = H - y < 190 ? 10 : 13;
     rows.forEach((r, i) => {
       if (scrT < .3 + i * .22) return;
-      const ry = y + 40 + i * 13;
-      text(r[0], W / 2 - 60, ry, K.u); text(r[1], W / 2 + 60, ry, i == 4 ? K.n : K.v, 2);
+      const ry = y + 40 + i * rh + (i > 4 ? 4 : 0);
+      fit(84); text(r[0], W / 2 - 70, ry, K.u); text(r[1], W / 2 + 70, ry, r[2] || K.v, 2);
     });
-    if (scrT > 1.5 && footBar(null, [T('next'), inp.enter || (inp.tap && scrT > 2)])) { if (typeof smDue == 'function' && smDue()) setScreen('smart'); else { roundN++; setScreen('choose'); } }
+    if (scrT > (st ? 2.1 : 1.5) && footBar(null, [T('next'), inp.enter || (inp.tap && scrT > 2)])) { if (typeof smDue == 'function' && smDue()) setScreen('smart'); else { roundN++; setScreen('choose'); } }
   },
 };
 
@@ -307,6 +316,8 @@ Object.assign(window.NOID, {
   frac(v = 3, d = 4) { const e = mkFrac(v, d, W / 2, fieldY(.3)); return mgFrS(e.v, e.dn); },
   ineq(v = 24, lo = 5, hi = 9, ls = true, hs = true) { return mkIneq({ iq: { lo, hi, ls, hs }, v }, W / 2, fieldY(.3)); },
   press(i) { mathPress(i); },
+  task(...its) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(its, fieldY(.3), 1, true).map(e => e.sk && { ...e.sk }); },      // a watched task (or a linked group)
+  sk(set) { if (set) { Object.assign(meta.sk, set); saveMeta(); } return { sk: meta.sk, round: skRound, plan: rplan, all: skAll(), tasks: waveTasks, queue: numQueue }; },
   nums() { return foes.filter(e => e.num && !e.dead).map(e => e.dn ? mgFrS(e.v, e.dn) : e.v); },
   link(...vs) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(vs.map(v => v), fieldY(.3), 1, true).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },

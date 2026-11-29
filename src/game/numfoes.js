@@ -63,10 +63,14 @@ function mkFrac(v, d, x, cy) {
 // A number, a clock or a fraction arrives inside a ship of parts, see hullfoes.js (rings and the shield of an
 // inequality are armour already). bare: no ship, for the numbers that open a run; tight: a slimmer ship, for the
 // members of a linked group that fly side by side
+const mgAboard = () => mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
+// Every task made here is watched for the skill model (skill.js): its kind and the shortest answer there is
 function numMake(it, x, cy, bare, tight) {
-  if (it.iq) return mkIneq(it, x, cy);
-  if (it.r) return mkRing(it.r, it.v, x, cy);
+  const ids = mgAboard();
+  if (it.iq) { const e = mkIneq(it, x, cy); e.sk = skTask('iq', iqPar(it.v, it.iq, ids)); return e; }
+  if (it.r) { const e = mkRing(it.r, it.v, x, cy); e.sk = skTask('ring', mgPar(it.v, ids)); return e; }
   const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+  e.sk = skTask(it.c ? 'clock' : it.f ? 'frac' : 'num', mgPar(e.v, ids, e.mod | 0, e.dn || 1));
   if (!bare && hullWanted()) mkHull(e, tight ? max(3, round(hullBudget() * .7)) : hullBudget(), undefined, tight);
   return e;
 }
@@ -98,25 +102,41 @@ function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0, bare) {
     if (drop) e.ey = drop;
     made.push(e);
   });
+  if (lk) {                                           // a linked group is one task: its members share the count
+    const t = skTask('link', items.par || (mgSolve(made.map(e => e.v), mgAboard(), made.map(e => e.mod | 0)) || []).length);
+    if (t) t.left = k;
+    for (const e of made) e.sk = t;
+  }
   if (lk && meta.lk < 3 && scrName == 'play') { meta.lk++; saveMeta(); popup(W / 2, y + 44, T('linkHint'), K.o, 1); }
   return made;
 }
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
+let waveTasks = 0;                                     // how many tasks the wave started with (the HUD counts them down)
 function spawnNums() {
   // one number fewer from round 2 on: by then each of them has a hull to get through first
-  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0) - (roundN > 1), 3, 7), ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
-  const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
+  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0) - (roundN > 1), 3, 7), ids = mgAboard();
+  // The wave's part in the round (skill.js): 0 warm-up, 1 the theme, 2 the mix. A kind is made at its own level,
+  // the one the player has earned in it, so the numbers no longer grow with the round but with how they are solved.
+  const ph = clamp(waveN - 1, 0, 2), th = rplan.theme;
+  const can = k => SK_ON[k](ids) && (k == th ? ph > 0 : skMet(k));
+  const lv = (k, i) => max(1, skLvl(k) + SK_WAVE[ph] + i * .35 + (chance(D.elite) ? 2 : 0));
   numQueue = [];
   // Plain numbers and clocks come as a linked group, each next one a little bigger; a linked group clears in fewer
   // rounds than its numbers apart, so it is built a notch larger. Inequalities, rings and fractions fly on their own.
   for (let i = 0, k = NUM_FIELD(); i < n;) {
-    const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids), m = min(k, n - i);
-    if (iqOn() && chance(.22)) { numQueue.push([iqMake(l, ids)]); i++; }
-    else if (ringsOn() && chance(RING_SHARE)) { numQueue.push([ringItem(ids)]); i++; }
-    else if (fr) { numQueue.push([{ f: fr }]); i++; }
-    else { numQueue.push(m > 1 ? mgGroup(l * 1.3 + 1, m, ids, mgClocksOn() && chance(.45)).items : [mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids)]); i += m; }
+    const m = min(k, n - i);
+    let kind = ph == 1 && can(th) && (!i || chance(SK_SHARE)) ? th
+      : can('iq') && chance(.22) ? 'iq' : can('ring') && chance(RING_SHARE) ? 'ring' : can('frac') && chance(MG_FRAC) ? 'frac'
+      : can('link') ? 'link' : can('clock') && chance(.3) ? 'clock' : 'num';
+    const fr = kind == 'frac' && mgFraction(lv('frac', i), ids);
+    if (kind == 'frac' && !fr || kind == 'link' && m < 2) kind = 'num';
+    if (kind == 'link') { const g = mgGroup(lv('link', i) * 1.3 + 1, m, ids, can('clock') && chance(.45)); g.items.par = g.par; numQueue.push(g.items); i += m; continue; }
+    numQueue.push([kind == 'iq' ? iqMake(lv('iq', i), ids) : kind == 'ring' ? ringItem(ids) : fr ? { f: fr } : kind == 'clock' ? { c: mgClock(lv('clock', i), ids) } : mgNumber(lv('num', i), ids)]);
+    i++;
   }
-  numGroup(numQueue.shift(), undefined, 0, roundN == 1 && waveN == 1);      // the numbers that open a run come without a ship
+  waveTasks = numQueue.reduce((s, q) => s + q.length, 0);
+  // the field fills at once: a group, or as many lone tasks as it holds. The numbers that open a run come without a ship
+  for (let on = 0; numQueue.length && (!on || on + numQueue[0].length <= NUM_FIELD());) { const q = numQueue.shift(); on += q.length; numGroup(q, undefined, 0, roundN == 1 && waveN == 1); }
   numT = 1.2; packT = 12; packN = 0;
 }
 const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
@@ -337,6 +357,7 @@ function numStruck(e, m) {
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
   const q = m.q, grp = numLinked(e), bad = grp.filter(o => !mgFormula(o.v, q, o.mod, o.dn || 1).ok);
   if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
+  skShot(e.sk, !bad.length);
   if (bad.length) {                                   // 4 ÷ 3, 2 - 4: nothing happens, and it shows
     for (const o of bad) { o.nope = .5; popup(o.x, o.y - numUp(o), mgFormula(o.v, q, o.mod, o.dn || 1).txt + ' ×', K.i); }
     for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
@@ -361,10 +382,11 @@ function numTake(e, q) {
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
   if (f.r !== 0) return;
   e.hp = 0; e.dead = true;
+  const t = e.sk, best = t && (t.left === undefined || --t.left <= 0) && skDone(t) >= 1;      // the shortest way, no mistake: a star
   if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
   if (e.rings) { const b = ceil(e.L / 4) + e.rings.length; f.coins += b; meta.coins += b; saveMeta(); }      // the wait is paid for
   NUM_T.kill(e);
-  popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
+  popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤' + (best ? ' ★' : ''), K.o);
   for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
 }
 const smUp = () => scrName == 'smart';                // the smart round (late/smart.js) is on: calm rules

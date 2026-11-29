@@ -317,5 +317,17 @@
  "PILOT'S NAME": "ชื่อนักบิน",
  "BREAK THE ARMOUR, THEN SOLVE THE CORE": "ทำลายเกราะก่อน แล้วแก้แกนกลาง",
  "CORE OPEN": "แกนกลางเปิดแล้ว",
- "ARMOUR": "เกราะ"
+ "ARMOUR": "เกราะ",
+ "WARM-UP": "อุ่นเครื่อง",
+ "THEME": "หัวข้อ",
+ "NEW": "ใหม่",
+ "ALL TOGETHER": "ทั้งหมดพร้อมกัน",
+ "LINKED NUMBERS": "จำนวนที่เชื่อมกัน",
+ "CLOCKS": "นาฬิกา",
+ "INEQUALITIES": "อสมการ",
+ "SHIELD RINGS": "วงแหวนโล่",
+ "FRACTIONS": "เศษส่วน",
+ "ACCURACY": "ความแม่นยำ",
+ "STEPS / FEWEST": "จำนวนก้าว / น้อยสุด",
+ "MATHS LEVEL": "ระดับคณิต"
 }
