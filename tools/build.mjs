@@ -47,6 +47,14 @@ const chunks = manifest.chunks.map(c => ({
   src: subst(c.files.map(f => `// ---- ${f}\n${read(f)}`).join('\n')),
 }));
 
+// translations: src/lang/<id>.json, each { "ENGLISH TEXT": "translation" }. Packed as tab-separated lines: the keys
+// once, then one line of values per language in the same order; an empty value means "not translated, show English".
+const langDir = path.join(root, 'src/lang');
+const langs = fs.readdirSync(langDir).filter(f => f.endsWith('.json')).sort().map(f => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(langDir, f), 'utf8'))]);
+const langKeys = [...new Set(langs.flatMap(([, d]) => Object.keys(d)))].sort();
+const clean = v => ('' + (v || '')).replace(/[\t\n]/g, ' ');
+const langPack = ['', ...langKeys].join('\t') + '\n' + langs.map(([id, d]) => [id, ...langKeys.map(k => clean(d[k]))].join('\t')).join('\n');
+
 let html = read('boot.html');
 let boot = subst(read('boot.js'));
 let scripts = '';
@@ -54,7 +62,8 @@ const report = [];
 
 if (DEV) {
   scripts = chunks.map((c, i) =>
-    `<script>'use strict';\n${c.src.replaceAll('</script', '<\\/script')}\n</script>\n<script>__chunk(${i + 1})</script>`).join('\n');
+    `<script>'use strict';\n${c.src.replaceAll('</script', '<\\/script')}\n</script>\n<script>__chunk(${i + 1})</script>` +
+    (i ? '' : `\n<script>window.__lang = ${JSON.stringify(langPack).replaceAll('</', '<\\/')}; __langReady();</script>`)).join('\n');
 } else {
   const { minify } = await import('terser');
   const zopfli = (await import('@gfx/zopfli')).default;
@@ -75,6 +84,11 @@ if (DEV) {
     const packed = Buffer.from(await zopfli.deflateAsync(raw, { numiterations: FAST ? 3 : 40, blocksplitting: true }));
     report.push([c.name, Buffer.byteLength(c.src), raw.length, packed.length]);
     scripts += `<script>N("${packed.toString('base64')}")</script>\n`;
+    if (c == chunks[0]) {
+      const lp = Buffer.from(await zopfli.deflateAsync(Buffer.from(langPack, 'utf8'), { numiterations: FAST ? 3 : 40, blocksplitting: true }));
+      report.push(['lang', Buffer.byteLength(langPack), Buffer.byteLength(langPack), lp.length]);
+      scripts += `<script>NL("${lp.toString('base64')}")</script>\n`;
+    }
   }
 }
 

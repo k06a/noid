@@ -166,11 +166,11 @@ function capBurst(c, tier) {
 const ART_ODDS = [.35, .5, .65, .85, 1, 1, 1, 1, 1];
 function capOpen(c) {
   const w = pickReward(c.r), suffix = w[3]() || '';
-  c.name = w[1 + LANG] + suffix;
+  c.w = w; c.sfx = suffix;
   c.st = 3; c.t = 0;
   const last = caps.every(q => q == c || q.st == 3);
   if (chance(ART_ODDS[c.r]) || (last && !caps.some(q => q.art))) { c.art = genArtifact(c.r); c.kept = addArtifact(c.art); if (!c.kept) score += 500 * (c.r + 1); }
-  popup(c.x, c.y - 30, RAR[c.r].n[LANG], rarCol(c.r), 1);
+  popup(c.x, c.y - 30, Lp(RAR[c.r].n), rarCol(c.r), 1);
 }
 
 // what a capsule does while it just sits there: the higher the tier, the less it can keep still
@@ -245,6 +245,7 @@ SCR.loot = {
       }
     }
   },
+  mir: 1,
   draw() {
     bgDraw();
     textS(T('salvage'), W / 2, 8, K.o, 1, 2);
@@ -305,7 +306,7 @@ SCR.loot = {
     const lw = min(W - 16, 220), lx = round((W - lw) / 2), y0 = round(H * .3) + 48;
     const done = caps.filter(q => q.st == 3 && q.t >= .12).sort((a, b) => a.order - b.order);
     const card = (c, tight) => {
-      const own = wrapText(c.name, lw - 12), lines = tight ? [own[0] + (own.length > 1 ? ' ..' : '')] : own.slice(), a = c.art;
+      const own = wrapText(Lp(c.w, 1) + c.sfx, lw - 12), lines = tight ? [own[0] + (own.length > 1 ? ' ..' : '')] : own.slice(), a = c.art;
       if (a) {
         lines.push(T('artifact') + ': ' + artName(a));
         if (!tight) for (const ln of wrapText(c.kept ? Object.keys(a.s).map(k => statText(k, a.s[k])).join('  ') : T('noRoom'), lw - 36)) lines.push(ln);      // leave room for the tile
@@ -319,7 +320,7 @@ SCR.loot = {
       const col = rarCol(q.c.r);
       panel(lx, ly, lw, q.h, col, K['1']);
       g.fillStyle = col; g.fillRect(lx + 2, ly + 2, 2, q.h - 4);
-      text(RAR[q.c.r].n[LANG], lx + 7, ly + 3, col);
+      text(Lp(RAR[q.c.r].n), lx + 7, ly + 3, col);
       q.lines.forEach((ln, i) => text(ln, lx + 7, ly + 12 + i * 9, i < q.own ? K.v : i == q.own ? col : K.r));
       if (q.c.art && q.h >= 31) artTile(q.c.art, lx + lw - 21, ly + q.h - 20, false);
       ly += q.h + 3;
