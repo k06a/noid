@@ -79,8 +79,11 @@
   step, and its reach and depth grow with the gun's power (level × barrels × damage).
 - **Endless rounds.** Three generated waves, then one of five bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
-- **Loot.** Every boss leaves three space capsules to open by hand: common, rare, epic, legendary, cosmic — each
-  revealed by a climb of ever wilder effects. Inside: upgrades for the rest of the run, and artifacts.
+- **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
+  legendary, mythic, cosmic, secret, divine, singular. Each tier has its own capsule and aura and a wilder opening
+  than the one below: from a pop of sparks to lightning, a pillar of fire, prismatic waves, reality glitching,
+  light from above and, at the top, the sky caving in and banging. Inside: upgrades for the rest of the run
+  (revives, a ghost ship, self-healing hull, an event horizon that swallows bullets…) and artifacts.
 - **Hangar.** Four ships with different hulls, guns and numbers of artifact slots. Artifacts are kept between
   runs and compared stat by stat (fire rate, damage, blast radius, hull, luck, barrels) before being fitted.
 - **Any screen.** The play field sizes itself to the display — phone, tablet, ultrawide — and speed view widens

@@ -51,6 +51,7 @@ function dropsStep(dt) {
     d.t += dt;
     grav(d.x, d.y);
     d.vx += GX * dt * .5; d.vy += (GY * .5 + 70) * dt;
+    if (P.perk.pull && !P.dead) { const dx = P.x - d.x, dy = py - d.y, q = hypot(dx, dy) || 1; if (q < 130) { d.vx += dx / q * 260 * dt; d.vy += dy / q * 200 * dt; } }
     const k = 1 - min(1, dt * 1.6); d.vx *= k;
     if (d.vy > 46) d.vy = 46;
     d.x += d.vx * dt; d.y += d.vy * dt;

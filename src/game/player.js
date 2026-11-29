@@ -3,7 +3,8 @@ const P = { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: nu
 let godMode = false, windX = 0;
 
 // what boss capsules have given this run: multipliers and switches that outlive rounds
-const newPerks = () => ({ rate: 1, wide: 1, drones: 0, score: 1, balls: 0, guard: 0, bdmg: 0, fire: 0, wl: 0 });
+const newPerks = () => ({ rate: 1, wide: 1, drones: 0, score: 1, balls: 0, guard: 0, bdmg: 0, fire: 0, wl: 0, dmg: 1, revive: 0, dodge: 0, pull: 0, caps: 0, plong: 1, regen: 0, horizon: 0 });
+const dmgK = () => P.st.dmg * P.perk.dmg;      // everything the ship throws is scaled by this
 P.perk = newPerks();
 P.st = { rate: 1, dmg: 1, rad: 1, luck: 1, wide: 1, hull: 100, brl: 1 };      // from the ship and its artifacts, see hangar.js
 P.ship = 0;
@@ -34,7 +35,8 @@ function paddleFrame(dt) {
 const PWR_SLOW = 3;
 function paddleStep(dt) {
   for (const k of ['inv', 'jam', 'shrink', 'fast', 'squash', 'muz']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
-  for (const k of ['wide', 'magnet', 'slow', 'x2', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt / PWR_SLOW);
+  for (const k of ['wide', 'magnet', 'slow', 'x2', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt / (PWR_SLOW * P.perk.plong));
+  if (P.perk.regen && !P.dead) P.hp = min(P.max, P.hp + P.perk.regen * dt);
   const tw = 28 * pow(wideK(), .5) * D.pad * P.st.wide * P.perk.wide * (P.wide > 0 ? P.wk : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
 }
@@ -252,6 +254,7 @@ function drawPaddle() {
   const pc = SP['padC' + sx];
   g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, x - 4, ty - 2 - (P.muz > 0 ? 1 : 0), pc.w, pc.h);
   if (P.magnet > 0) { g.fillStyle = K[floor(timeNow * 8) % 2 ? 'r' : 'q']; g.fillRect(x - hw + 3, ty, 2 * hw - 6, 1); }
+  if (P.perk.horizon) dots(x, y, HORIZON_R, K[floor(timeNow * 6) % 2 ? '6' : '5'], 22, -timeNow * 2);
   const nb = gunBarrels();
   if (nb > 1) { g.fillStyle = K[P.bmulT > 0 ? 'n' : '7']; volley(nb, bx => g.fillRect(round(bx), ty - 1, 1, 1)); }
   if (P.jam > 0 && floor(timeNow * 6) % 2) text('×', x - 2, ty - 10, K.i);
@@ -270,7 +273,13 @@ function hurtPlayer(d, x) {
   shake(2 + d * .06); flash(.2, [1, .12, .3]); aberr(2.5);
   sfx('hurt');
   sparks(x === undefined ? P.x : x, padY(), 12, 'jihg', 75, .5);
-  if (P.hp <= 0) { P.hp = 0; killPlayer(); }
+  if (P.hp <= 0) {
+    if (P.perk.revive > 0) {                    // phoenix: back from the dead in a ring of fire
+      P.perk.revive--; P.hp = round(P.max * .5); P.inv = 2.5;
+      popup(P.x, P.y - 20, T('revive'), K.n, 1);
+      smartBomb(); boom(P.x, P.y, 3.5, '7onmlk'); flash(.6, [1, .7, .3]);
+    } else { P.hp = 0; killPlayer(); }
+  }
 }
 function killPlayer() {
   P.dead = true; P.beam = null;

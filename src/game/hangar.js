@@ -15,9 +15,15 @@ const RAR = [
   { n: ['RARE', 'РЕДКАЯ'], k: 'e', g: 'd', ramp: '7fedc' },
   { n: ['EPIC', 'ЭПИЧЕСКАЯ'], k: '6', g: '5', ramp: '76543' },
   { n: ['LEGENDARY', 'ЛЕГЕНДАРНАЯ'], k: 'n', g: 'm', ramp: '7onmlk' },
-  { n: ['COSMIC', 'КОСМИЧЕСКАЯ'], k: '7', g: 'i', ramp: '7bnie6' },
+  { n: ['MYTHIC', 'МИФИЧЕСКАЯ'], k: 'i', g: 'h', ramp: '7jihg' },
+  { n: ['COSMIC', 'КОСМИЧЕСКАЯ'], k: 'j', g: 'i', ramp: '7bnie6', cyc: 'inbe6' },
+  { n: ['SECRET', 'СЕКРЕТНАЯ'], k: 'r', g: 'p', ramp: '7rqp1', cyc: 'rr7rqr' },
+  { n: ['DIVINE', 'БОЖЕСТВЕННАЯ'], k: 'o', g: 'n', ramp: '77onv', cyc: '7oon' },
+  { n: ['SINGULAR', 'СИНГУЛЯРНАЯ'], k: '7', g: '5', ramp: '7654321', cyc: '7765' },
 ];
-const rarCol = r => r < 4 ? K[RAR[r].k] : K['inbe6'[floor(timeNow * 9) % 5]];
+const RAR_TOP = RAR.length - 1;
+// the upper tiers do not hold still: their colour cycles
+const rarCol = r => { const c = RAR[r].cyc; return K[c ? c[floor(timeNow * 9) % c.length] : RAR[r].k]; };
 
 // stats an artifact can carry: [english, russian, unit]
 const STAT = { rate: ['RATE', 'ТЕМП', '%'], dmg: ['DAMAGE', 'УРОН', '%'], rad: ['RADIUS', 'РАДИУС', '%'], hull: ['HULL', 'КОРПУС', ''], luck: ['LUCK', 'УДАЧА', '%'], brl: ['BARRELS', 'СТВОЛЫ', ''] };
@@ -39,11 +45,11 @@ const statText = (k, v) => STAT[k][LANG] + ' +' + v + STAT[k][2];
 
 // rarity decides how many stats and how big; a quality roll makes two of the same kind differ
 function genArtifact(r) {
-  const n = [1, chance(.5) ? 2 : 1, 2, chance(.5) ? 3 : 2, 3][r];
+  const n = [1, chance(.5) ? 2 : 1, 2, chance(.5) ? 3 : 2, 3, 3, 4, 4, 5][r];
   const keys = shuffle(STAT_KEYS.filter(k => k != 'brl' || r >= 3)).slice(0, n), s = {};
   for (const k of keys) {
     const q = rnd(.6, 1);
-    s[k] = k == 'brl' ? (r == 4 && chance(.4) ? 2 : 1) : round((k == 'hull' ? 10 + r * 11 : k == 'rad' ? 12 + r * 11 : k == 'luck' ? 8 + r * 7 : 6 + r * 6.5) * q);
+    s[k] = k == 'brl' ? (r >= 7 ? 3 : r >= 5 || (r == 4 && chance(.4)) ? 2 : 1) : round((k == 'hull' ? 10 + r * 11 : k == 'rad' ? 12 + r * 11 : k == 'luck' ? 8 + r * 7 : 6 + r * 6.5) * q);
   }
   return { id: meta.nid++, r, k: keys[0], t: rndi(0, ART_NOUN.length - 1), s };
 }

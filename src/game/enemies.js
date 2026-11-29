@@ -22,6 +22,7 @@ const EK = {
   meteor: { s: 'rockS', hp: 2, sc: 40, hw: 3, hh: 3, r: 3.3, drop: .06, ramp: 'utss3', free: 1, noreq: 1 },
 };
 let formations = [];
+const HORIZON_R = 24;        // 'event horizon' perk: enemy bullets this close to the ship are swallowed
 
 // enemy bullet. k: 0 pellet, 1 reflected, 2 plasma, 3 heavy
 function eshot(x, y, vx, vy, k = 0) {
@@ -276,7 +277,11 @@ function eshotsStep(dt) {
     holeCapture(s, dt);
     s.x += s.vx * dt; s.y += s.vy * dt;
     if ((s.life -= dt) <= 0 || s.x < -4 || s.x > W + 4 || s.y < TOPY - 8 || s.y > lossY() + 6) { s.dead = true; continue; }
-    if (!P.dead && abs(s.x - P.x) < P.w / 2 + s.r && abs(s.y - py) < 3.5 + s.r) { s.dead = true; hurtPlayer(s.dmg, s.x); continue; }
+    if (P.perk.horizon && !P.dead && (s.x - P.x) ** 2 + (s.y - py) ** 2 < HORIZON_R * HORIZON_R) { s.dead = true; part(s.x, s.y, (P.x - s.x) * 4, (py - s.y) * 4, .2, '765', 1); continue; }
+    if (!P.dead && !s.pass && abs(s.x - P.x) < P.w / 2 + s.r && abs(s.y - py) < 3.5 + s.r) {
+      if (P.perk.dodge && chance(P.perk.dodge)) { s.pass = true; part(s.x, s.y, 0, -20, .3, '7fe', 1); continue; }      // ghost ship: it went straight through
+      s.dead = true; hurtPlayer(s.dmg, s.x); continue;
+    }
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i];
       if (b.kind == 'well' || b.ghost) continue;

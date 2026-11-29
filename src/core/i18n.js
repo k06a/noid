@@ -29,7 +29,7 @@ const STR = {
   hangar: ['HANGAR', 'АНГАР'], slots: ['SLOTS', 'СЛОТЫ'], arts: ['ARTIFACTS', 'АРТЕФАКТЫ'], equip: ['FIT', 'ПОСТАВИТЬ'], remove: ['REMOVE', 'СНЯТЬ'],
   scrap: ['SCRAP', 'РАЗОБРАТЬ'], sure: ['SURE?', 'ТОЧНО?'], startBtn: ['START', 'СТАРТ'], locked: ['ROUNDS TO CLEAR: ', 'ПРОЙДИ РАУНДОВ: '],
   noArts: ['BEAT BOSSES TO FIND ARTIFACTS', 'ПОБЕЖДАЙ БОССОВ, ЧТОБЫ НАЙТИ АРТЕФАКТЫ'], tapArt: ['TAP AN ARTIFACT TO COMPARE', 'КОСНИСЬ АРТЕФАКТА ДЛЯ СРАВНЕНИЯ'],
-  artifact: ['ARTIFACT', 'АРТЕФАКТ'], noRoom: ['HOLD FULL - SCRAPPED', 'НЕТ МЕСТА - РАЗОБРАН'],
+  artifact: ['ARTIFACT', 'АРТЕФАКТ'], revive: ['PHOENIX!', 'ФЕНИКС!'], phased: ['PHASED', 'СКВОЗЬ'], noRoom: ['HOLD FULL - SCRAPPED', 'НЕТ МЕСТА - РАЗОБРАН'],
   next: ['CONTINUE', 'ДАЛЬШЕ'], salvage: ['SALVAGE', 'ТРОФЕИ'], tapCap: ['TAP A CAPSULE', 'КОСНИСЬ КАПСУЛЫ'],
   launch: ['TAP TO LAUNCH', 'КОСНИСЬ ДЛЯ ЗАПУСКА'], launchKb: ['SPACE TO LAUNCH', 'ПРОБЕЛ - ЗАПУСК'],
   fire: ['FIRE', 'ОГОНЬ'], auto: ['AUTO', 'АВТО'],

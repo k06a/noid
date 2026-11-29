@@ -30,7 +30,7 @@ function giveWeapon(id) {
 function endWeapon() { P.wpn = null; popup(P.x, padY() - 14, T('w_pulse'), K.b); }
 function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
   if (shots.length >= MAX_SHOTS) return SHOT_VOID;         // hard cap: spectacle must never cost frames
-  const s = { k, x, y, vx, vy, dmg: dmg * P.st.dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy), pc: 0, b: 0, n: 0 };
+  const s = { k, x, y, vx, vy, dmg: dmg * dmgK(), r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy), pc: 0, b: 0, n: 0 };
   shots.push(s);
   return s;
 }
@@ -105,7 +105,7 @@ function holeAt(x, y) {
 function beamFrame(dt) {
   const B = P.beam;
   if (!B) return;
-  const dps = (13 + B.lvl * 6) * B.k * P.st.dmg;
+  const dps = (13 + B.lvl * 6) * B.k * dmgK();
   B.pts = [];
   for (let j = 0; j < B.n; j++) {
     let left = B.lvl >= 3 ? 2 : 1, last = null;
@@ -150,7 +150,7 @@ function fireRail(x, y, L) {
       if (s.dead || s.ghost || hit.has(s) || !hitTest(px0, py0, 2, s)) continue;
       hit.add(s);
       if (s.inv) return true;
-      damage(s, (6 + L * 3) * P.st.dmg, P);
+      damage(s, (6 + L * 3) * dmgK(), P);
       sparks(px0, py0, 8, '7fed', 90, .4);
     }
     return false;
@@ -163,7 +163,7 @@ function fireRail(x, y, L) {
 // neighbours, one generation per step. POWER = ammo level x barrels (timed xN boosts included) x the
 // loadout's damage — the factors multiply — and it sets how far a jump reaches and how many steps it lives.
 function fireArc(x, y, L, n) {
-  const pw = (1 + .5 * (L - 1)) * (1 + .12 * (n - 1)) * P.st.dmg;
+  const pw = (1 + .5 * (L - 1)) * (1 + .12 * (n - 1)) * dmgK();
   const R = min(100, (30 + 12 * pw) * P.st.rad), depth = min(6, 1 + floor(pw)), hit = new Set();
   let first = null, bd = 230 * 230;
   for (const s of solids) {                              // first strike: nearest target in a cone above the ship
@@ -178,7 +178,7 @@ function fireArc(x, y, L, n) {
   arcStep([[x, y, first]], 0, R, depth, pw, hit);
 }
 function arcStep(front, gen, R, depth, pw, hit) {
-  const next = [], dmg = 2 * P.st.dmg * pow(.85, gen), R2 = R * R;
+  const next = [], dmg = 2 * dmgK() * pow(.85, gen), R2 = R * R;
   for (const [fx, fy, s] of front) {
     const sx = s.x, sy = s.y;
     if (bolts.length < 90) bolt([[fx, fy], [sx, sy]], gen ? K.e : K.f, .14);
