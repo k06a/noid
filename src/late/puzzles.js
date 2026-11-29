@@ -4,10 +4,13 @@
 // ship comes back whole on the first of them. Wrong or out of time: the run ends, as it always did.
 // Each rescue in a run shortens the clock for the next one, and every second one asks a level more.
 //
-// Difficulty follows the player. meta.pz.s is a skill from 0 to 9.9, kept between runs: a right answer raises it,
-// a quick one raises it a lot, a miss or a timeout lowers it. Every kind of puzzle has a range of levels where it
-// appears and draws itself harder as the level grows; meta.pz.a holds a small per-kind correction on top, so a kind
-// the player finds easy runs ahead of the rest and a kind they miss falls back.
+// Difficulty follows the player. meta.pz.s is a skill from 0 to 14.9 (fifteen levels), kept between runs. The time
+// to the answer is measured, and a right answer raises the skill in proportion to how fast it came (pzGain): an
+// instant one by almost three levels, one that used the whole clock by a quarter. So a strong player is at their
+// own ceiling in three or four puzzles, and stays there, because harder puzzles take longer. A miss or a timeout
+// steps the skill down. Every kind of puzzle has a range of levels where it appears and draws itself harder as the
+// level grows; meta.pz.a holds a small per-kind correction on top, so a kind the player finds easy runs ahead of
+// the rest and a kind they miss falls back.
 //
 // A kind is { lo, hi, g(L) }: g returns { q: [en, ru], d(w, h): draw the scene, o: answers, a: index of the right
 // one, oh: answer height, cols, T: seconds, qi: icons for {0} {1} in the question }. An answer is a string,
@@ -17,7 +20,7 @@ Object.assign(STR, {
   pzSaved: ['SAVED!', 'СПАСЁН!'], pzLost: ['HULL LOST', 'КОРПУС ПОТЕРЯН'], pzTime: ['TIME IS UP', 'ВРЕМЯ ВЫШЛО'],
 });
 const PZ_LIVES = 2;            // lives a solved puzzle gives: the ship comes back on the first of them
-const PZ_W = 172, PZ_BODY = 124, PZ_H = 28 + PZ_BODY + 4, PZ_SW = PZ_W - 8, PZ_IN = .6, PZ_TOP = 9.9;
+const PZ_W = 172, PZ_BODY = 124, PZ_H = 28 + PZ_BODY + 4, PZ_SW = PZ_W - 8, PZ_IN = .6, PZ_MAX = 14, PZ_TOP = PZ_MAX + .9;      // levels 0..14, shown to the player as 1..15
 const PZ_INK = ['i', 'b', 'n', 'e', 'r', 'm', '6'];
 const PZ_KINDS = ['eGrunt', 'eAimer', 'eDiver', 'eMini', 'coin', 'heart'];
 let pz = null;
@@ -172,6 +175,51 @@ function pzFigDraw(f, w, h, col) {
   }
 }
 
+// a clock face showing hr:mn
+function pzClock(w, h, hr, mn) {
+  const cx = round(w / 2), cy = round(h / 2), r = floor(h / 2) - 4;
+  disc(cx, cy, r, K['1']); circ(cx, cy, r, K.v); circ(cx, cy, r + 1, K.u);
+  for (let i = 0; i < 12; i++) {
+    const sn = sin(i * TAU / 12), cs = -cos(i * TAU / 12), big = i % 3 == 0;
+    if (big) text(i || 12, cx + sn * (r - 10) + .5, cy + cs * (r - 10) - 3, K.u, 1);
+    line(cx + sn * (r - (big ? 4 : 2)), cy + cs * (r - (big ? 4 : 2)), cx + sn * r, cy + cs * r, K.v);
+  }
+  const hand = (a, l, col, fat) => { for (const [ox, oy] of fat ? [[0, 0], [1, 0], [0, 1]] : [[0, 0]]) line(cx + ox, cy + oy, cx + ox + sin(a) * l, cy + oy - cos(a) * l, col); };
+  hand((hr % 12 + mn / 60) * TAU / 12, r * .5, K.i, 1); hand(mn * TAU / 60, r * .8, K.b);
+  disc(cx, cy, 2, K.n);
+}
+// columns of cubes seen from a corner: hs[x][y] is the height; the pile is scaled to fit
+function pzCubes(hs, a, b, w, h) {
+  const top = max(...hs.flat()), th = clamp(floor((h - 6) / (a + b + 2 * top)), 2, 5), tw = 2 * th, ch = 2 * th;
+  const cx = round(w / 2 + (b - a) * tw / 2), y0 = round((h - (a + b) * th - top * ch) / 2) + top * ch;
+  for (let s = 0; s <= a + b - 2; s++) for (let x = 0; x < a; x++) {
+    const y = s - x;
+    if (y < 0 || y >= b) continue;
+    for (let z = 0; z < hs[x][y]; z++) {
+      const X = cx + (x - y) * tw, Y = y0 + (x + y) * th - z * ch;
+      poly([[X - tw, Y - ch + th], [X, Y - ch + 2 * th], [X, Y + 2 * th], [X - tw, Y + th]], K.e, K['0']);
+      poly([[X + tw, Y - ch + th], [X, Y - ch + 2 * th], [X, Y + 2 * th], [X + tw, Y + th]], K.d, K['0']);
+      poly([[X, Y - ch], [X + tw, Y - ch + th], [X, Y - ch + 2 * th], [X - tw, Y - ch + th]], K.f, K['0']);
+    }
+  }
+}
+// rays from one point: secs are the angles between them in degrees, anticlockwise from a0; labs name a sector or leave it blank
+function pzRays(cx, cy, R, a0, secs, labs) {
+  let a = a0;
+  secs.forEach((d, i) => {
+    line(cx, cy, cx + cos(a) * R, cy - sin(a) * R, K.b);
+    const m = a + d * PI / 360, t = labs[i];
+    if (t != null) {
+      for (let k = 0; k <= d; k += 4) px(cx + cos(a + k * PI / 180) * 11, cy - sin(a + k * PI / 180) * 11, t == '?' ? K.n : K.u);
+      const tw = textW(t), tx = round(cx + cos(m) * 27), ty = round(cy - sin(m) * 27);
+      rect(tx - tw / 2 - 1, ty - 4, tw + 3, 9, K['1']); text(t, tx + .5, ty - 3, t == '?' ? K.n : K.o, 1);
+    }
+    a += d * PI / 180;
+  });
+  disc(cx, cy, 1, K.n);
+}
+const deg = r => { r.o = r.o.map(v => v + '°'); return r; };
+
 // ---- answers ----
 const lv = (L, a) => a[clamp(L, 0, a.length - 1)];
 const near = (v, ...ds) => shuffle(ds.flatMap(d => [v + d, v - d]));
@@ -265,7 +313,7 @@ const PZT = {
       d: (w, h) => bar ? fbar(round(w / 2 - 60), round(h / 2 - 12), 120, 24, lit, col) : pie(w / 2, h / 2, min(38, h / 2 - 4), lit, col) };
   } },
   // the other way round: a fraction is written, find its picture (later an equal one cut into more slices)
-  pick2: { lo: 3, hi: 8, g(L) {
+  pick2: { lo: 3, hi: 9, g(L) {
     const eq = L > 5, n = pick(lv(L - 3, [[3, 4], [4, 5, 6], [5, 6, 8], [3, 4, 5, 6]])), k = rndi(1, n - 1), m = eq ? 2 : 1, A = [k * m, n * m];
     const set = pzFracSet(A, shuffle([[A[0] + 1, A[1]], [A[0] - 1, A[1]], [A[0], A[1] + 1], [A[0], A[1] - 1], [A[1] - A[0], A[1]], [k, n + 1], [k + 1, n * m]]), 12);
     const bar = A[1] < 9 && chance(.3), col = K[pick(PZ_INK)];
@@ -273,7 +321,7 @@ const PZT = {
       o: set.map(f => (w, h) => { const lit = litSet(f[1], f[0], L > 4); bar ? fbar(3, round(h / 2 - 8), w - 6, 16, lit, col) : pie(w / 2, h / 2, 17, lit, col); }) };
   } },
   // two or three pictures: where is more (or less) filled
-  cmp: { lo: 4, hi: 9, g(L) {
+  cmp: { lo: 4, hi: 11, g(L) {
     const m = L > 5 ? 3 : 2, mx = 3 + min(L, 7), less = chance(.4), dl = L > 6 ? .05 : .09;
     let fs = [[1, 2], [3, 4], [1, 4]].slice(0, m);
     for (let t = 0; t < 200; t++) {
@@ -309,7 +357,7 @@ const PZT = {
     } };
   } },
   // a balanced scale: what does the unknown crate weigh
-  scale: { lo: 2, hi: 9, g(L) {
+  scale: { lo: 2, hi: 10, g(L) {
     const f = L < 4 ? 0 : L < 5 ? pick([0, 1]) : L < 6 ? pick([2, 3]) : pick([3, 4, 5]);
     const x = rndi(1, lv(L - 2, [6, 9, 15, 12, 12, 15, 20, 25])), a = rndi(1, lv(L - 2, [5, 9, 20, 12, 15, 20, 30, 40])), b = rndi(1, 9);
     let sides = [[['?', a], [x + a]], [['?', a, b], [x + a + b]], [['?', '?'], [2 * x]], [['?', '?', a], [2 * x + a]], [['?', '?', '?', a], [3 * x + a]], [['?', '?', a], ['?', x + a]]][f];
@@ -328,10 +376,13 @@ const PZT = {
     }, x, [2 * x, x + a, abs(x - a), ...near(x, 1, 2)], { qi: [{ w: 11, d(x0, y0) { panel(x0, y0 - 2, 11, 11, K.i, K.g); text('?', x0 + 6, y0, K['7'], 1); } }] });
   } },
   // picture sums: each invader stands for a number
-  icons: { lo: 5, hi: 9, g(L) {
+  icons: { lo: 5, hi: 14, g(L) {
     const [A, B, C] = shuffle(PZ_KINDS.slice(0, 4)), a = rndi(2, 6 + L), b = rndi(1, 5 + L), c = rndi(1, 9), hi = max(a, b) + 1, lo = min(a, b);
     let rows = [[[A, '+', A], 2 * a], [[A, '+', B], a + b]], ask = B, ans = b;
-    if (L > 8) { rows = [[[A, '+', B], hi + lo], [[A, '-', B], hi - lo]]; ask = chance(.5) ? A : B; ans = ask == A ? hi : lo; }
+    const m1 = rndi(2, 9), m2 = rndi(2, 9), mh = max(m1, m2) + 1, ml = min(m1, m2);
+    if (L > 12) { rows = [[[A, '×', B], mh * ml], [[A, '-', B], mh - ml]]; ask = chance(.5) ? A : B; ans = ask == A ? mh : ml; }      // a product and a difference
+    else if (L > 10) { rows = [[[A, '×', A], m1 * m1], [[A, '×', B], m1 * m2], [[B, '+', C], m2 + c]]; ask = C; ans = c; }
+    else if (L > 8) { rows = [[[A, '+', B], hi + lo], [[A, '-', B], hi - lo]]; ask = chance(.5) ? A : B; ans = ask == A ? hi : lo; }
     else if (L > 6) { rows = [[[A, '+', A, '+', A], 3 * a], [[A, '+', B, '+', B], a + 2 * b], [[B, '+', C], b + c]]; ask = C; ans = c; }
     return pzNum(['WHAT IS {0} WORTH?', 'СКОЛЬКО СТОИТ {0}?'], (w, h) => {
       const rh = 24, y0 = round((h - rows.length * rh) / 2);
@@ -361,7 +412,7 @@ const PZT = {
     } };
   } },
   // towers of blocks that grow by a rule: how tall is the next one
-  stairs: { lo: 2, hi: 8, g(L) {
+  stairs: { lo: 2, hi: 9, g(L) {
     const a = rndi(1, 3), d = rndi(1, 3), fib = [1, 2, 3, 5, 8, 13], kind = L < 6 ? 0 : rndi(1, 4), m = L < 6 || kind == 4 ? 5 : 4;
     const s = L < 3 ? i => a + i : L < 5 ? i => a + i * (d + (L > 3)) : L < 6 ? i => a + (m - i) * (d + 1) : [0, i => (i + 1) * (i + 2) / 2, i => 1 << i, i => (i + 1) * (i + 1), i => fib[i]][kind];
     const vals = Array.from({ length: m }, (_, i) => s(i)), ans = s(m), top = max(...vals, ans);
@@ -376,12 +427,12 @@ const PZT = {
     }, ans, [vals[m - 1] + vals[1] - vals[0], 2 * vals[m - 1], ...near(ans, 1, 2)]);
   } },
   // squared paper: the area of a figure, later with a corner cut out or slanted sides
-  area: { lo: 3, hi: 9, g(L) {
+  area: { lo: 3, hi: 11, g(L) {
     const f = pzFig(L, L > 6 && chance(.6)), col = K[pick(PZ_INK)];
     return pzNum(['AREA IN CELLS?', 'ПЛОЩАДЬ В КЛЕТКАХ?'], (w, h) => pzFigDraw(f, w, h, col), f.area, [f.per || f.gw * f.gh, f.box, ...near(f.area, 1, 2)]);
   } },
   // and its perimeter
-  perim: { lo: 4, hi: 9, g(L) {
+  perim: { lo: 4, hi: 10, g(L) {
     const f = pzFig(L + 1), col = K[pick(PZ_INK)];
     return pzNum(['PERIMETER?', 'ПЕРИМЕТР?'], (w, h) => pzFigDraw(f, w, h, col), f.per, [f.area, f.gw + f.gh, ...near(f.per, 2, 4)]);
   } },
@@ -395,8 +446,8 @@ const PZT = {
     }, n, near(n, 1, 2));
   } },
   // half a drawing and a mirror: pick the half that completes it
-  mirror: { lo: 3, hi: 9, g(L) {
-    const c = L < 5 ? 3 : 4, r = L < 4 ? 3 : L < 7 ? 4 : 5, col = K[pick(PZ_INK)], key = m => m.join('/');
+  mirror: { lo: 3, hi: 11, g(L) {
+    const c = L < 5 ? 3 : L < 10 ? 4 : 5, r = L < 4 ? 3 : L < 7 ? 4 : L < 10 ? 5 : 6, col = K[pick(PZ_INK)], key = m => m.join('/');
     let m, set;
     for (let t = 0; t < 60; t++) {
       m = Array.from({ length: r }, () => Array.from({ length: c }, () => +chance(.5)));
@@ -424,39 +475,18 @@ const PZT = {
     for (const c of [(mn / 5 % 12) * 60 + (hr % 12) * 5 + add, ...shuffle([t1 + 60, t1 - 60, t1 + ds, t1 - ds, t0, t1 + 5, t1 - 5])].map(fmt)) if (set.length < 4 && !set.includes(c)) set.push(c);
     shuffle(set);
     return { q: add ? ['TIME IN ' + add + ' MIN?', 'ВРЕМЯ ЧЕРЕЗ ' + add + ' МИН?'] : ['WHAT TIME IS IT?', 'КОТОРЫЙ ЧАС?'], o: set, a: set.indexOf(A), d(w, h) {
-      const cx = round(w / 2), cy = round(h / 2), r = floor(h / 2) - 4;
-      disc(cx, cy, r, K['1']); circ(cx, cy, r, K.v); circ(cx, cy, r + 1, K.u);
-      for (let i = 0; i < 12; i++) {
-        const sn = sin(i * TAU / 12), cs = -cos(i * TAU / 12), big = i % 3 == 0;
-        if (big) text(i || 12, cx + sn * (r - 10) + .5, cy + cs * (r - 10) - 3, K.u, 1);
-        line(cx + sn * (r - (big ? 4 : 2)), cy + cs * (r - (big ? 4 : 2)), cx + sn * r, cy + cs * r, K.v);
-      }
-      const hand = (a, l, col, fat) => { for (const [ox, oy] of fat ? [[0, 0], [1, 0], [0, 1]] : [[0, 0]]) line(cx + ox, cy + oy, cx + ox + sin(a) * l, cy + oy - cos(a) * l, col); };
-      hand((hr % 12 + mn / 60) * TAU / 12, r * .5, K.i, 1); hand(mn * TAU / 60, r * .8, K.b);
-      disc(cx, cy, 2, K.n);
+      pzClock(w, h, hr, mn);
     } };
   } },
   // a pile of cubes seen from a corner: count them all, the hidden ones too
-  cubes: { lo: 3, hi: 9, g(L) {
-    const [a, b, hm] = lv(L - 3, [[2, 2, 2], [3, 2, 2], [3, 3, 2], [3, 3, 3], [4, 3, 3], [4, 4, 3], [4, 4, 4]]);
+  cubes: { lo: 3, hi: 12, g(L) {
+    const [a, b, hm] = lv(L - 3, [[2, 2, 2], [3, 2, 2], [3, 3, 2], [3, 3, 3], [4, 3, 3], [4, 4, 3], [4, 4, 4], [5, 4, 4], [5, 5, 4], [5, 5, 5]]);
     let hs, n;
     do {                // heights fall away from the back corner, so every column shows its top
       hs = []; n = 0;
       for (let x = 0; x < a; x++) { hs[x] = []; for (let y = 0; y < b; y++) n += hs[x][y] = max(0, min(x ? hs[x - 1][y] : hm, y ? hs[x][y - 1] : hm) - (x + y ? pick([0, 0, 1, 1, 2]) : 0)); }
     } while (n < a + b);
-    return pzNum(['HOW MANY CUBES?', 'СКОЛЬКО КУБИКОВ?'], (w, h) => {
-      const tw = 10, th = 5, ch = 10, top = max(...hs.flat()), cx = round(w / 2 + (b - a) * tw / 2), y0 = round((h - (a + b) * th - top * ch) / 2) + top * ch;
-      for (let s = 0; s <= a + b - 2; s++) for (let x = 0; x < a; x++) {
-        const y = s - x;
-        if (y < 0 || y >= b) continue;
-        for (let z = 0; z < hs[x][y]; z++) {
-          const X = cx + (x - y) * tw, Y = y0 + (x + y) * th - z * ch;
-          poly([[X - tw, Y - ch + th], [X, Y - ch + 2 * th], [X, Y + 2 * th], [X - tw, Y + th]], K.e, K['0']);
-          poly([[X + tw, Y - ch + th], [X, Y - ch + 2 * th], [X, Y + 2 * th], [X + tw, Y + th]], K.d, K['0']);
-          poly([[X, Y - ch], [X + tw, Y - ch + th], [X, Y - ch + 2 * th], [X - tw, Y - ch + th]], K.f, K['0']);
-        }
-      }
-    }, n, [a * b, ...near(n, 1, 2, 3)], { T: 20 });
+    return pzNum(['HOW MANY CUBES?', 'СКОЛЬКО КУБИКОВ?'], (w, h) => pzCubes(hs, a, b, w, h), n, [a * b, ...near(n, 1, 2, 3)], { T: 20 });
   } },
   // coins with a value on each: how much altogether
   coins: { lo: 2, hi: 8, g(L) {
@@ -464,14 +494,16 @@ const PZT = {
     return pzNum(['HOW MUCH IN ALL?', 'СКОЛЬКО ВСЕГО?'], (w, h) => { spots(m, w - 12, h - 12, 22, 6, 6).forEach(([x, y], i) => pzCoin(x, y, cs[i])); }, ans, [m, ...near(ans, 1, 2, 5, 10)]);
   } },
   // a bar chart: read one bar, add two, find a difference, add them all
-  bars: { lo: 3, hi: 9, g(L) {
-    const u = lv(L - 3, [1, 1, 2, 5, 10, 10, 25]), m = rndi(3, L > 5 ? 5 : 4), vs = Array.from({ length: m }, () => rndi(1, 8)), cols = shuffle(PZ_INK.slice()).slice(0, m);
-    const mode = L < 5 ? 0 : L < 7 ? 1 : pick([1, 2, 3]);
+  bars: { lo: 3, hi: 14, g(L) {
+    const u = lv(L - 3, [1, 1, 2, 5, 10, 10, 25]), m = rndi(3, L > 5 ? 5 : 4), cols = shuffle(PZ_INK.slice()).slice(0, m);
+    const mode = L < 5 ? 0 : L < 7 ? 1 : L < 10 ? pick([1, 2, 3]) : pick([2, 3, 4, 4]);
+    let vs;
+    do vs = Array.from({ length: m }, () => rndi(1, 8)); while (mode == 4 && vs.reduce((x, y) => x + y) % m);      // the average has to come out whole
     let i = rndi(0, m - 1), j = (i + rndi(1, m - 1)) % m;
-    if (vs[i] == vs[j]) vs[j] = vs[j] > 1 ? vs[j] - 1 : 2;
+    if (mode == 2 && vs[i] == vs[j]) vs[j] = vs[j] > 1 ? vs[j] - 1 : 2;
     if (mode == 2 && vs[i] < vs[j]) [i, j] = [j, i];
-    const ans = u * [vs[i], vs[i] + vs[j], vs[i] - vs[j], vs.reduce((x, y) => x + y)][mode], sw = k => ({ w: 8, d(x, y) { rect(x, y - 1, 8, 8, K[cols[k]]); } });
-    return pzNum([['HOW TALL IS {0}?', 'КАКОЙ ВЫСОТЫ {0}?'], ['{0} + {1} = ?', '{0} + {1} = ?'], ['{0} - {1} = ?', '{0} - {1} = ?'], ['ALL TOGETHER?', 'ВСЕ ВМЕСТЕ?']][mode], (w, h) => {
+    const ans = u * [vs[i], vs[i] + vs[j], vs[i] - vs[j], vs.reduce((x, y) => x + y), vs.reduce((x, y) => x + y) / m][mode], sw = k => ({ w: 8, d(x, y) { rect(x, y - 1, 8, 8, K[cols[k]]); } });
+    return pzNum([['HOW TALL IS {0}?', 'КАКОЙ ВЫСОТЫ {0}?'], ['{0} + {1} = ?', '{0} + {1} = ?'], ['{0} - {1} = ?', '{0} - {1} = ?'], ['ALL TOGETHER?', 'ВСЕ ВМЕСТЕ?'], ['AVERAGE HEIGHT?', 'СРЕДНЯЯ ВЫСОТА?']][mode], (w, h) => {
       const x0 = 26, by = h - 5, uh = floor((h - 14) / 8), bw = min(20, floor((w - x0 - 10) / m) - 5), gx = round((w - x0 - 4 - m * (bw + 5)) / 2) + x0 + 3;
       for (let k = 0; k <= 8; k++) { const y = by - k * uh; rect(x0, y, w - x0 - 4, 1, K[k ? '2' : 'u']); if (k % 2 == 0) text(k * u, x0 - 3, y - 3, K.u, 2); }
       rect(x0, by - 8 * uh - 2, 1, 8 * uh + 3, K.u);
@@ -479,7 +511,7 @@ const PZT = {
     }, ans, [...shuffle([u * abs(vs[i] - vs[j]), u * (vs[i] + vs[j]), u * vs[i], u * vs[j]]), ...near(ans, u, 2 * u)], { qi: [sw(i), sw(j)] });
   } },
   // from the game itself: a number enemy before and after one shot. Which math gun was it?
-  gun: { lo: 3, hi: 9, g(L) {
+  gun: { lo: 3, hi: 10, g(L) {
     const top = lv(L - 3, [20, 30, 60, 100, 150, 250, 400]);
     let v, q, r, ops;
     for (let t = 0; t < 300; t++) {
@@ -506,14 +538,14 @@ const PZT = {
     return { q: ['WHICH ONE IS DIFFERENT?', 'КТО ЗДЕСЬ ЛИШНИЙ?'], cols: 2, oh: 60, a: at, o: [0, 1, 2, 3].map(i => (w, h) => fn(i, w, h)) };
   } },
   // a figure and four candidates: only one is the same figure turned, the rest are its mirror image
-  turn: { lo: 5, hi: 9, g(L) {
-    const p = pzPoly(L > 7 ? 7 : L > 5 ? 6 : 5), col = K[pick(PZ_INK)], A = pzRot(p, rndi(1, 3)), set = [A], mr = pzMir(p);
+  turn: { lo: 5, hi: 12, g(L) {
+    const p = pzPoly(L > 9 ? 8 : L > 7 ? 7 : L > 5 ? 6 : 5), col = K[pick(PZ_INK)], A = pzRot(p, rndi(1, 3)), set = [A], mr = pzMir(p);
     for (const k of shuffle([0, 1, 2, 3])) { const o = pzRot(mr, k); if (set.length < 4 && !set.some(s => pzKey(s) == pzKey(o))) set.push(o); }
     shuffle(set);
     return { q: ['THE SAME ONE, TURNED', 'ТАКАЯ ЖЕ, НО ПОВЁРНУТАЯ'], oh: 44, a: set.indexOf(A), o: set.map(o => (w, h) => pzPolyDraw(o, w / 2, h / 2, 8, col)), d: (w, h) => pzPolyDraw(p, w / 2, h / 2, 14, col), T: 20 };
   } },
   // angles: the biggest, the smallest, the right one; then how many degrees
-  angle: { lo: 4, hi: 9, g(L) {
+  angle: { lo: 4, hi: 10, g(L) {
     if (L < 6) {
       const right = L == 5 && chance(.6), less = chance(.4), rots = [0, 1, 2, 3].map(() => rnd(TAU));
       const ds = shuffle(right ? [90, ...shuffle([35, 55, 70, 110, 125, 145]).slice(0, 3)] : shuffle([25, 50, 75, 100, 125, 150]).slice(0, 4));
@@ -526,7 +558,7 @@ const PZT = {
     return { q: ['HOW MANY DEGREES?', 'СКОЛЬКО ГРАДУСОВ?'], o: set.map(s => s + '°'), a: set.indexOf(d), d: (w, h) => pzAngleIn(w, h, 42, rot, d, K.b) };
   } },
   // a triangle with two angles written in: find the third; or equal sides marked and one angle given
-  tri: { lo: 7, hi: 9, g(L) {
+  tri: { lo: 7, hi: 12, g(L) {
     const st = L < 8 ? 10 : 5, iso = L > 8 && chance(.6);
     let A = rndi(30 / st, 90 / st) * st, B = rndi(30 / st, min(100, 150 - A) / st) * st, C = 180 - A - B, ask = 2;
     if (iso) { C = rndi(2, 7) * 20; A = B = (180 - C) / 2; ask = 0; }
@@ -546,7 +578,7 @@ const PZT = {
     return r;
   } },
   // coins to share among ships: how many each, later what is left over
-  share: { lo: 4, hi: 9, g(L) {
+  share: { lo: 4, hi: 10, g(L) {
     const k = rndi(2, lv(L - 4, [3, 4, 5, 5, 6, 6])), m = rndi(2, lv(L - 4, [4, 5, 6, 8, 8, 9])), rem = L > 6 && chance(.5) ? rndi(1, k - 1) : 0, N = k * m + rem, kind = pick(PZ_KINDS.slice(0, 3));
     return pzNum(rem ? ['SHARE EQUALLY. LEFT OVER?', 'ПОДЕЛИ ПОРОВНУ. ОСТАТОК?'] : ['SHARE EQUALLY. EACH GETS?', 'ПОДЕЛИ ПОРОВНУ. КАЖДОМУ?'], (w, h) => {
       const per = N > 30 ? 12 : N > 12 ? 10 : N > 6 ? ceil(N / 2) : N, c = 9, x0 = round((w - per * c) / 2) + 4;
@@ -556,7 +588,7 @@ const PZT = {
     }, rem || m, rem ? [m, k, ...near(rem, 1, 2)] : [k, m + k, ...near(m, 1, 2)]);
   } },
   // a point on a grid: read its coordinates; later all four quarters
-  coords: { lo: 5, hi: 9, g(L) {
+  coords: { lo: 5, hi: 11, g(L) {
     const neg = L > 6, x1 = neg ? 4 : 7, y1 = neg ? 2 : 4, x0 = neg ? -4 : 0, y0 = neg ? -2 : 0, f = (a, b) => '(' + a + ',' + b + ')';
     let x, y;
     do { x = rndi(x0, x1); y = rndi(y0, y1); } while (!x || !y || x == y);
@@ -572,7 +604,7 @@ const PZT = {
     } };
   } },
   // a wall of numbers: every brick is the sum of the two it stands on
-  wall: { lo: 6, hi: 9, g(L) {
+  wall: { lo: 6, hi: 12, g(L) {
     const n = L > 8 ? 4 : 3, rows = [Array.from({ length: n }, () => rndi(1, L > 6 ? 12 : 9))];
     for (let r = 1; r < n; r++) rows[r] = rows[r - 1].slice(1).map((v, i) => v + rows[r - 1][i]);
     let ask = [n - 1, 0], hide = [];
@@ -590,7 +622,7 @@ const PZT = {
     }, ans, [rows[0][0] + rows[0][n - 1], ...near(ans, 1, 2, 3)], { T: 24 });
   } },
   // a 3 x 3 table with a rule along the rows and another down the columns: what goes in the last cell
-  matrix: { lo: 6, hi: 9, g(L) {
+  matrix: { lo: 6, hi: 12, g(L) {
     const sh = shuffle([0, 1, 2, 3, 4, 5]), co = shuffle(PZ_INK.slice()), lat = L > 7;
     const el = (r, c) => [sh[lat ? (r + c) % 3 : r], co[lat ? r : L > 6 ? c : r], lat ? (r * 2 + c) % 3 + 1 : c + 1];
     const A = el(2, 2), key = e => e.join(), set = [A], nx = (a, v, k) => a[(a.indexOf(v) + k) % 3];
@@ -605,6 +637,128 @@ const PZT = {
         if (q) text('?', x + cw / 2 + .5, y + ch / 2 - 3, K.n, 1); else cell(el(r, c), x + cw / 2, y + ch / 2);
       }
     } };
+  } },
+  // ---- the upper levels ----
+  // a hundred square (later 20 or 25 cells): what percent is filled, or left empty
+  percent: { lo: 8, hi: 13, g(L) {
+    const small = L > 11, c = small ? 5 : 10, r = small ? pick([4, 5]) : 10, tot = c * r, k = L < 9 ? rndi(1, 9) * 10 : small ? rndi(2, tot - 2) : rndi(11, 89);
+    const inv = L > 10 && chance(.5), p = k * 100 / tot, ans = inv ? 100 - p : p, col = K[pick(PZ_INK)];
+    const res = pzNum(inv ? ['WHAT % IS EMPTY?', 'СКОЛЬКО % ПУСТО?'] : ['WHAT % IS FILLED?', 'СКОЛЬКО % ЗАКРАШЕНО?'], (w, h) => {
+      const s = min(floor((h - 6) / r), small ? 16 : 8), x0 = round((w - c * s) / 2), y0 = round((h - r * s) / 2);
+      rect(x0, y0, c * s + 1, r * s + 1, K['3']);
+      for (let i = 0; i < tot; i++) { const X = small ? i % c : i / r | 0, Y = small ? i / c | 0 : i % r; rect(x0 + X * s + 1, y0 + Y * s + 1, s - 1, s - 1, i < k ? col : K['1']); }
+    }, ans, [100 - ans, k, ...near(ans, 10, 5, 1)]);
+    res.o = res.o.map(v => v + '%');
+    return res;
+  } },
+  // two overlapping rings with numbers in them: the total, a part, the overlap, what is outside both
+  venn: { lo: 9, hi: 14, g(L) {
+    const a = rndi(2, 9 + L), b = rndi(2, 9 + L), c = rndi(1, 9), o = rndi(1, 12), mode = L < 10 ? 0 : L < 11 ? 1 : L < 13 ? 2 : 3;
+    const tot = a + b + c + (mode == 3 ? o : 0), ans = [a + b + c, a, c, o][mode], show = [[a, c, b], ['?', c, b], [a, '?', b], [a, c, b]][mode];
+    return pzNum(mode ? ['FIND ?', 'НАЙДИ ?'] : ['HOW MANY IN BOTH RINGS?', 'СКОЛЬКО В ДВУХ КРУГАХ?'], (w, h) => {
+      const cx = round(w / 2), cy = round(h / 2) + 5, R = 30, d = 19;
+      if (mode == 3) { panel(cx - 74, cy - 36, 149, 73, K.u); text('?', cx - 68, cy + 19, K.n, 0, 2); }
+      for (const k of [0, 1]) { circ(cx - d, cy, R - k, K.i); circ(cx + d, cy, R - k, K.e); }
+      [cx - d - 13, cx, cx + d + 13].forEach((x, i) => text(show[i], x + .5, cy - 7, show[i] == '?' ? K.n : K.v, 1, 2));
+      if (!mode) return;                              // what is known about a whole: one ring, both rings, the frame
+      const t = '= ' + [0, a + c, a + b + c, tot][mode], x = round(cx - (textW(t) + 15) / 2), y = 3;
+      if (mode == 1) circ(x + 5, y + 3, 4, K.i); else if (mode == 2) { circ(x + 3, y + 3, 3, K.i); circ(x + 8, y + 3, 3, K.e); } else panel(x, y - 1, 12, 9, K.u);
+      text(t, x + 15, y, K.o);
+    }, ans, [...shuffle([a + b, a + c, b + c, a + b + c]), ...near(ans, 1, 2)], { T: 20 });
+  } },
+  // a bag of coloured balls: the chance to draw one colour, as a fraction in lowest terms
+  prob: { lo: 9, hi: 13, g(L) {
+    const cols = shuffle(PZ_INK.slice()).slice(0, L > 10 ? 3 : 2), ns = cols.map(() => rndi(1, L > 10 ? 6 : 4)), tot = ns.reduce((x, y) => x + y), not = L > 11 && chance(.5);
+    const k = not ? tot - ns[0] : ns[0], d = gcd(k, tot), A = [k / d, tot / d], balls = shuffle(cols.flatMap((c, i) => Array(ns[i]).fill(c)));
+    const set = pzFracSet(A, shuffle([[ns[0], tot - ns[0]], [A[1] - A[0], A[1]], [1, A[1]], [A[0], A[1] + 1], [A[0] + 1, A[1] + 1], [1, cols.length]]));
+    return { q: not ? ['CHANCE IT IS NOT {0}?', 'ШАНС, ЧТО НЕ {0}?'] : ['CHANCE TO DRAW {0}?', 'ШАНС ВЫТАЩИТЬ {0}?'], qi: [{ w: 10, d(x, y) { disc(x + 5, y + 3, 4, K[cols[0]]); } }],
+      oh: 38, a: set.indexOf(A), o: set.map(f => (w, h) => frac(f[0], f[1], w / 2, h / 2)), T: 20, d(w, h) {
+        const bw = 112, bh = h - 14, x0 = round((w - bw) / 2), y0 = 10;
+        panel(x0, y0, bw, bh, K.u, K['2']); rect(x0 + 30, y0 - 4, bw - 60, 5, K.u);
+        spots(tot, bw - 12, bh - 10, 15, x0 + 6, y0 + 5).forEach(([x, y], i) => { disc(x, y, 5, K[balls[i]]); px(x - 2, y - 2, K['7']); });
+      } };
+  } },
+  // two pies to add (later with different slices, and to subtract): the answer in lowest terms
+  fsum: { lo: 9, hi: 14, g(L) {
+    let a, b, c, d, sub, n, k;
+    do {
+      sub = L > 10 && chance(.4);
+      if (L < 10) b = d = rndi(3, 8);
+      else if (L < 12) { b = pick([2, 3, 4]); d = b * pick([2, 3]); if (chance(.5)) [b, d] = [d, b]; }
+      else [b, d] = shuffle([2, 3, 4, 5, 6]);
+      a = rndi(1, b - 1); c = rndi(1, d - 1); n = b * d; k = a * d + (sub ? -1 : 1) * c * b;
+    } while (k <= 0 || k >= n || gcd(a, b) > 1 || gcd(c, d) > 1);
+    const g0 = gcd(k, n), A = [k / g0, n / g0], col = K[pick(PZ_INK)];
+    const set = pzFracSet(A, shuffle([[a + c, b + d], [abs(a - c) || 1, max(b, d)], [a + c, max(b, d)], [A[0] + 1, A[1]], [A[0] - 1, A[1]], [A[0], A[1] + 1]]));
+    return { q: sub ? ['HOW MUCH IS LEFT?', 'СКОЛЬКО ОСТАНЕТСЯ?'] : ['HOW MUCH TOGETHER?', 'СКОЛЬКО ВМЕСТЕ?'], oh: 38, a: set.indexOf(A), o: set.map(f => (w, h) => frac(f[0], f[1], w / 2, h / 2)), T: 24, d(w, h) {
+      const y = round(h / 2), r = min(28, h / 2 - 4), cx = round(w / 2);
+      pie(cx - 46, y, r, litSet(b, a), col); pie(cx + 46, y, r, litSet(d, c), col); text(sub ? '-' : '+', cx + .5, y - 7, K.o, 1, 2);
+    } };
+  } },
+  // jumps along a number line that crosses zero: where does it land
+  hops: { lo: 9, hi: 13, g(L) {
+    const n = L < 10 ? 1 : L < 12 ? 2 : 3, R = L < 12 ? 10 : 20;
+    let s, hs, e, ok;
+    do { s = rndi(2 - R, R - 2); hs = Array.from({ length: n }, () => rsign() * rndi(3, R)); e = s; ok = true; for (const d of hs) { e += d; if (abs(e) > R) ok = false; } } while (!ok || e == s || n == 1 && s * e > 0);
+    const set = [e];
+    for (const c of [-e, ...shuffle([e + 1, e - 1, e + 2, e - 2, s - hs.reduce((x, y) => x + y)]), e + 3, e - 3]) if (set.length < 4 && !set.includes(c)) set.push(c);
+    set.sort((x, y) => x - y);
+    return { q: ['WHERE DOES IT LAND?', 'КУДА ПРИЛЕТИТ?'], o: set.map(String), a: set.indexOf(e), T: 20, d(w, h) {
+      const x0 = 14, x1 = w - 14, y = h - 24, X = v => round(x0 + (x1 - x0) * (v + R) / (2 * R)), lab = R / 2;
+      rect(x0 - 8, y, x1 - x0 + 17, 1, K.u);
+      for (let v = -R; v <= R; v++) { const big = v % lab == 0; rect(X(v), y - (big ? 5 : v % 5 ? 2 : 3), 1, big ? 11 : v % 5 ? 5 : 7, v ? big ? K.v : K.t : K.n); if (big) text(v, X(v) + .5, y + 10, v ? K.v : K.n, 1); }
+      spr('eGrunt', X(s), y - 14); rect(X(s), y - 8, 1, 6, K.n);
+      const ts = hs.map(d => (d > 0 ? '+' : '') + d), tw = ts.reduce((q, t) => q + textW(t) * 2 + 14, -14);
+      let x = round((w - tw) / 2);
+      ts.forEach((t, i) => { if (i) text('►', x - 9, 13, K.u, 1); text(t, x, 9, K[hs[i] > 0 ? 'r' : 'i'], 0, 2); x += textW(t) * 2 + 14; });
+    } };
+  } },
+  // lines through one point: vertical and adjacent angles, angles on a straight line, angles round a point
+  cross: { lo: 9, hi: 13, g(L) {
+    const st = L > 11 ? 5 : 10;
+    let secs, ask, a0 = 0, low = 0;
+    if (L < 11) { const a = rndi(4, 14) * 10; secs = [a, 180 - a, a, 180 - a]; ask = L > 9 || chance(.3) ? 1 : 2; a0 = rnd(PI); }
+    else if (L < 13) { const a = rndi(40 / st, 80 / st) * st, b = rndi(40 / st, 60 / st) * st; secs = [a, b, 180 - a - b, 180]; ask = rndi(0, 2); low = 1; }
+    else { do secs = [0, 0, 0].map(() => rndi(8, 22) * 5); while (secs[0] + secs[1] + secs[2] > 320); secs.push(360 - secs[0] - secs[1] - secs[2]); ask = rndi(0, 3); a0 = rnd(TAU); }
+    const labs = secs.map((v, i) => i == ask ? '?' : L < 11 ? (i ? null : v + '°') : low && i == 3 ? null : v + '°'), v = secs[ask];
+    return deg(pzNum(['FIND THE ANGLE', 'НАЙДИ УГОЛ'], (w, h) => pzRays(round(w / 2), low ? h - 10 : round(h / 2), low ? 62 : 44, a0, secs, labs), v, [180 - v, secs[0], abs(90 - v), ...near(v, st, 2 * st)], { T: 20 }));
+  } },
+  // a right triangle with two sides written in: find the third (whole-number triangles only)
+  pyth: { lo: 10, hi: 14, g(L) {
+    const tr = pick(lv(L - 10, [[[3, 4, 5], [6, 8, 10]], [[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15]], [[5, 12, 13], [8, 15, 17], [12, 16, 20]], [[8, 15, 17], [7, 24, 25], [20, 21, 29]], [[7, 24, 25], [20, 21, 29], [9, 40, 41], [12, 35, 37]]]));
+    const [a, b] = shuffle(tr.slice(0, 2)), c = tr[2], ask = L < 12 ? 2 : rndi(0, 2), fl = chance(.5), sd = [a, b, c];
+    return pzNum(['FIND THE SIDE', 'НАЙДИ СТОРОНУ'], (w, h) => {
+      const s = min((w - 64) / a, (h - 36) / b), x0 = round((w - a * s) / 2), y1 = round((h + b * s) / 2) - 4, xr = fl ? x0 : x0 + round(a * s), xo = fl ? x0 + round(a * s) : x0, yt = y1 - round(b * s), sg = fl ? 1 : -1;
+      poly([[xr, y1], [xo, y1], [xr, yt]], K['2'], K.v);
+      rect(xr + (fl ? 0 : -6), y1 - 6, 7, 1, K.u); rect(xr + sg * 6, y1 - 6, 1, 7, K.u);
+      const lab = (i, x, y) => { const t = i == ask ? '?' : sd[i], tw = textW(t); rect(x - tw / 2 - 2, y - 5, tw + 4, 11, K['0']); text(t, x, y - 3, i == ask ? K.n : K.o, 1); };
+      lab(0, (xr + xo) / 2, y1 + 8); lab(1, xr - sg * 12, (y1 + yt) / 2); lab(2, (xr + xo) / 2 + sg * 11, (y1 + yt) / 2 - 7);
+    }, sd[ask], [a + b, c - 1, abs(a - b), ...near(sd[ask], 1, 2)], { T: 22 });
+  } },
+  // a straight line on a grid: read y for a given x, with halves and downhill slopes, then beyond the edge of the grid
+  graph: { lo: 10, hi: 14, g(L) {
+    const far = L > 12, [mn, md] = pick(L < 11 ? [[1, 1], [2, 1]] : far ? [[1, 1], [2, 1], [1, 2], [3, 2]] : [[1, 2], [-1, 1], [-1, 2], [3, 2], [2, 1]]), gw = 8, gh = 6;
+    let c, x, y;
+    do { c = rndi(0, gh); x = far ? rndi(gw + 1, gw + 6) : rndi(1, gw); y = c + mn * x / md; } while (y != round(y) || y < 0 || !far && y > gh || far && c + mn * 2 / md > gh);
+    return pzNum(['Y WHEN X = ' + x + '?', 'Y ПРИ X = ' + x + '?'], (w, h) => {
+      const s = min(13, floor((h - 18) / gh)), ox = round((w - gw * s) / 2) + 4, oy = round((h + gh * s) / 2) - 5;
+      for (let i = 0; i <= gw; i++) { rect(ox + i * s, oy - gh * s, 1, gh * s + 1, K[i ? '3' : 'v']); text(i, ox + i * s + .5, oy + 4, K.t, 1); }
+      for (let j = 0; j <= gh; j++) { rect(ox, oy - j * s, gw * s + 1, 1, K[j ? '3' : 'v']); if (j) text(j, ox - 4, oy - j * s - 3, K.t, 2); }
+      for (let t = 0; t <= gw; t += .02) { const v = c + mn * t / md; if (v >= 0 && v <= gh) px(ox + t * s, oy - v * s, K.n); }
+      for (let i = 0; i <= gw; i++) { const v = c + mn * i / md; if (v == round(v) && v >= 0 && v <= gh) disc(ox + i * s, oy - v * s, 1.5, K.o); }
+    }, y, [mn * x / md, y + c, ...near(y, 1, 2)], { T: 22 });
+  } },
+  // a solid block of cubes: length x width x height, later with a smaller block cut out of a corner
+  box: { lo: 9, hi: 14, g(L) {
+    const [m, cut] = lv(L - 9, [[3, 0], [4, 0], [4, 1], [4, 1], [5, 1], [5, 1]]), a = rndi(2, m), b = rndi(2, m), c = rndi(2, m);
+    const p = cut ? rndi(1, a - 1) : 0, q = cut ? rndi(1, b - 1) : 0, r = cut ? rndi(1, c - 1) : 0, n = a * b * c - p * q * r;
+    const hs = Array.from({ length: a }, (_, x) => Array.from({ length: b }, (_, y) => x >= a - p && y >= b - q ? c - r : c));
+    return pzNum(['HOW MANY CUBES?', 'СКОЛЬКО КУБИКОВ?'], (w, h) => pzCubes(hs, a, b, w, h), n, [...(cut ? [a * b * c] : []), ...shuffle([n + a, n - a, n + b * c, n - c, a * b + c]), ...near(n, 1, 2)], { T: 22 });
+  } },
+  // the angle between the hands of a clock: on the hour, at half past, at ten-minute marks
+  hands: { lo: 11, hi: 14, g(L) {
+    const mn = L < 12 ? 0 : L < 13 ? 30 : pick([10, 20, 40, 50]), hr = rndi(1, 11), raw = abs(30 * hr + mn / 2 - 6 * mn), ang = raw > 180 ? 360 - raw : raw;
+    return deg(pzNum(['ANGLE BETWEEN THE HANDS?', 'УГОЛ МЕЖДУ СТРЕЛКАМИ?'], (w, h) => pzClock(w, h, hr, mn), ang, [...shuffle([ang + 30, ang - 30, 180 - ang, abs(30 * hr - 6 * mn)]), ...near(ang, 5, 10, 15)], { T: 22 }));
   } },
 };
 
@@ -661,19 +815,21 @@ function pzBake(p) {
 function pzOpen(kind, level) {
   if (pz || scrName != 'play' && scrName != 'fp') return false;
   const st = meta.pz, saves = P.saves | 0;
-  if (!PZT[kind]) kind = pzChoose(clamp(floor(st.s), 0, 9));
-  const ty = PZT[kind], L = level === undefined ? clamp(round(st.s + (st.a[kind] || 0)) + min(2, saves >> 1), ty.lo, 9) : level;      // every second rescue in a run asks a level more
+  if (!PZT[kind]) kind = pzChoose(clamp(floor(st.s), 0, PZ_MAX));
+  const ty = PZT[kind], L = level === undefined ? clamp(round(st.s + (st.a[kind] || 0)) + min(2, saves >> 1), ty.lo, ty.hi) : level;      // every second rescue in a run asks a level more
   const q = ty.g(L), base = q.T || 14;
   pz = { k: kind, L, q, ...pzLayout(q), t: 0, base, limit: base * max(.55, pow(.9, saves)), pick: -1, st: 0, ok: false, rt: 0, up: 0, fr: 1, cv: null };
   if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   sfx('warn', 1.5, .5);
   return true;
 }
+// levels won by a right answer that used this share of the clock: 2.7 at 10%, 1.7 at 30%, 1 at half, .25 at the end
+const pzGain = used => .25 + 3 * (1 - used) * (1 - used);
 function pzAnswer(ch) {
-  const p = pz, st = meta.pz, ok = ch == p.q.a, used = (p.t - PZ_IN) / p.base, lv0 = floor(st.s), quick = used < .4, steady = used < .75;
+  const p = pz, st = meta.pz, ok = ch == p.q.a, used = clamp((p.t - PZ_IN) / p.base, 0, 1), lv0 = floor(st.s);
   p.pick = ch; p.st = 1; p.ok = ok; p.rt = ok ? 1.1 : 2.4; p.t = 0;
-  st.s = clamp(st.s + (ok ? (quick ? .6 : steady ? .3 : .1) : ch < 0 ? -.5 : -.7), 0, PZ_TOP);
-  st.a[p.k] = clamp((st.a[p.k] || 0) + (ok ? (quick ? .3 : steady ? .1 : 0) : -.6), -2, 2);
+  st.s = clamp(st.s + (ok ? pzGain(used) : ch < 0 ? -.8 : -1.2), 0, PZ_TOP);
+  st.a[p.k] = clamp((st.a[p.k] || 0) + (ok ? (.5 - used) * .6 : -.6), -2, 2);
   st.n++; st.ok += ok;
   st.h.push(p.k);
   while (st.h.length > 8) st.h.shift();

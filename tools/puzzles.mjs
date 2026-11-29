@@ -19,7 +19,7 @@ const kinds = await ev(() => NOID.pzKinds());
 console.log(kinds.length, 'kinds:', kinds.map(k => k[0] + ' ' + k[1] + '-' + k[2]).join(', '));
 const bad = await ev(() => {
   const out = [];
-  for (const [k, lo] of NOID.pzKinds()) for (let L = lo; L <= 9; L++) for (let i = 0; i < 150; i++) {
+  for (const [k, lo, hi] of NOID.pzKinds()) for (let L = lo; L <= hi; L++) for (let i = 0; i < 80; i++) {
     let r;
     try { r = NOID.pzGen(k, L); } catch (e) { out.push(k + ' L' + L + ': ' + e.message); break; }
     const txt = r.o.filter(v => v !== null);
@@ -31,17 +31,17 @@ const bad = await ev(() => {
 });
 if (bad.length) fail('broken puzzles:\n' + bad.join('\n'));
 // pool sizes: how many kinds can come up at each skill level
-console.log('kinds per level:', Array.from({ length: 10 }, (_, L) => kinds.filter(k => k[1] <= L && L <= k[2]).length).join(' '));
+console.log('kinds per level:', Array.from({ length: 15 }, (_, L) => kinds.filter(k => k[1] <= L && L <= k[2]).length).join(' '));
 
 // contact sheets: each kind at its first, a middle and its last level
 const shots = await ev(() => NOID.pzKinds().map(([k, lo, hi]) => [k, [...new Set([lo, Math.round((lo + hi) / 2), hi])].map(L => [L, NOID.pzShot(k, L)])]));
 const sheet = await t.browser.newPage();
-for (let i = 0; i < shots.length; i += 8) {
-  const html = `<body style="margin:0;background:#111;color:#ccc;font:12px monospace"><div style="display:grid;grid-template-columns:repeat(4,auto);gap:6px;padding:6px;width:max-content">` +
-    shots.slice(i, i + 8).map(([k, a]) => `<div><div>${k}</div>` + a.map(([L, u]) => `<img src="${u}" style="width:258px;image-rendering:pixelated;margin-right:3px">`).join('') + '</div>').join('') + '</div></body>';
-  await sheet.setViewport({ width: 3300, height: 600, deviceScaleFactor: 1 });
+for (let i = 0; i < shots.length; i += 6) {
+  const html = `<body style="margin:0;background:#111;color:#ccc;font:12px monospace"><div style="display:grid;grid-template-columns:repeat(3,auto);gap:6px;padding:6px;width:max-content">` +
+    shots.slice(i, i + 6).map(([k, a]) => `<div><div>${k}</div>` + a.map(([L, u]) => `<img src="${u}" style="width:258px;image-rendering:pixelated;margin-right:3px">`).join('') + '</div>').join('') + '</div></body>';
+  await sheet.setViewport({ width: 2500, height: 600, deviceScaleFactor: 1 });
   await sheet.setContent(html);
-  await sheet.screenshot({ path: path.join(root, 'shots', `puzzles-${lang}-${i / 8 + 1}.png`), fullPage: true });
+  await sheet.screenshot({ path: path.join(root, 'shots', `puzzles-${lang}-${i / 6 + 1}.png`), fullPage: true });
 }
 await sheet.close();
 await t.page.bringToFront();
@@ -79,11 +79,11 @@ st = await ev(() => ({ scr: NOID.screen, on: NOID.pzInfo().on, skill: NOID.pzInf
 console.log('after a wrong answer:', JSON.stringify(st));
 if (st.scr != 'over') console.log(await ev(() => JSON.stringify([scrName, paused, P.dead, timers.length, timers.map(x => x.t.toFixed(2)), slowMo, gameSpeed, hitStop, !!pz, waveState, NOID.info()])));
 if (st.on || !st.dead || st.scr != 'over' || !(st.skill < 3.2)) fail('a wrong answer did not end the run');
-// the ladder: quick right answers climb, and the kinds change with the level
+// the ladder: the faster the answer, the bigger the step. Five quick ones go from the bottom to level 9 or so
 await ev(() => { NOID.start(0, 1, 1); NOID.pzSkill(0); });
 await t.sleep(600);
 const seen = [];
-for (let i = 0; i < 12; i++) {
+for (let i = 0; i < 5; i++) {
   await ev(() => { P.perk.revive = 0; P.saves = 0; NOID.hurt(); });
   await t.sleep(750);
   info = await ev(() => NOID.pzInfo());
@@ -93,9 +93,9 @@ for (let i = 0; i < 12; i++) {
   await t.sleep(1500);
 }
 st = await ev(() => NOID.pzInfo());
-console.log('twelve quick answers:', seen.join(' '), '-> skill', st.skill.toFixed(1));
-if (st.skill < 5) fail('the skill did not climb');
-if (new Set(seen.map(s => s.replace(/\d+$/, ''))).size < 9) fail('too few different kinds came up');
+console.log('five quick answers:', seen.join(' '), '-> skill', st.skill.toFixed(1));
+if (st.skill < 8) fail('the skill did not climb');
+if (new Set(seen.map(s => s.replace(/\d+$/, ''))).size < 4) fail('too few different kinds came up');
 // time runs out
 await ev(() => { P.perk.revive = 0; P.saves = 0; NOID.hurt(); });
 await t.sleep(700);
