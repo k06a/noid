@@ -1,4 +1,10 @@
 [
+  { "v": "0.21.0",
+    "en": ["The math guns are a cross: minus left, plus right, multiply up, divide down, × -1 in the centre", "New guns +1 +2 ×2 ×3 and × -1; numbers can go negative and are then finished with plus", "Fire is always automatic, the FIRE buttons are gone; six guns per run"],
+    "ru": ["Матем. пушки стали крестом: минус слева, плюс справа, умножение вверх, деление вниз, × -1 в центре", "Новые пушки +1 +2 ×2 ×3 и × -1; числа бывают отрицательными, их добивают плюсом", "Огонь всегда автоматический, кнопок ОГОНЬ больше нет; в забег берётся шесть пушек"] },
+  { "v": "0.20.0",
+    "en": ["Longer waves: more numbers, arriving in turns; the wave ends when all are zeroed", "While numbers remain, packs of different invaders keep arriving, each paying less", "Fewer power-ups: a higher threshold and a pause between drops"],
+    "ru": ["Волны длиннее: чисел больше, они приходят по очереди, волна кончается, когда все обнулены", "Пока числа не решены, прибывают отряды разных врагов, каждый следующий платит меньше", "Усилений меньше: порог выше и пауза между выпадениями"] },
   { "v": "0.19.0",
     "en": ["3D: boost tears you out of any gravity well, even on an empty tank", "3D black holes bend light: Einstein ring, a growing shadow, the whole sky folded into a blue disc", "Cross the horizon and you are thrown out on the far side of the zone"],
     "ru": ["3D: форсаж вырывает из любого притяжения, даже с пустым баком", "Чёрные дыры в 3D гнут свет: кольцо Эйнштейна, растущая тень, всё небо свёрнуто в синий диск", "За горизонтом событий корабль выбрасывает с другой стороны зоны"] },

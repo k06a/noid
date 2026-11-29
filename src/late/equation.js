@@ -2,10 +2,13 @@
 // The variable is a real thing: a heart (a spare life) or a power-up, sealed inside 2(3(♥+4)+2). Every operation
 // around it is a shell of the shield, and only the outermost one can be touched, with the gun that undoes it:
 //   a tail  +5   comes off with the minus guns, in pieces if you like (-4, then -1);
+//   a tail  -3   comes off with the plus guns, or, without one that fits, the long way round: × -1 turns it
+//                into -(♥)+3, the minus guns take the +3, × -1 again flips the sign back;
 //   a factor ×6  comes off with the dividers, in pieces too (÷2, then ÷3);
-//   a minus sign comes off with ×-1. A tail with a minus (♥-3) has no gun of its own: flip the whole thing first,
-//   -(♥)+3, take the +3 off, flip back. ×-1 always works, so it can also make things worse: that is algebra.
-// So the player solves the equation backwards, from the outside in, without being told that is what it is.
+//   a minus sign comes off with × -1.
+// The rules are the ones number enemies obey: a tail never jumps across zero, a division has to be exact. And as
+// with them, a gun can also make things worse: × -1 and ×2 always apply, +1 on a +5 tail makes it +6. That is
+// algebra. So the player solves the equation backwards, from the outside in, without being told that is what it is.
 // Ordinary weapons do nothing to the shield; they are for the escorts. The model below draws nothing.
 
 // layers, innermost first: ['+', n] (n any integer but 0), ['*', m] (m >= 2), ['~'] (a minus sign)
@@ -21,55 +24,78 @@ function eqNorm(L) {
   return L;
 }
 // one round on the outermost layer: true when it applies (and, unless dry, has been applied)
+const EQ_TAIL = 99, EQ_DEEP = 9;
 function eqShot(L, q, dry) {
   const t = L[L.length - 1];
   if (!t) return false;
   if (q.op == '×') {
-    if (dry) return true;
-    if (t[0] == '~') L.pop();
-    else if (t[0] == '*') L.push(['~']);
-    else { L.pop(); L.push(['~'], ['+', -t[1]]); }
+    if (q.n < 0) {
+      if (dry) return true;
+      if (t[0] == '~') L.pop();
+      else if (t[0] == '*') L.push(['~']);
+      else { L.pop(); L.push(['~'], ['+', -t[1]]); }
+    } else {                                           // a factor more: always true, never a help
+      if (t[0] == '*' ? t[1] * q.n > EQ_TAIL : L.length >= EQ_DEEP) return false;
+      if (dry) return true;
+      L.push(['*', q.n]);
+    }
     eqNorm(L);
     return true;
   }
-  if (q.op == '-') { if (t[0] != '+' || t[1] < q.n) return false; if (!dry && !(t[1] -= q.n)) L.pop(); return true; }
   if (q.op == '÷') { if (t[0] != '*' || t[1] % q.n) return false; if (!dry && (t[1] /= q.n) == 1) L.pop(); return true; }
-  return false;
+  if (t[0] != '+') return false;
+  const r = mgApply(t[1], q);                          // a tail is a number: same rules, never across zero
+  if (r === null || abs(r) > EQ_TAIL) return false;
+  if (!dry) { if (r) t[1] = r; else L.pop(); }
+  return true;
 }
-// how good a gun is against the outermost layer: what is left of that layer afterwards (smaller is better),
-// or -1 when the gun would not help. The 3D cockpit picks its round with this, so it never flips a sign for fun.
-function eqRank(L, q) {
+// how good a gun is against the outermost layer: what is left of that layer afterwards (smaller is better), or
+// null when the gun would not help. The 3D cockpit picks its round with this: it never grows a layer, and it only
+// flips a sign that is in the way (a minus sign, or a tail that none of the guns on board can shrink directly).
+function eqRank(L, q, guns) {
   const t = L[L.length - 1];
-  if (!t) return -1;
-  if (q.op == '×') return t[0] == '~' || (t[0] == '+' && t[1] < 0) ? 0 : -1;
-  return eqShot(L, q, true) ? (q.op == '-' ? t[1] - q.n : t[1] / q.n) : -1;
+  if (!t) return null;
+  if (q.op == '×') {
+    if (q.n > 0) return null;
+    if (t[0] == '~') return 0;
+    return t[0] == '+' && !(guns || []).some(s => s.q.op != '×' && eqRank(L, s.q) !== null) ? abs(t[1]) : null;
+  }
+  if (!eqShot(L, q, true)) return null;
+  if (q.op == '÷') return t[1] / q.n;
+  const r = abs(mgApply(t[1], q));
+  return r < abs(t[1]) ? r : null;
 }
 // fewest rounds, roughly, to strip everything with these guns (the boss bar shows it)
 function eqCost(L, ids) {
-  const qs = ids.map(mgDef), subs = qs.filter(q => q.op == '-').map(q => q.n).sort((a, b) => b - a), divs = qs.filter(q => q.op == '÷').map(q => q.n).sort((a, b) => b - a);
+  const qs = ids.map(mgDef), of = op => qs.filter(q => q.op == op && q.n > 0).map(q => q.n).sort((a, b) => b - a), subs = of('-'), adds = of('+'), divs = of('÷');
+  const coins = (v, c) => { let n = 0; for (const s of c) { n += floor(v / s); v %= s; } return v ? 1e9 : n; };
   let n = 0;
   for (const l of L) {
     if (l[0] == '~') n++;
     else if (l[0] == '*') { let m = l[1]; for (const d of divs) while (m % d == 0) { m /= d; n++; } if (m > 1) n++; }
-    else { let v = abs(l[1]); if (l[1] < 0) n += 2; for (const s of subs) { n += floor(v / s); v %= s; } }
+    else n += l[1] > 0 ? min(coins(l[1], subs), 2 + coins(l[1], adds)) : min(coins(-l[1], adds), 2 + coins(-l[1], subs));
   }
   return n;
 }
 // one more layer on top of a kind, built only from what these guns can undo; null when nothing fits
 function eqLayer(prev, ids, i = 1) {
-  const qs = ids.map(mgDef), subs = qs.filter(q => q.op == '-').map(q => q.n), divs = qs.filter(q => q.op == '÷').map(q => q.n), flip = qs.some(q => q.op == '×');
+  const qs = ids.map(mgDef), of = op => qs.filter(q => q.op == op && q.n > 0).map(q => q.n), subs = of('-'), adds = of('+'), divs = of('÷'), flip = qs.some(q => q.op == '×' && q.n < 0);
   const c = [];
-  if (prev != '+') c.push('+', '+', '+');
+  if (prev != '+' && subs.length) c.push('+', '+', '+');
   if (prev != '*' && divs.length) c.push('*', '*', '*');
   if (prev != '~' && flip) c.push('~', '~');
   if (!c.length) return null;
   const k = pick(c);
-  if (k == '+') { let n = pick(subs); if (chance(.4)) n += pick(subs); n = min(n, 12); return ['+', flip && chance(.35) ? -n : n]; }
+  if (k == '+') {
+    const neg = adds.length ? chance(.45) : flip && chance(.3), from = neg && adds.length ? adds : subs;
+    let n = pick(from); if (chance(.4)) n += pick(from);
+    return ['+', neg ? -min(n, 12) : min(n, 12)];
+  }
   if (k == '*') { let m = pick(divs); if (i > 1 && chance(.3)) { const d = pick(divs); if (m * d <= 12) m *= d; } return ['*', m]; }
   return ['~'];
 }
-// a whole expression, depth layers deep: tails and factors alternate, so it nests; minus signs only when the
-// player carries ×-1. Whatever comes out can be taken apart with the guns in ids ('-1' is always among them).
+// a whole expression, depth layers deep: tails and factors alternate, so it nests; minus signs only for a
+// player who carries × -1. Whatever comes out can be taken apart with the guns in ids.
 function eqMake(depth, ids) {
   const L = [];
   for (let i = 0; i < depth; i++) { const l = eqLayer(L.length ? L[L.length - 1][0] : '', ids, i); if (!l) break; L.push(l); }
@@ -91,9 +117,10 @@ function eqSegs(L, atom = 'X') {
 }
 const eqStr = q => eqSegs(q.L, q.atom).map(s => s[0]).join('');
 const eqTag = l => l[0] == '+' ? (l[1] > 0 ? '+' : '-') + abs(l[1]) : l[0] == '*' ? '×' + l[1] : '×-1';
-// which family of guns a layer wants: 0 minus guns, 1 dividers, 2 the sign flip. The shells are coloured by it.
-const eqKind = l => l[0] == '*' ? 1 : l[0] == '~' || l[1] < 0 ? 2 : 0;
-const EQ_COL = ['r', 'e', 'm'], EQ_DIM = ['p', 'c', 'k'];
+// which arm of the gun cross a layer wants: 0 minus, 1 plus, 3 dividers, 4 the sign flip in the centre (as mgArmOf).
+// The shells are coloured by it.
+const eqKind = l => l[0] == '*' ? 3 : l[0] == '~' ? 4 : l[1] < 0 ? 1 : 0;
+const EQ_COL = ['r', 'n', '', 'e', 'j'], EQ_DIM = ['p', 'k', '', 'c', 'g'];
 
 // ---- the view on the 2D field ----
 EK.eq = { s: 'eGrunt', hp: 1, sc: 0, hw: 10, hh: 9, drop: 0, ramp: '7onba9', free: 1 };
@@ -169,10 +196,11 @@ function eqStruck(e, m) {
   }
   const n1 = L.length, py = e.y + eqHH(n0) + 26;
   e.flash = .09; e.ok = .25;
+  const lab = l => l[0] == '+' ? (l[1] > 0 ? '+' : '') + l[1] : eqTag(l);
   if (g0.op == '×') popup(e.x, py, mgLabel(g0), c);
-  else popup(e.x, py, eqTag(t0[0] == '+' ? ['+', v0] : ['*', v0]) + ' ' + mgLabel(g0) + ' = ' + (L[n0 - 1] === t0 ? eqTag(t0) : g0.op == '-' ? '0' : '1'), c);
+  else popup(e.x, py, lab([t0[0], v0]) + ' ' + g0.op + ' ' + g0.n + ' = ' + (L[n0 - 1] === t0 ? lab(t0) : g0.op == '÷' ? '1' : '0'), c);
   if (n1 < n0) { eqBurst(e, n0, k0); sfx('clear', 1.3 + .08 * (q.depth - n1), .7); shake(1.5); }
-  else if (n1 > n0) { ringFx(e.x, e.y, eqHW(n1) + 14, -60, .25, K[EQ_COL[2]], 1); sfx('zap'); }
+  else if (n1 > n0) { ringFx(e.x, e.y, eqHW(n1) + 14, -60, .25, K.j, 1); sfx('zap'); }
   else { ringFx(e.x, e.y, 3, 50, .2, c); sfx('pick', 1.2, .6); }
   if (!n1) b.free();
 }

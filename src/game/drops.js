@@ -14,7 +14,8 @@ const DROPS = {
 };
 const MAX_PERM_BARRELS = 10, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
 const DROP_IDS = Object.keys(DROPS);
-let dropMeter = 0, dropNeed = .6;
+let dropMeter = 0, dropNeed = .8, dropAt = 0;
+const DROP_GAP = 10;            // seconds between two bonuses from kills: a long wave must not bury the ship in power-ups
 
 function pickDrop() {
   if (D.cursed && chance(D.cursed)) return pick(['shrink', 'fast', 'drain', 'jam']);
@@ -38,7 +39,8 @@ function pickDrop() {
 function maybeDrop(x, y, p) {
   dropMeter += p * D.drop * P.st.luck;
   if (dropMeter < dropNeed) return;
-  dropMeter = 0; dropNeed = rnd(.3, .6);
+  if (runT < dropAt) { dropMeter = dropNeed; return; }      // too soon after the last one: the next kill once the gap is over pays out
+  dropMeter = 0; dropNeed = rnd(.8, 1.3); dropAt = runT + DROP_GAP;
   spawnDrop(x, y, pickDrop());
 }
 function spawnDrop(x, y, id) {

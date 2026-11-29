@@ -879,7 +879,7 @@ function fpNumHit(e) {
   if ((e._nc || 0) > timeNow) return;
   e._nc = timeNow + .22;
   let best = null, br = 1e9;
-  for (const g0 of mguns) { if (g0.ammo <= 0 || g0.cd > 0) continue; const r = e.eq ? eqRank(e.eq.L, g0.q) : mgApply(e.v, g0.q); if (r >= 0 && r < br) { br = r; best = g0; } }
+  for (const g0 of mguns) { if (g0.ammo <= 0 || g0.cd > 0) continue; const r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : mgApply(e.v, g0.q); if (r !== null && abs(r) < br) { br = abs(r); best = g0; } }
   if (!best) { e.nope = .3; sfx('tick', .6, .6); return; }
   const q = mgTake(best);
   e._op = { txt: mgLabel(q), c: numBtnCol(q), t: timeNow + .6 };
