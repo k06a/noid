@@ -158,6 +158,7 @@ function buildWave() {
   usedArch.push(name);
   ARCH[name][4]();
   spawnNums();
+  if (typeof eqWave == 'function') eqWave();          // now and then a loot capsule: a small equation (late/equation.js)
   // modifiers that add scenery
   for (let i = 0; i < D.bodies; i++) {
     for (let n = 0; n < 12; n++) {
