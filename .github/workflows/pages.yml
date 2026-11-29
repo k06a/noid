@@ -61,5 +61,10 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
+      # deploy-pages looks the artifact up through the API a fraction of a second after the upload is finalized,
+      # and the listing is not always there yet ("No artifacts named github-pages", seen on about half the runs).
+      # Re-running does not help: the second attempt then finds two artifacts. So give the listing a moment.
+      - name: Let the artifact listing catch up
+        run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
