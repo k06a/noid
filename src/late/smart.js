@@ -28,7 +28,7 @@ function smReset() {
   for (const e of foes) e.dead = true;
   foes = []; solids = []; mshots = []; pops.length = 0;
   sm.hits = 0; sm.st = 0; sm.t = 0; sm.pay = null;
-  for (const e of numGroup(sm.g.items.map(it => it.c ? { c: it.c } : it), fieldY(.3), 30)) e.cd = 1e9;      // they never fire here
+  for (const e of numGroup(sm.g.items.map(it => it.c ? { c: it.c } : it), fieldY(.3), 30, true)) e.cd = 1e9;      // they never fire here
   mguns = mgArm();
   for (const s of mguns) s.cap = s.ammo = 1;          // no magazines: the budget is the only limit
 }

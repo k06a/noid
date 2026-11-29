@@ -116,6 +116,17 @@
   so its window faces the ship every 3 beats; a ring of 7, every 7. A round gets in only through all the windows at
   once: every 21 beats for 3 and 7, but every 12 and not 24 for 4 and 6. Each ring prints its count (`2/3`, `5/7`)
   and the enemy prints the beat under the gate. One ring at first, then pairs, pairs that share a factor, three rings.
+- **Armoured ships.** Numbers, clocks and fractions arrive inside a ship: a hull of parts built round the number.
+  Ordinary fire and the ball chew through the hull, arithmetic only works on the core, so every such enemy has two
+  stages: shoot a way in, then think. The core is sealed (its number dimmed behind shutters) until one plate that
+  touches it is gone; after that a math round still has to fly in through the hole. A part cut off from the core
+  breaks away and blows, so joints are worth aiming at; guns do the ship's shooting and engines carry it, and each
+  stops when its part is shot off. Shapes are generated: the left half grows cell by cell from the core by a few
+  genes rolled from a seed (wing reach and sweep, nose, tail, prongs) and is mirrored; the belly under the core is
+  always closed at the start. A scout has four parts in round 1, a late hull up to 26. Linked numbers each get a
+  slimmer ship of their own, and the link carries a round past armour: open one core and what lands on it lands on
+  the whole group. Station hull, windows and
+  armour also take more hits now; trusses and solar panels stay brittle.
 - **Saves.** Up to five pilots on one device, listed on the title screen under NEW GAME: each has their own hangar,
   artifacts, coins, math guns, puzzle level, best score and name (renamed from the hangar). Only pilots that exist
   are listed; deleting one asks first. A save made before this existed simply is the first pilot (its storage keys

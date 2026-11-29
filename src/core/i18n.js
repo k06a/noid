@@ -119,6 +119,7 @@ const STR = {
   c_shrink: ['SHRINK!', 'СЖАТИЕ!'], c_fast: ['OVERDRIVE!', 'РАЗГОН!'], c_drain: ['LEAK!', 'УТЕЧКА!'], c_jam: ['JAMMED!', 'ЗАКЛИНИЛО!'],
   // bosses
   bs0: ['OVERSEER', 'НАДЗИРАТЕЛЬ'], bs1: ['CITADEL', 'ЦИТАДЕЛЬ'], bs2: ['THE MAW', 'ПАСТЬ'], bs3: ['HELIARCH', 'ГЕЛИАРХ'], bs4: ['STAR WYRM', 'ЗВЁЗДНЫЙ ЗМЕЙ'], bs5: ['EQUATION', 'УРАВНЕНИЕ'],
+  hullHint: ['BREAK THE ARMOUR, THEN SOLVE THE CORE', 'ПРОБЕЙ БРОНЮ, ПОТОМ РЕШИ ЯДРО'], coreOpen: ['CORE OPEN', 'ЯДРО ОТКРЫТО'], armour: ['ARMOUR', 'БРОНЯ'],
   linkHint: ['LINKED: ONE SHOT HITS THEM ALL', 'СВЯЗАНЫ: ВЫСТРЕЛ БЬЁТ ПО ВСЕМ'],
   smart: ['SMART ROUND', 'СМАРТ-РАУНД'], shots: ['SHOTS', 'ВЫСТРЕЛЫ'], smGoal: ['ZERO THEM ALL WITH THESE SHOTS', 'ОБНУЛИ ВСЕ ЭТИМИ ВЫСТРЕЛАМИ'], smMore: ['SHOTS LEFT OVER = BIGGER PRIZE', 'ОСТАТОК ВЫСТРЕЛОВ = БОЛЬШЕ ПРИЗ'],
   smWin: ['SOLVED', 'РЕШЕНО'], smOut: ['OUT OF SHOTS', 'ВЫСТРЕЛЫ КОНЧИЛИСЬ'], smFree: ['NO PENALTY, TRY AGAIN', 'ШТРАФА НЕТ, ПРОБУЙ ЕЩЁ'], retry: ['RETRY', 'ЗАНОВО'], skip: ['SKIP', 'ПРОПУСК'],

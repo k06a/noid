@@ -60,7 +60,16 @@ function mkFrac(v, d, x, cy) {
 }
 // what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
 // { r: [parts of each ring], v } for a ringed number or { iq: band, v } for an inequality (ineq.js)
-const numMake = (it, x, cy) => it.iq ? mkIneq(it, x, cy) : it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+// A number, a clock or a fraction arrives inside a ship of parts, see hullfoes.js (rings and the shield of an
+// inequality are armour already). bare: no ship, for the numbers that open a run; tight: a slimmer ship, for the
+// members of a linked group that fly side by side
+function numMake(it, x, cy, bare, tight) {
+  if (it.iq) return mkIneq(it, x, cy);
+  if (it.r) return mkRing(it.r, it.v, x, cy);
+  const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+  if (!bare && hullWanted()) mkHull(e, tight ? max(3, round(hullBudget() * .7)) : hullBudget(), undefined, tight);
+  return e;
+}
 function numSize(e) {
   if (e.mod) { e.hw = 10; e.hh = 10; return; }
   const tr = numTier(e.v);
@@ -81,10 +90,10 @@ let numQueue = [], numT = 0, packT = 0, packN = 0, lkSeq = 0;      // the queue 
 const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once: the size of a group
 const numLinked = e => e.lk ? foes.filter(o => o.num && !o.dead && o.lk == e.lk) : [e];
 // put a group on the field side by side; its members sway together, so the chain between them never tangles
-function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0) {
+function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0, bare) {
   const k = items.length, lk = k > 1 ? ++lkSeq : 0, ph = rnd(TAU), made = [];
   items.forEach((it, i) => {
-    const e = numMake(it, k > 1 || !numsAlive() ? W * (i + 1) / (k + 1) : rnd(24, W - 24), y + (k == 2 ? (i ? 9 : -5) : 0));      // three stand level, so their sums stack above them
+    const e = numMake(it, k > 1 || !numsAlive() ? W * (i + 1) / (k + 1) : rnd(24, W - 24), y + (k == 2 ? (i ? 9 : -5) : 0), bare, k > 1);      // three stand level, so their sums stack above them
     if (lk) { e.lk = lk; e.ph = ph; e.t = 0; e.amp = max(6, W / (k + 1) - 18); }
     if (drop) e.ey = drop;
     made.push(e);
@@ -94,7 +103,8 @@ function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0) {
 }
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
-  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
+  // one number fewer from round 2 on: by then each of them has a hull to get through first
+  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0) - (roundN > 1), 3, 7), ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
   // Plain numbers and clocks come as a linked group, each next one a little bigger; a linked group clears in fewer
@@ -106,7 +116,7 @@ function spawnNums() {
     else if (fr) { numQueue.push([{ f: fr }]); i++; }
     else { numQueue.push(m > 1 ? mgGroup(l * 1.3 + 1, m, ids, mgClocksOn() && chance(.45)).items : [mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids)]); i += m; }
   }
-  numGroup(numQueue.shift());
+  numGroup(numQueue.shift(), undefined, 0, roundN == 1 && waveN == 1);      // the numbers that open a run come without a ship
   numT = 1.2; packT = 12; packN = 0;
 }
 const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
@@ -137,11 +147,13 @@ function numMove(e, dt) {
   if (e.midT > 0 && (e.midT -= dt) <= 0) numSettle(e);
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
-  const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
-  e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);
+  const h = e.hull, mw = e.rings ? e.r + 20 : h ? h.mw : e.hw;      // a ringed number keeps its counts on the field too
+  e.x = clamp(e.cx + sin((h && !e.lk ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);      // a ship flies on its engines (linked ones keep step with each other)
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
   if (e.lkT > 0) e.lkT -= dt;
   if (e.iq) iqTick(e, dt);
+  if (h) hullStep(e, dt);
+  if (h && h.guns > 0) return;                         // a ship with guns left does its shooting with them
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
@@ -169,6 +181,7 @@ const NUM_T = {
     maybeDrop(e.x, e.y, EK.num.drop);
     boom(e.x, e.y, 2, EK.num.ramp);
     ringFx(e.x, e.y, 3, 90, .3, K['7'], 1);
+    hullShed(e);
   },
   draw: drawNum,
 };
@@ -177,6 +190,7 @@ const NUM_T = {
 // flickers and drips. Beating a monster down makes it shrink back through the same looks.
 const numTier = v => (v = abs(v)) < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
 function drawNum(e) {
+  if (e.hull) hullDraw(e);
   if (e.mod) return drawClock(e);
   if (e.rings) ringDraw(e);
   const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
@@ -242,6 +256,7 @@ function drawNum(e) {
       if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
     }
   } else text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
+  if (e.hull && !e.hull.open) return hullSeal(e);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
     for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
@@ -270,6 +285,7 @@ function drawClock(e) {
   glow(x, y, 9, col, hot ? .45 : .14);
   text(e.v, x + 1, y - 3, hot ? K['7'] : K.v, 1);
   g.fillStyle = K.t; g.fillRect(x - 7 - f, y + 12, 1, 1); g.fillRect(x + 7 + f, y + 12, 1, 1);      // it shuffles on its feet
+  if (e.hull && !e.hull.open) return hullSeal(e);
   if (e.nope > 0) {
     g.fillStyle = K.i;
     for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
@@ -292,10 +308,11 @@ function mathStep(dt) {
   for (const m of mshots) {
     m.t += dt;
     if ((m.life -= dt) <= 0) { m.dead = true; continue; }
-    // a light lock-on: the nearest number above the ship within a cone pulls the round towards it
+    // a light lock-on: the nearest number above the ship within a cone pulls the round towards it (a sealed core
+    // inside its armour does not: the round would only be thrown away on the plates)
     if (!m.tg || m.tg.dead) {
       let bd = 1e9; m.tg = null;
-      for (const e of foes) { if (!e.num || e.dead || e.y > m.y - 4) continue; const dx = e.x - m.x, dy = e.y - m.y; if (abs(dx) > -dy * 1.1) continue; const d = dx * dx + dy * dy; if (d < bd) { bd = d; m.tg = e; } }
+      for (const e of foes) { if (!e.num || e.dead || e.y > m.y - 4 || (e.hull && !e.hull.open)) continue; const dx = e.x - m.x, dy = e.y - m.y; if (abs(dx) > -dy * 1.1) continue; const d = dx * dx + dy * dy; if (d < bd) { bd = d; m.tg = e; } }
     }
     if (m.tg) { const dx = m.tg.x - m.x, dy = m.tg.y - m.y, d = hypot(dx, dy) || 1; m.vx += (dx / d * 330 - m.vx) * min(1, dt * 6); m.vy += (dy / d * 330 - m.vy) * min(1, dt * 6); }
     grav(m.x, m.y); m.vx += GX * dt; m.vy += GY * dt;
@@ -304,6 +321,7 @@ function mathStep(dt) {
     for (const e of foes) {
       if (!e.num || e.dead || e.ey > 0) continue;
       if (e.rings) { if (ringShot(e, m)) { m.dead = true; break; } continue; }      // plates first (ringfoes.js)
+      if (e.hull && hullShot(e, m)) { m.dead = true; break; }                       // armour, or a sealed core (hullfoes.js)
       if (!hitTest(m.x, m.y, 2, e)) continue;
       m.dead = true;
       numStruck(e, m);

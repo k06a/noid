@@ -1,4 +1,7 @@
 [
+  { "v": "0.38.0",
+    "en": ["Armoured ships: numbers arrive inside a hull of parts. Ordinary fire breaks the armour, then the core opens as a task for the math guns", "Parts cut off from the core break away; shoot off the guns and the engines to stop its fire and slow it down", "Every ship's shape is generated; armour and station modules take more hits than before"],
+    "ru": ["Бронированные корабли: числа прилетают внутри корпуса из деталей. Обычный огонь пробивает броню, и ядро раскрывается как задача для матем. пушек", "Детали, отрезанные от ядра, отваливаются; сбей пушки и двигатели, чтобы корабль перестал стрелять и замедлился", "Форма каждого корабля генерируется; броня и модули станций стали прочнее"] },
   { "v": "0.37.0",
     "en": ["Every round brings the guns its tasks need: a ★ on the sector card shows them before you choose", "They ride on top of your list, even ones you have not earned yet (lent for the round); your own guns fill the places that remain", "When some gun has to stay at home, a short stop before the round lets you reorder; otherwise the round starts at once"],
     "ru": ["Каждый раунд сам приносит пушки, нужные его задачам: ★ на карточке сектора показывает их ещё до выбора", "Они встают над твоим списком, даже ещё не открытые (выдаются на раунд); остальные места занимают твои пушки по порядку", "Если какой-то пушке приходится остаться дома, перед раундом короткая остановка для перестановки; иначе раунд стартует сразу"] },

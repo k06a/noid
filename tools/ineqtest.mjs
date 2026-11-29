@@ -35,7 +35,11 @@ await t.sleep(2500);
 const lone = (...a) => ev((...a) => { numQueue = []; for (const e of foes) e.dead = true; const e = NOID.ineq(...a); e.ey = 0; e.cd = 99; e.amp = 0; e.cx = W / 2; P.x = 20; }, ...a);
 const st = () => ev(() => { const e = foes.find(e => e.iq); return e && !e.dead ? { v: e.v, open: e.open, hp: e.hp, max: e.max, left: numsLeft() } : { dead: true, left: numsLeft(), state: waveState }; });
 const guns = await ev(() => mguns.map(s => s.q.id));
-const fire = id => ev(i => { const e = foes.find(e => e.iq && !e.dead), x = P.x; if (e) P.x = e.x; for (const s of mguns) { s.ammo = s.cap; s.cd = 0; } NOID.press(i); P.x = x; }, guns.indexOf(id));
+// nothing else may stand in the round's way: the wave that follows a kill brings armoured ships and sometimes a black hole
+const fire = id => ev(i => { const e = foes.find(e => e.iq && !e.dead), x = P.x; if (e) P.x = e.x;
+  numQueue = []; for (const o of foes) if (o.num && !o.iq) o.dead = true;
+  for (const b of bodies) b.dead = true;
+  for (const s of mguns) { s.ammo = s.cap; s.cd = 0; } NOID.press(i); P.x = x; }, guns.indexOf(id));
 const press = async id => { await fire(id); for (let i = 0; i < 600 && await ev(() => mshots.length); i++) await t.sleep(40); await t.sleep(80); return st(); };
 console.log('guns', guns);
 // 24 into 5 < x < 9: ÷2 is 12 and still shut, ÷2 again is 6 and the shield opens; ordinary fire did nothing before

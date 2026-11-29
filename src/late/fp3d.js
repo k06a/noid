@@ -630,6 +630,7 @@ function fpEnter() {
   F3.f = v3(0, -.08, -1); F3.f = vnorm(F3.f); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u);
   F3.v = vmul(F3.f, 30); F3.thr = .45; F3.rate = v3(); F3.cd = 0; F3.en = 100; F3.boost = 0;
   F3.bul = []; F3.eb = []; F3.fx = []; F3.beams = []; F3.paused = false; F3.t = 0; F3.hint = 7; F3.zoneT = 0; F3.lock = null;
+  hullStripAll(); prune(solids);                      // in the cockpit numbers fly without their ships (game/hullfoes.js)
   F3.tracked = solids.slice(); F3.nearest = null; F3.list = null; F3.bh = null; F3.hold = 0; F3.warp = 0; F3.tdA = 0; F3.td = 1;
   F3.lastW = W;
   for (const e of eshots) fpConvertShot(e);

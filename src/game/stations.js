@@ -2,6 +2,7 @@
 const CS = 10;
 // H hull, W windows, A armour, T/I truss, S solar (pairs merge), C reactor core (2x2), U turret,
 // F fuel tank (explodes), G hangar (pair), D shield generator, N antenna, M mirror plating
+// Hull, windows and armour take more than one hit; trusses, solar panels and antennas stay brittle, so the joints are the weak spots
 const TPL = [
   ['..NN..', 'SSCCSS', 'SSCCSS', '..UU..'],                                                               // 0 satellite
   ['...NN...', '..HCCH..', 'SSTCCTSS', '..HAAH..', '...UU...'],                                           // 1 outpost
@@ -18,20 +19,20 @@ const TPL = [
 ];
 const TPL_SIZE = [[0, 1, 2], [3, 4, 5, 6, 7], [8, 9, 10, 11]];
 const PK = {
-  H: { s: 'pHull', hp: 1, sc: 20 },
-  W: { s: 'pWin', hp: 1, sc: 25 },
-  A: { s: 'pArm', hp: 3, sc: 45 },
+  H: { s: 'pHull', hp: 2, sc: 20 },
+  W: { s: 'pWin', hp: 2, sc: 25 },
+  A: { s: 'pArm', hp: 5, sc: 45 },
   T: { s: 'pTrH', hp: 1, sc: 15, hh: 3 },
   I: { s: 'pTrV', hp: 1, sc: 15, hw: 3 },
   S: { s: 'pSol', hp: 1, sc: 30, w: 2, drop: .15 },
   s: { s: 'pSol1', hp: 1, sc: 20, drop: .09 },
   C: { s: 'pCore', hp: 8, sc: 500, w: 2, h: 2, core: 1, drop: .5 },
-  U: { s: 'pTur', hp: 2, sc: 80, tur: 1, drop: .13 },
+  U: { s: 'pTur', hp: 3, sc: 80, tur: 1, drop: .13 },
   F: { s: 'pTank', hp: 1, sc: 40, expl: 1 },
-  G: { s: 'pHang', hp: 3, sc: 100, w: 2, hang: 1, drop: .3 },
-  D: { s: 'pGen', hp: 4, sc: 120, gen: 1, drop: .3 },
+  G: { s: 'pHang', hp: 4, sc: 100, w: 2, hang: 1, drop: .3 },
+  D: { s: 'pGen', hp: 5, sc: 120, gen: 1, drop: .3 },
   N: { s: 'pDish', hp: 1, sc: 30, drop: .09 },
-  M: { s: 'pMir', hp: 2, sc: 40, mir: 1 },
+  M: { s: 'pMir', hp: 3, sc: 40, mir: 1 },
 };
 
 const PART_T = {
@@ -206,7 +207,7 @@ function loosePartsStep(dt) {
     p.vx += GX * dt * .5; p.vy += GY * dt * .5;
     p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.flash > 0) p.flash -= dt;
-    if ((p.lt -= dt) <= 0) { p.hp = 0; p.dead = true; PART_T.kill(p, null); }
+    if ((p.lt -= dt) <= 0) { p.hp = 0; p.dead = true; p.T.kill(p, null); }
   }
   prune(looseParts);
 }
