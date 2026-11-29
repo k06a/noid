@@ -1,54 +1,141 @@
-# NOID — Gravity Breaker
+<p align="center">
+  <a href="https://k06a.github.io/noid/"><img src="assets/preview.png" alt="NOID — Gravity Breaker" width="840"></a>
+</p>
 
-A brick-breaker crossed with an invader shooter, set among planets, stars and black holes whose
-gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-futurism, one HTML file.
+<h1 align="center">NOID — Gravity Breaker</h1>
 
-**Play: https://k06a.github.io/noid/**
+<p align="center">
+  A brick-breaker crossed with an invader shooter, set among planets, stars and black holes<br>
+  whose gravity bends the ball, every bullet and every falling bonus.<br>
+  Pixel art, retro-futurism, one HTML file, endless rounds.
+</p>
 
-- Swipe anywhere to fly the ship — sideways and up and down inside the lower band (mouse / arrows or WASD on
-  desktop); hit the ball on the way up to smash it. The field sizes itself to any screen.
-- The ball leaves the ship at once; it only sticks while the magnet power-up is running. A column on the left
-  shows every power-up in effect with a bar that drains as it runs out.
-- Fire is automatic (tap FIRE or press F to toggle). Enemies and structures drop ammo types (arrows, rockets,
-  homing swarms, cluster shells, ricochet discs, laser, plasma, lightning, railgun, singularity bombs) and gun
-  upgrades: barrels ×2/×3/×5 and +1/+2/+3, fire rate ×2/×3/×5.
-- Black holes catch what flies past: bullets circle them, the ball swings round and peels away, and a dead-centre
+<p align="center">
+  <a href="https://k06a.github.io/noid/"><img src="https://img.shields.io/badge/%E2%96%B6%20PLAY%20NOW-k06a.github.io%2Fnoid-ff2e7a?style=for-the-badge&labelColor=1b1436" alt="Play now"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/k06a/noid/tags"><img src="https://img.shields.io/github/v/tag/k06a/noid?sort=semver&label=version&color=5ff2d6&labelColor=1b1436" alt="version"></a>
+  <a href="https://github.com/k06a/noid/actions/workflows/pages.yml"><img src="https://github.com/k06a/noid/actions/workflows/pages.yml/badge.svg" alt="deploy"></a>
+  <a href="https://k06a.github.io/noid/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fk06a.github.io%2Fnoid%2F&label=live&up_message=online&down_message=offline&labelColor=1b1436" alt="live"></a>
+  <a href="https://k06a.github.io/noid/build.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fk06a.github.io%2Fnoid%2Fbuild.json&query=%24.gzipKb&suffix=%20kB&label=whole%20game%2C%20gzipped&color=ffd23f&labelColor=1b1436" alt="size over the wire"></a>
+  <a href="https://github.com/k06a/noid/commits/main"><img src="https://img.shields.io/github/last-commit/k06a/noid?labelColor=1b1436&color=7b4fc9" alt="last commit"></a>
+  <a href="https://github.com/k06a/noid/stargazers"><img src="https://img.shields.io/github/stars/k06a/noid?style=flat&labelColor=1b1436&color=ffd23f" alt="stars"></a>
+  <a href="https://github.com/k06a/noid/issues"><img src="https://img.shields.io/github/issues/k06a/noid?labelColor=1b1436&color=49b6ff" alt="issues"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/single%20file-index.html-5ff2d6?labelColor=1b1436" alt="single file">
+  <img src="https://img.shields.io/badge/runtime%20dependencies-none-5ff2d6?labelColor=1b1436" alt="no runtime dependencies">
+  <img src="https://img.shields.io/badge/vanilla-JavaScript-f7df1e?labelColor=1b1436" alt="vanilla JavaScript">
+  <img src="https://img.shields.io/badge/render-Canvas%20%2B%20WebGL-ff8a1f?labelColor=1b1436" alt="Canvas + WebGL">
+  <img src="https://img.shields.io/badge/audio-WebAudio%20synth-ff8a1f?labelColor=1b1436" alt="WebAudio synth">
+  <img src="https://img.shields.io/badge/packed%20with-Zopfli-b388ff?labelColor=1b1436" alt="Zopfli">
+  <img src="https://img.shields.io/badge/art-pixel%20%C2%B7%2033%20colours-ff2e7a?labelColor=1b1436" alt="pixel art">
+  <img src="https://img.shields.io/badge/plays%20on-iPhone%20%7C%20iPad%20%7C%20desktop-49b6ff?labelColor=1b1436" alt="platforms">
+  <img src="https://img.shields.io/badge/controls-touch%20%7C%20mouse%20%7C%20keys-49b6ff?labelColor=1b1436" alt="controls">
+  <img src="https://img.shields.io/badge/language-EN%20%7C%20RU-49b6ff?labelColor=1b1436" alt="languages">
+</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/screens/iphone-title.png" width="132" alt="Title">
+  <img src="assets/screens/iphone-hangar.png" width="132" alt="Hangar: ships and artifacts">
+  <img src="assets/screens/iphone-blackhole.png" width="132" alt="A black hole bends the arrows">
+  <img src="assets/screens/iphone-dyson.png" width="132" alt="Dyson sphere">
+  <img src="assets/screens/iphone-boss.png" width="132" alt="Boss: the Overseer">
+  <img src="assets/screens/iphone-loot.png" width="132" alt="Boss loot capsules">
+  <br><sub>iPhone (393 × 852): title · hangar · black hole · Dyson sphere · boss · loot capsules</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/ipad-station.png" width="412" alt="Space stations on a landscape iPad">
+  <img src="assets/screens/ipad-sectors.png" width="412" alt="Sector choice on a landscape iPad">
+  <br><sub>iPad, landscape (1194 × 834): stations built from modules · choosing 1 of 3 sectors</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/ipad-planet.png" width="330" alt="A ringed planet with a squadron in orbit, portrait iPad">
+  <br><sub>iPad, portrait (834 × 1194): a ringed planet, its belt and a squadron holding orbit</sub>
+</p>
+
+## The game
+
+- **Fly and deflect.** Swipe anywhere to fly the ship — sideways and up and down inside the lower band. Keep the
+  ball in play; hit it on the way up to smash it. Fire is automatic (tap FIRE or press `F` to toggle).
+- **Gravity for everything.** Planets, stars and black holes pull the ball, bullets and falling bonuses. Bullets
+  lean along their path and circle black holes; a ball that grazes one swings round and peels away, a dead-centre
   hit tunnels straight through and comes out faster.
-- Space stations are built from modules: cut a module off from every reactor and it breaks away and blows.
-- Dyson spheres, asteroid belts, ringed planets, binary stars, black holes with real lensing. The sky is alive:
-  bodies pull on each other, orbit, collide and chip into fragments; stars go supernova; black holes strip
+- **A living sky.** Bodies orbit each other, collide and chip into fragments, stars go supernova, black holes strip
   matter off whatever strays close, swallow it and merge. Squadrons hold orbit around all of them.
-- Endless rounds: 3 generated waves, then a boss. Before each round pick 1 of 3 sectors
-  (Assault / Fortress / Anomaly) from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
+- **Things to break.** Space stations built from modules — cut a module off from every reactor and it drifts away
+  and blows; Dyson spheres with counter-rotating shells; asteroid belts; 18 kinds of invaders (divers, snipers,
+  shield projectors, healers, rams, bonus thieves…).
+- **Guns that grow.** Ten ammo types (arrows, rockets, homing swarms, cluster shells, ricochet discs, laser,
+  plasma, lightning, railgun, singularity bombs) and stacking boosts: barrels ×2/×3/×5 and +1/+2/+3, fire rate
+  ×2/×3/×5, wingmen, shockwave bombs. Boosts multiply, and a column on the left shows each one running down.
+- **Endless rounds.** Three generated waves, then one of five bosses. Before each round pick 1 of 3 sectors —
+  Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
+- **Loot.** Every boss leaves three space capsules to open by hand: common, rare, epic, legendary, cosmic — each
+  revealed by a climb of ever wilder effects. Inside: upgrades for the rest of the run, and artifacts.
+- **Hangar.** Four ships with different hulls, guns and numbers of artifact slots. Artifacts are kept between
+  runs and compared stat by stat (fire rate, damage, blast radius, hull, luck, barrels) before being fitted.
+- **Any screen.** The play field sizes itself to the display — phone, tablet, ultrawide — and speed view widens
+  the lens and banks into the turn during warps and fire-rate boosts. A top-10 leaderboard is kept on the device.
 
-- Boosts multiply (×2 on top of ×3 is ×6), wingmen and shockwave bombs drop too; 18 kinds of enemies, among them
-  homing seekers, shield projectors, rams, healers, spinners and thieves that snatch falling bonuses.
-- Speed view: during warps and fire-rate boosts the lens widens, and steering banks the whole view into the turn.
+### Controls
 
-- Every boss leaves three space capsules to open by hand. Five rarities — common, rare, epic, legendary, cosmic —
-  each revealed by a climb of ever wilder effects; what is inside (barrels, fire rate, hull, wingmen forever,
-  burning balls…) lasts for the rest of the run.
+| | Touch | Mouse | Keyboard |
+|---|---|---|---|
+| Fly | swipe anywhere | move the cursor | arrows / `WASD` |
+| Auto-fire on / off | tap a FIRE button | — | `F` |
+| Fire manually (auto off) | hold FIRE | hold the button | `Space` |
+| Pause | ⏸ in the corner | ⏸ | `P` / `Esc` |
+| Sound | menu | menu | `M` |
 
-- Hangar: four ships to choose from (unlocked by clearing rounds), each with its own hull, guns and number of
-  artifact slots. Artifacts are found in boss capsules, kept between runs, and compared stat by stat
-  (fire rate, damage, blast radius, hull, luck, barrels) before being fitted into the limited slots.
+## One file, in order of use
 
-A top-10 leaderboard with names is kept on the device.
+The whole game is a single `index.html` (the badge above shows its size over the wire). `tools/build.mjs` lays it
+out so that it starts before the document has finished loading:
 
-## Build
+```
+<head> css </head> <canvas>
+<script> boot loader </script>               ← runs first, kills page scrolling, inflates what follows
+<script> N("engine + title screen") </script>
+<script> N("gameplay") </script>
+<script> N("bosses + loot + music") </script>
+```
+
+Each chunk is minified with a shared top-level name cache, compressed with **Zopfli** (raw deflate), base64-encoded
+and inflated in the browser with `DecompressionStream` (a tiny JS inflate covers old Safari). Sprites, the font
+(Latin + Cyrillic) and every sound are text inside those chunks; planets, stars, nebulae and music are generated
+at run time. Bloom, gravitational lensing, shockwaves and the CRT look are one small WebGL pass over a
+180-pixel-wide canvas.
+
+## Development
 
 ```
 npm ci
-npm run build      # dist/index.html — the whole game in one file
-npm run dev        # dist/dev.html   — readable, unminified
-npm test           # headless-Chrome smoke test of the packed build
-node tools/assets.mjs   # regenerate favicon, icons and the link preview (assets/) from the game itself
+npm run build              # dist/index.html — the packed game (+ icons, preview, build.json)
+npm run dev                # dist/dev.html   — readable, unminified
+npm test                   # headless-Chrome smoke test of the packed build (touch input)
+node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
+node tools/perf.mjs        # JS cost per frame in a worst-case scene
+node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
+node tools/screens.mjs     # regenerate the screenshots above
 ```
 
-The packer (`tools/build.mjs`) lays the file out in order of use so the game starts before the
-document has finished loading: boot loader → engine + title → gameplay → bosses + music. Each chunk is
-minified with a shared top-level name cache, compressed with **Zopfli** (raw deflate) and inflated in
-the browser with `DecompressionStream`.
-
-Releases are git tags (`vX.Y.Z`); every push to `main` is deployed to GitHub Pages by the workflow in
+Releases are git tags (`vX.Y.Z`); every push to `main` is built and deployed to GitHub Pages by
 `.github/workflows/pages.yml`.
+
+---
+
+## По-русски
+
+**NOID** — арканоид, скрещённый с космическим шутером: планеты, звёзды и чёрные дыры притягивают шар, пули и
+бонусы. Станции из модулей, сферы Дайсона, 18 видов врагов, 5 боссов, бесконечные раунды с выбором одной из трёх
+сложностей (каталог из 360), капсулы с лутом пяти редкостей, ангар с кораблями и постоянными артефактами.
+Вся игра — один HTML-файл. Управление свайпами, огонь автоматический, интерфейс на русском и английском.
+
+**Играть:** https://k06a.github.io/noid/

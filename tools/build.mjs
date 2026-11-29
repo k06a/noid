@@ -83,6 +83,14 @@ const out = path.join(root, 'dist', DEV ? 'dev.html' : 'index.html');
 fs.writeFileSync(out, html);
 for (const f of ['icon-180.png', 'icon-512.png', 'preview.png']) fs.copyFileSync(path.join(assets, f), path.join(root, 'dist', f));
 
+// numbers for the README badges (served next to the game)
+if (!DEV) {
+  const bytes = Buffer.byteLength(html), gz = zlib.gzipSync(html, { level: 9 }).length;
+  fs.writeFileSync(path.join(root, 'dist', 'build.json'), JSON.stringify({
+    version, bytes, gzip: gz, kb: +(bytes / 1024).toFixed(1), gzipKb: +(gz / 1024).toFixed(1),
+    chunks: report.map(([name, src, min, zopfli]) => ({ name, src, min, zopfli })),
+  }));
+}
 const kb = n => (n / 1024).toFixed(1).padStart(7) + ' kB';
 console.log(`NOID ${version} -> ${path.relative(root, out)}`);
 for (const [n, s, m, z] of report) console.log(`  ${n.padEnd(6)} src ${kb(s)}  min ${kb(m)}  zopfli ${kb(z)}`);
