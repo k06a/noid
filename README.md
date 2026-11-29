@@ -120,6 +120,13 @@
   artifacts, coins, math guns, puzzle level, best score and name (renamed from the hangar). Only pilots that exist
   are listed; deleting one asks first. A save made before this existed simply is the first pilot (its storage keys
   never move).
+- **Inequalities.** Later still comes a number behind a shield, with a condition written on it: `x > 20`,
+  `0 < x < 8`, `5 < x ≤ 9`. It cannot be zeroed. The math guns only move its number, and while the number is inside
+  the band the shield stands open and the ordinary guns, the ball and blasts hurt it like any invader; outside,
+  everything clinks off. Its number lives on a whole line, so nothing is refused but an inexact division and minus
+  steps straight across zero. The enemy pulls its number one step home every few seconds, a shot restarts that
+  count, so a round fired against the pull holds it in place. Under it runs a number line with the band lit: a
+  hollow ring is a strict bound, a solid dot one that is included. Corridors start wide and narrow to a single number.
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
