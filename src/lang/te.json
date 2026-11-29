@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "X = # అయితే Y?",
  "ANGLE BETWEEN THE HANDS?": "ముళ్ల మధ్య కోణం?",
  "NEW GAME": "కొత్త ఆట",
- "EMPTY SLOT": "ఖాళీ స్లాట్",
- "NO FREE SLOT: DELETE ONE WITH ×": "ఖాళీ స్లాట్ లేదు: × తో ఒకటి తొలగించండి",
  "DELETE THIS SAVE?": "ఈ సేవ్ తొలగించాలా?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "దీని పురోగతి శాశ్వతంగా పోతుంది",
  "DELETE": "తొలగించు",
  "CANCEL": "రద్దు",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "అన్ని కిటికీలు మీ వైపు ఉన్నప్పుడు కాల్చండి",
- "EVERY SHOT REWRITES IT": "ప్రతి కాల్పు దాన్ని తిరగరాస్తుంది"
+ "EVERY SHOT REWRITES IT": "ప్రతి కాల్పు దాన్ని తిరగరాస్తుంది",
+ "NO ROOM: DELETE A SAVE WITH ×": "ఖాళీ స్లాట్ లేదు: × తో ఒకటి తొలగించండి",
+ "RENAME": "పేరు",
+ "PILOT'S NAME": "పైలట్ పేరు"
 }

@@ -306,12 +306,13 @@
  "Y WHEN X = #?": "เมื่อ X = # แล้ว Y เท่ากับ?",
  "ANGLE BETWEEN THE HANDS?": "มุมระหว่างเข็มนาฬิกา?",
  "NEW GAME": "เกมใหม่",
- "EMPTY SLOT": "ช่องว่าง",
- "NO FREE SLOT: DELETE ONE WITH ×": "ไม่มีช่องว่าง: ลบหนึ่งช่องด้วย ×",
  "DELETE THIS SAVE?": "ลบเซฟนี้หรือไม่?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "ความคืบหน้าจะหายไปถาวร",
  "DELETE": "ลบ",
  "CANCEL": "ยกเลิก",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "ยิงเมื่อหน้าต่างทุกบานหันมาหาคุณ",
- "EVERY SHOT REWRITES IT": "ทุกนัดจะเขียนมันใหม่"
+ "EVERY SHOT REWRITES IT": "ทุกนัดจะเขียนมันใหม่",
+ "NO ROOM: DELETE A SAVE WITH ×": "ไม่มีช่องว่าง: ลบหนึ่งช่องด้วย ×",
+ "RENAME": "ชื่อ",
+ "PILOT'S NAME": "ชื่อนักบิน"
 }

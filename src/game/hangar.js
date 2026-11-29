@@ -148,6 +148,14 @@ SCR.hangar = {
     g.save(); g.beginPath(); g.rect(0, top, W, bot - top); g.clip();
     let y = top + 2 - round(hg.sc);
     const seen = h => y + h > top && y < bot;
+    // ---- the pilot of this save, and a way to rename them ----
+    {
+      const nm = store.get('name', '') || T('pilot') + ' ' + (slot + 1), bw = textW(T('rename')) + 10;
+      hg.ren = [ox + cw - bw / 2, y + 6];
+      if (seen(13)) { text(T('pilot'), ox + 2, y + 3, K['5']); text(nm, ox + 6 + textW(T('pilot')), y + 3, K[sh.c]); panel(ox + cw - bw, y, bw, 13, K.e, K['1']); text(T('rename'), ox + cw - bw / 2, y + 3, K.e, 1); }
+      if (tp && tapped(ox + cw - bw, y, bw, 13)) { sfx('click'); g.restore(); setScreen('rename'); return; }
+      y += 17;
+    }
     text(T('shipsHdr'), ox + 2, y, K['5']); y += 10;
     // ---- ships ----
     const shown = shipsShown();

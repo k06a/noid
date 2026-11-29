@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "ਜਦੋਂ X = # ਹੋਵੇ ਤਾਂ Y ਕੀ ਹੈ?",
  "ANGLE BETWEEN THE HANDS?": "ਸੂਈਆਂ ਵਿਚਕਾਰ ਕੋਣ?",
  "NEW GAME": "ਨਵੀਂ ਖੇਡ",
- "EMPTY SLOT": "ਖਾਲੀ ਸਲਾਟ",
- "NO FREE SLOT: DELETE ONE WITH ×": "ਕੋਈ ਖਾਲੀ ਸਲਾਟ ਨਹੀਂ: × ਨਾਲ ਇੱਕ ਮਿਟਾਓ",
  "DELETE THIS SAVE?": "ਇਹ ਸੇਵ ਮਿਟਾਉਣਾ ਹੈ?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "ਇਸਦੀ ਤਰੱਕੀ ਹਮੇਸ਼ਾ ਲਈ ਖਤਮ ਹੋ ਜਾਵੇਗੀ",
  "DELETE": "ਮਿਟਾਓ",
  "CANCEL": "ਰੱਦ ਕਰੋ",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "ਜਦੋਂ ਸਾਰੀਆਂ ਖਿੜਕੀਆਂ ਤੁਹਾਡੇ ਵੱਲ ਹੋਣ ਤਾਂ ਚਲਾਓ",
- "EVERY SHOT REWRITES IT": "ਹਰ ਵਾਰ ਇਸਨੂੰ ਬਦਲ ਦਿੰਦਾ ਹੈ"
+ "EVERY SHOT REWRITES IT": "ਹਰ ਵਾਰ ਇਸਨੂੰ ਬਦਲ ਦਿੰਦਾ ਹੈ",
+ "NO ROOM: DELETE A SAVE WITH ×": "ਕੋਈ ਖਾਲੀ ਸਲਾਟ ਨਹੀਂ: × ਨਾਲ ਇੱਕ ਮਿਟਾਓ",
+ "RENAME": "ਨਾਮ",
+ "PILOT'S NAME": "ਪਾਇਲਟ ਦਾ ਨਾਮ"
 }

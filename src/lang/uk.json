@@ -306,12 +306,13 @@
  "Y WHEN X = #?": "Y ПРИ X = #?",
  "ANGLE BETWEEN THE HANDS?": "КУТ МІЖ СТРІЛКАМИ?",
  "NEW GAME": "НОВА ГРА",
- "EMPTY SLOT": "ПОРОЖНІЙ СЛОТ",
- "NO FREE SLOT: DELETE ONE WITH ×": "НЕМАЄ МІСЦЯ: ВИДАЛИ СЛОТ ХРЕСТИКОМ ×",
  "DELETE THIS SAVE?": "ВИДАЛИТИ ЗБЕРЕЖЕННЯ?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "ЙОГО ПРОГРЕС ЗНИКНЕ НАЗАВЖДИ",
  "DELETE": "ВИДАЛИТИ",
  "CANCEL": "СКАСУВАТИ",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "СТРІЛЯЙ, КОЛИ ВСІ ВІКНА ДИВЛЯТЬСЯ НА ТЕБЕ",
- "EVERY SHOT REWRITES IT": "КОЖЕН ПОСТРІЛ ЗМІНЮЄ ЙОГО"
+ "EVERY SHOT REWRITES IT": "КОЖЕН ПОСТРІЛ ЗМІНЮЄ ЙОГО",
+ "NO ROOM: DELETE A SAVE WITH ×": "НЕМАЄ МІСЦЯ: ВИДАЛИ СЛОТ ХРЕСТИКОМ ×",
+ "RENAME": "ІМ'Я",
+ "PILOT'S NAME": "ІМ'Я ПІЛОТА"
 }

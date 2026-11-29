@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "当 X = # 时 Y = ?",
  "ANGLE BETWEEN THE HANDS?": "两根指针的夹角?",
  "NEW GAME": "新游戏",
- "EMPTY SLOT": "空存档位",
- "NO FREE SLOT: DELETE ONE WITH ×": "没有空位: 用 × 删除一个",
  "DELETE THIS SAVE?": "删除这个存档?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "它的进度将永久丢失",
  "DELETE": "删除",
  "CANCEL": "取消",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "所有窗口都对着你时开火",
- "EVERY SHOT REWRITES IT": "每一发都会改写它"
+ "EVERY SHOT REWRITES IT": "每一发都会改写它",
+ "NO ROOM: DELETE A SAVE WITH ×": "没有空位: 用 × 删除一个",
+ "RENAME": "改名",
+ "PILOT'S NAME": "飞行员名字"
 }

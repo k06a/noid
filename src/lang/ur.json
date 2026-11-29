@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "جب X = # ہو تو Y کیا ہے؟",
  "ANGLE BETWEEN THE HANDS?": "سوئیوں کے درمیان زاویہ؟",
  "NEW GAME": "نیا کھیل",
- "EMPTY SLOT": "خالی سلاٹ",
- "NO FREE SLOT: DELETE ONE WITH ×": "کوئی خالی سلاٹ نہیں: × سے ایک حذف کریں",
  "DELETE THIS SAVE?": "یہ محفوظ کھیل حذف کریں؟",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "اس کی پیش رفت ہمیشہ کے لیے ختم ہو جائے گی",
  "DELETE": "حذف کریں",
  "CANCEL": "منسوخ",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "جب سب کھڑکیاں آپ کی طرف ہوں تب فائر کریں",
- "EVERY SHOT REWRITES IT": "ہر فائر اسے بدل دیتا ہے"
+ "EVERY SHOT REWRITES IT": "ہر فائر اسے بدل دیتا ہے",
+ "NO ROOM: DELETE A SAVE WITH ×": "کوئی خالی سلاٹ نہیں: × سے ایک حذف کریں",
+ "RENAME": "نام",
+ "PILOT'S NAME": "پائلٹ کا نام"
 }

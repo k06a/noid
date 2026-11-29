@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "X = # 일 때 Y 는?",
  "ANGLE BETWEEN THE HANDS?": "두 바늘 사이의 각은?",
  "NEW GAME": "새 게임",
- "EMPTY SLOT": "빈 슬롯",
- "NO FREE SLOT: DELETE ONE WITH ×": "빈 슬롯 없음: × 로 하나 삭제",
  "DELETE THIS SAVE?": "이 저장을 삭제할까요?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "진행 상황이 영구히 사라집니다",
  "DELETE": "삭제",
  "CANCEL": "취소",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "모든 창이 나를 향할 때 쏘세요",
- "EVERY SHOT REWRITES IT": "쏠 때마다 식이 바뀝니다"
+ "EVERY SHOT REWRITES IT": "쏠 때마다 식이 바뀝니다",
+ "NO ROOM: DELETE A SAVE WITH ×": "빈 슬롯 없음: × 로 하나 삭제",
+ "RENAME": "이름",
+ "PILOT'S NAME": "파일럿 이름"
 }

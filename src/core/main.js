@@ -150,11 +150,10 @@ function slotDelete(s) {
   while (n < SLOTS && !slotInfo(n)) n++;
   slotUse(n < SLOTS ? n : 0);          // also drops the deleted profile from memory, so nothing can write it back
 }
-const SLOT_H = 19, SLOT_W = 172, SLOTS_H = SLOTS * (SLOT_H + 2) + 1 + 13;      // the cards and the NEW GAME button under them
+const SLOT_H = 19, SLOT_W = 172;
 function slotCard(s, q, x, y, on) {
   const w = SLOT_W, h = SLOT_H;
   panel(x, y, w, h, on ? K['7'] : q ? K['4'] : K['3'], on ? K['2'] : K['1']);
-  if (!q) { text(s + 1, x + 6, y + 6, K['3']); text(T('slotEmpty'), x + w / 2, y + 6, K['4'], 1); return; }
   let col = K.b;
   if (typeof SHIPS != 'undefined' && SHIPS[q.ship] && SP.padC) {      // the pilot's ship, once the game chunk is in
     const sh = SHIPS[q.ship], sx = q.ship || '', hw = round(min(18, 14 * sh.wide)), cx = x + 23, py = y + 6;
@@ -179,14 +178,19 @@ SCR.title = {
   enter() {
     wantStart = false; bgWarpT = 0; if (!nebCv) bgNebula(7); if (typeof musicMode == 'function') musicMode('menu');
     ttl = { del: -1, msg: 0, ui: null };
-    if (!slotInfo(slot)) { let n = 0; while (n < SLOTS && !slotInfo(n)) n++; if (n < SLOTS) slotUse(n); }      // never sit on an empty slot while another one holds a profile
+    if (!slotInfo(slot)) { let n = 0; while (n < SLOTS && !slotInfo(n)) n++; if (n < SLOTS) slotUse(n); }      // never sit on a slot that is gone while another one holds a profile
   },
   frame(dt) { if (ttl.msg > 0) ttl.msg -= dt; },
   draw() {
     const t = scrT, modal = ttl.del >= 0, tap0 = inp.tap;
     if (modal) inp.tap = null;                  // the question on top takes every tap
     bgDraw();
-    // the slots sit above the bottom row; on a short screen the horizon and the sun move up to make room
+    // only the profiles that exist are listed, NEW GAME on top of them; the list sits above the bottom row, and
+    // when it is long or the screen is short the horizon and the sun move up to make room
+    const info = [], shown = [];
+    let freeSlot = -1;
+    for (let s = 0; s < SLOTS; s++) { info[s] = slotInfo(s); if (info[s]) shown.push(s); else if (freeSlot < 0) freeSlot = s; }
+    const SLOTS_H = 13 + shown.length * (SLOT_H + 2);
     const bot = H - 50, y0 = min(round(H * .6), bot - SLOTS_H - 7), sy = min(round(H * .36), y0 - 72);
     const free = bot - y0 - SLOTS_H, head = free >= 52 ? 44 : free >= 22 ? 20 : 0, by0 = y0 + head + round((free - head) / 2);      // head: room for the start line, and for the controls on a tall screen
     drawSun(W / 2, sy, 38, t);
@@ -203,32 +207,28 @@ SCR.title = {
     const ready = __have() >= 2;
     if (wantStart && ready) { wantStart = false; setScreen('hangar'); return; }
     const kb = !inp.touch, go = () => { wantStart = true; sfx('select'); inp.tap = null; };
+    const fresh = () => { if (freeSlot >= 0) { slotNew(freeSlot); go(); } else { ttl.msg = 2.2; sfx('bad', 1.3, .5); } };
     if (head) {
       if (wantStart) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, y0 + 9, K.u, 1);
       else if (floor(t * 2.2) % 2 == 0) textS(T(kb ? 'startKb' : 'start'), W / 2, y0 + 9, K.o, 1);
     }
-    // ---- save slots: tap a profile to fly as that pilot, × deletes it (after a question) ----
-    const ox = round((W - SLOT_W) / 2), info = [], ui = ttl.ui = { slots: [], del: [], x: ox, y: by0 };
-    let freeSlot = -1;
-    for (let s = 0; s < SLOTS; s++) { info[s] = slotInfo(s); if (!info[s] && freeSlot < 0) freeSlot = s; }
-    if (!modal && !wantStart && inp.num >= 1 && inp.num <= SLOTS && info[inp.num - 1]) { slotUse(inp.num - 1); sfx('tick'); }
-    for (let s = 0; s < SLOTS; s++) {
-      const q = info[s], y = by0 + s * (SLOT_H + 2);
-      ui.slots.push([ox + 60, y + 9]); ui.del.push([ox + SLOT_W - 8, y + 9]);
-      slotCard(s, q, ox, y, !!q && s == slot);
-      if (wantStart) continue;
-      if (q && tapped(ox + SLOT_W - 16, y, 16, SLOT_H)) { ttl.del = s; sfx('tick'); }
-      else if (tapped(ox, y, SLOT_W, SLOT_H)) { if (q) slotUse(s); else slotNew(s); go(); }
-    }
+    // ---- saves: NEW GAME makes a profile, a tap on one flies as that pilot, × deletes it (after a question) ----
+    const ox = round((W - SLOT_W) / 2), ui = ttl.ui = { slots: [], del: [], x: ox, y: by0, newGame: [W / 2, by0 + 6] };
+    if (!modal && !wantStart && inp.num >= 1 && inp.num <= shown.length) { slotUse(shown[inp.num - 1]); sfx('tick'); }
     {
-      const y = by0 + SLOTS * (SLOT_H + 2) + 1, can = freeSlot >= 0, warn = ttl.msg > 0;
-      ui.newGame = [W / 2, y + 6];
-      if (wantStart && !head) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, y + 3, K.u, 1);
-      else if (warn) { panel(ox, y, SLOT_W, 13, K.i, K['1']); text(T('slotsFull'), W / 2, y + 3, K.i, 1); tapped(ox, y, SLOT_W, 13); }
-      else if (button(ox, y, SLOT_W, 13, '+ ' + T('newGame'), can ? K.r : K['4']) && !wantStart) {
-        if (can) { slotNew(freeSlot); go(); } else { ttl.msg = 2.2; sfx('bad', 1.3, .5); }
-      }
+      const can = freeSlot >= 0;
+      if (wantStart && !head) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, by0 + 3, K.u, 1);
+      else if (ttl.msg > 0) { panel(ox, by0, SLOT_W, 13, K.i, K['1']); text(T('slotsFull'), W / 2, by0 + 3, K.i, 1); tapped(ox, by0, SLOT_W, 13); }
+      else if (button(ox, by0, SLOT_W, 13, '+ ' + T('newGame'), can ? K.r : K['4']) && !wantStart) fresh();
     }
+    shown.forEach((s, i) => {
+      const y = by0 + 15 + i * (SLOT_H + 2);
+      ui.slots[s] = [ox + 60, y + 9]; ui.del[s] = [ox + SLOT_W - 8, y + 9];
+      slotCard(s, info[s], ox, y, s == slot);
+      if (wantStart) return;
+      if (tapped(ox + SLOT_W - 16, y, 16, SLOT_H)) { ttl.del = s; sfx('tick'); }
+      else if (tapped(ox, y, SLOT_W, SLOT_H)) { slotUse(s); go(); }
+    });
     if (head > 20) { text(T(kb ? 'h1k' : 'h1'), W / 2, y0 + 24, K['6'], 1); text(T(kb ? 'h2k' : 'h2'), W / 2, y0 + 34, K['6'], 1); }
     // settings
     const by = H - 27;
@@ -244,7 +244,7 @@ SCR.title = {
     if (seenVer != VERSION) { if (seenVer && semver(seenVer) < semver(VERSION)) { showNotes(false, 'title'); return; } store.set('seenVer', VERSION); }      // first start after an update
     if (button(mx(W - 60, 54), by, 54, 13, T('sound') + ' ' + T(muted ? 'off' : 'on'), muted ? K.t : K.e)) setMute(!muted);
     text(VERSION, W / 2, H - 10, K['4'], 1);
-    if (!modal) { if (inp.tap || inp.enter) go(); return; }      // anywhere else: carry on with the active slot
+    if (!modal) { if (inp.tap || inp.enter) { if (info[slot]) go(); else fresh(); } return; }      // anywhere else: carry on as the active pilot (the very first start makes the first profile)
     // ---- deleting a save is the one thing here that cannot be taken back: ask first, and Enter never says yes ----
     inp.tap = tap0;
     dim2(.72);

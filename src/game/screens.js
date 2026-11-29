@@ -180,16 +180,14 @@ SCR.clear = {
 
 let overInfo = null;
 const NAME_MAX = 8;
-// on-screen keyboard for the leaderboard name; a physical keyboard types straight in
-function nameEntry() {
-  const cyr = { ru: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789-', uk: 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ0123456789', be: 'АБВГДЕЁЖЗІЙКЛМНОПРСТУЎФХЦЧШЫЬЭЮЯ0123456789-' }[LID];
-  const o = overInfo, keys = [...cyr || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'];
-  const cols = cyr ? 11 : 9, kw = 15, kh = 14, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2), y0 = 80;
-  textS(T('over'), W / 2, 8, K.i, 1, 2);
-  text(T('score') + ' ' + score, W / 2, 28, K.o, 1);
-  text(T('place') + ' ' + (o.rank + 1) + '  -  ' + T('yourName'), W / 2, 42, K.n, 1);
-  panel(W / 2 - 42, 54, 84, 17, K.b, K['1']);
-  text(o.name + (floor(scrT * 3) % 2 && o.name.length < NAME_MAX ? '_' : ''), W / 2 - textW(o.name) / 2, 59, K['7']);
+// on-screen keyboard for a pilot's name (leaderboard entry, renaming a save); a physical keyboard types straight in.
+// Draws the field at fy and the keys from y0; returns true when OK is pressed.
+function nameKeys(o, fy, y0) {
+  const cyr = { ru: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789-', uk: 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ0123456789', be: 'АБВГДЕЁЖЗІЙКЛМНОПРСТУЎФХЦЧШЫЬЭЮЯ0123456789-' };
+  const ru = !!cyr[LID] != !!o.alt, keys = ru ? cyr[LID] || cyr.ru : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';      // o.alt: the other alphabet
+  const cols = ru ? 11 : 9, kw = 15, kh = 14, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2);
+  panel(W / 2 - 42, fy, 84, 17, K.b, K['1']);
+  text(o.name + (floor(scrT * 3) % 2 && o.name.length < NAME_MAX ? '_' : ''), W / 2 - textW(o.name) / 2, fy + 5, K['7']);
   for (const ch of inp.chars) {
     if (ch == '\b') o.name = o.name.slice(0, -1);
     else { const u = ch.toUpperCase(); if ((glyph(u) || u == ' ') && o.name.length < NAME_MAX) o.name += u; }
@@ -201,8 +199,17 @@ function nameEntry() {
     text(keys[i], kx + kw / 2, ky + 4, K.v, 1);
   }
   const by = y0 + rows * kh + 6;
+  o.by = by; o.x0 = x0; o.kw = cols * kw;
   if (button(x0, by, 44, 16, '◄ DEL', K.i)) o.name = o.name.slice(0, -1);
-  if (button(x0 + cols * kw - 60, by, 60, 16, 'OK', K.b, inp.enter)) {
+  if (button(x0 + 46, by, cols * kw - 108, 16, ru ? 'ABC' : 'АБВ', K.e)) o.alt = !o.alt;
+  return button(x0 + cols * kw - 60, by, 60, 16, 'OK', K.b, inp.enter);
+}
+function nameEntry() {
+  const o = overInfo;
+  textS(T('over'), W / 2, 8, K.i, 1, 2);
+  text(T('score') + ' ' + score, W / 2, 28, K.o, 1);
+  text(T('place') + ' ' + (o.rank + 1) + '  -  ' + T('yourName'), W / 2, 42, K.n, 1);
+  if (nameKeys(o, 54, 80)) {
     o.name = o.name.trim() || T('pilot');
     store.set('name', o.name);
     o.hi = lbAdd(o.name, score, roundN, sector ? sector.type : 0);
@@ -210,6 +217,23 @@ function nameEntry() {
     sfx('select');
   }
 }
+// ---- renaming the pilot of the active save: opened from the hangar, never during a run ----
+let renameInfo = null;
+SCR.rename = {
+  enter() { renameInfo = { name: ('' + store.get('name', '')).slice(0, NAME_MAX) }; inp.typing = true; },
+  leave() { inp.typing = false; },
+  draw() {
+    const o = renameInfo;
+    bgDraw(); dim(.7);
+    textS(T('pilotName'), W / 2, 14, K.o, 1, 2);
+    if (nameKeys(o, 44, 72)) {
+      const n = o.name.trim();
+      if (n) store.set('name', n); else store.del('name');      // no name: the card falls back to PILOT and its number
+      sfx('select'); setScreen('hangar'); return;
+    }
+    if (button(o.x0, o.by + 20, o.kw, 15, T('back'), K.e, inp.pause)) setScreen('hangar');
+  },
+};
 SCR.over = {
   frame(dt) { fxStep(dt); },
   enter() {

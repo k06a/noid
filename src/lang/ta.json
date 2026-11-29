@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "X = # எனில் Y?",
  "ANGLE BETWEEN THE HANDS?": "முள்களுக்கு இடையே கோணம்?",
  "NEW GAME": "புதிய ஆட்டம்",
- "EMPTY SLOT": "காலி இடம்",
- "NO FREE SLOT: DELETE ONE WITH ×": "காலி இடம் இல்லை: × கொண்டு ஒன்றை நீக்கு",
  "DELETE THIS SAVE?": "இந்தச் சேமிப்பை நீக்கவா?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "இதன் முன்னேற்றம் நிரந்தரமாக அழியும்",
  "DELETE": "நீக்கு",
  "CANCEL": "ரத்து",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "எல்லா சாளரங்களும் உங்களை நோக்கும்போது சுடுங்கள்",
- "EVERY SHOT REWRITES IT": "ஒவ்வொரு சூடும் அதை மாற்றி எழுதும்"
+ "EVERY SHOT REWRITES IT": "ஒவ்வொரு சூடும் அதை மாற்றி எழுதும்",
+ "NO ROOM: DELETE A SAVE WITH ×": "காலி இடம் இல்லை: × கொண்டு ஒன்றை நீக்கு",
+ "RENAME": "பெயர்",
+ "PILOT'S NAME": "விமானியின் பெயர்"
 }

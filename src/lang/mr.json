@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "X = # असताना Y किती?",
  "ANGLE BETWEEN THE HANDS?": "काट्यांमधील कोन?",
  "NEW GAME": "नवा खेळ",
- "EMPTY SLOT": "रिकामा स्लॉट",
- "NO FREE SLOT: DELETE ONE WITH ×": "रिकामा स्लॉट नाही: × ने एक हटवा",
  "DELETE THIS SAVE?": "हा सेव्ह हटवायचा?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "त्याची प्रगती कायमची नष्ट होईल",
  "DELETE": "हटवा",
  "CANCEL": "रद्द करा",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "सर्व खिडक्या तुमच्याकडे असताना मारा",
- "EVERY SHOT REWRITES IT": "प्रत्येक वार ते बदलतो"
+ "EVERY SHOT REWRITES IT": "प्रत्येक वार ते बदलतो",
+ "NO ROOM: DELETE A SAVE WITH ×": "रिकामा स्लॉट नाही: × ने एक हटवा",
+ "RENAME": "नाव",
+ "PILOT'S NAME": "पायलटचे नाव"
 }

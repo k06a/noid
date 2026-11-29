@@ -307,12 +307,13 @@
  "Y WHEN X = #?": "X = # のとき Y は?",
  "ANGLE BETWEEN THE HANDS?": "2本の針の間の角度は?",
  "NEW GAME": "ニューゲーム",
- "EMPTY SLOT": "空きスロット",
- "NO FREE SLOT: DELETE ONE WITH ×": "空きなし: × で1つ削除",
  "DELETE THIS SAVE?": "このセーブを削除しますか?",
  "ITS PROGRESS WILL BE LOST FOR GOOD": "進行状況は完全に失われます",
  "DELETE": "削除",
  "CANCEL": "キャンセル",
  "SHOOT WHEN ALL THE WINDOWS FACE YOU": "すべての窓がこちらを向いたら撃て",
- "EVERY SHOT REWRITES IT": "撃つたびに式が書き換わる"
+ "EVERY SHOT REWRITES IT": "撃つたびに式が書き換わる",
+ "NO ROOM: DELETE A SAVE WITH ×": "空きなし: × で1つ削除",
+ "RENAME": "名前",
+ "PILOT'S NAME": "パイロット名"
 }
