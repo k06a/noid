@@ -1,4 +1,7 @@
 [
+  { "v": "0.33.0",
+    "en": ["Armoured ships: numbers arrive inside a hull of parts. Ordinary fire breaks the armour, then the core opens as a task for the math guns", "Parts cut off from the core break away; shoot off the guns and the engines to stop its fire and slow it down", "Every ship's shape is generated; armour and station modules take more hits than before"],
+    "ru": ["Бронированные корабли: числа прилетают внутри корпуса из деталей. Обычный огонь пробивает броню, и ядро раскрывается как задача для матем. пушек", "Детали, отрезанные от ядра, отваливаются; сбей пушки и двигатели, чтобы корабль перестал стрелять и замедлился", "Форма каждого корабля генерируется; броня и модули станций стали прочнее"] },
   { "v": "0.32.0",
     "en": ["27 languages. The game picks yours from the browser; change it any time, even on pause, from the title, the pause menu or these notes", "Arabic, Urdu and Persian read right to left: menus, the HUD and the cross are mirrored; the world and the formulas are not", "Numbers and formulas look the same in every language. Translations are machine made: tell us where they are wrong"],
     "ru": ["27 языков. Игра берёт язык из браузера; сменить можно в любой момент, даже на паузе: с заставки, из меню паузы или отсюда", "Арабский, урду и персидский читаются справа налево: меню, HUD и крест зеркалятся, а мир и формулы нет", "Числа и формулы выглядят одинаково на всех языках. Переводы машинные: напишите, где они ошибаются"] },

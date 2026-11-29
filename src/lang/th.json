@@ -314,5 +314,8 @@
  "EVERY SHOT REWRITES IT": "ทุกนัดจะเขียนมันใหม่",
  "NO ROOM: DELETE A SAVE WITH ×": "ไม่มีช่องว่าง: ลบหนึ่งช่องด้วย ×",
  "RENAME": "ชื่อ",
- "PILOT'S NAME": "ชื่อนักบิน"
+ "PILOT'S NAME": "ชื่อนักบิน",
+ "BREAK THE ARMOUR, THEN SOLVE THE CORE": "ทำลายเกราะก่อน แล้วแก้แกนกลาง",
+ "CORE OPEN": "แกนกลางเปิดแล้ว",
+ "ARMOUR": "เกราะ"
 }

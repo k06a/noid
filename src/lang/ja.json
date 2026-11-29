@@ -315,5 +315,8 @@
  "EVERY SHOT REWRITES IT": "撃つたびに式が書き換わる",
  "NO ROOM: DELETE A SAVE WITH ×": "空きなし: × で1つ削除",
  "RENAME": "名前",
- "PILOT'S NAME": "パイロット名"
+ "PILOT'S NAME": "パイロット名",
+ "BREAK THE ARMOUR, THEN SOLVE THE CORE": "装甲を壊してからコアを解け",
+ "CORE OPEN": "コア開放",
+ "ARMOUR": "装甲"
 }

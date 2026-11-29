@@ -99,7 +99,9 @@ const HULL_T = {
     h.check(p);
   },
   hurt(p) { sfx('hit', .9 + min(combo, 24) * .03); },
-  draw(p) { if (p.loose) drawHullPart(p); },             // attached parts are drawn by their core, under its plate
+  // attached parts are drawn by their core, under its plate. A core that went without being zeroed (a debug hook,
+  // a cleared field) must not leave unseen plates behind for bullets to hit: they go with it
+  draw(p) { if (p.loose) drawHullPart(p); else if (!p.st.own || p.st.own.dead) p.dead = true; },
 };
 
 function mkHull(e, n = hullBudget(), seed = rndi(1, 1e9)) {

@@ -24,7 +24,9 @@ const lone = (ps, v, T) => ev((ps, v, T) => {
   return { L: e.L, beat: e.beat, hold: e.hold, r: e.rings.map(k => [k.p, k.r]) };
 }, ps, v, T);
 const state = () => ev(() => { const e = window.__ring; return { T: e.B, open: !e.dead && ringOpen(e), v: e.dead ? 'dead' : e.v, pops: pops.map(p => p.txt) }; });
-const fire = id => ev(id => { const e = window.__ring; P.x = e.x; numQueue = []; for (const o of foes) if (o.num && o != e) o.dead = true;      // nothing else for the round to lock on to
+const fire = id => ev(id => { const e = window.__ring; P.x = e.x; numQueue = [];
+  for (const b of bodies) b.dead = true;               // the wave that follows may bring a black hole, and a hole bends the round into the plates
+  for (const o of foes) if (o.num && o != e) o.dead = true;      // nothing else for the round to lock on to
   for (const s of mguns) { s.ammo = s.cap; s.cd = 0; } NOID.press(mguns.findIndex(s => s.q.id == id)); }, id);
 const until = async (f, ms = 20000) => { for (let i = 0; i < ms / 20; i++) { const s = await state(); if (f(s)) return s; await t.sleep(20); } fail('timed out waiting'); };
 const info = await lone([3, 7], 1, 15);

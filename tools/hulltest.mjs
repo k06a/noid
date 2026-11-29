@@ -63,12 +63,12 @@ await quiet(); await fire('d2');
 let s = await until(s => !s.rounds);
 console.log('sealed', JSON.stringify(s));
 if (s.v != 12 || s.open) fail('a round at a sealed ship should be stopped by the armour');
-if (!s.pops.includes('ARMOUR')) fail('the blocked round should say why');
+if (!s.pops.includes(await ev(() => T('armour')))) fail('the blocked round should say why');
 // ordinary fire opens it: the autofire chews through the belly on its own
 s = await until(s => s.open, 15000);
 console.log('opened by autofire', JSON.stringify(s));
 if (s.v != 12) fail('ordinary bullets must not change the number');
-if (!s.pops.includes('CORE OPEN')) fail('opening should be announced');
+if (!s.pops.includes(await ev(() => T('coreOpen')))) fail('opening should be announced');
 // make sure the way in from below is clear, then solve the core: 12 ÷ 2 ÷ 2 - 1 - 1 - 1
 await ev(() => { const h = window.__h; for (const p of h.parts.slice()) if (p.cx >= 0 && p.cx < h.wc && p.cy >= h.hc) damage(p, 99, null); });
 await t.sleep(600);
