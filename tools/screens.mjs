@@ -21,7 +21,7 @@ const DEMO_ARTS = `meta.cleared = 6; meta.arts = []; meta.eq = [];
 // (two extra squadrons and tougher hulls, so the cut is still in progress when the shutter clicks)
 const HOLE_SCENE = (off, barrels) => `NOID.start(2, 3, 5); NOID.god(); NOID.wave('hole');
   for (let i = 0; i < 3; i++) giveWeapon('laser');
-  P.barrels = ${barrels}; autoFire = true;
+  P.barrels = ${barrels};
   { const h = bodies.find(b => b.kind == 'hole'); mkSquad(h, 41, 8, squadKinds(), .5); mkSquad(h, 27, 5, squadKinds(), -.7); }
   for (const e of solids) if (e.hp && !e.inv) e.hp = e.max = (e.max || e.hp) * 9;
   window.__pin = setInterval(() => { const h = bodies.find(b => b.kind == 'hole'); if (h) inp.mx = h.x + ${off}; if (P.wpn) P.wpn.ammo = P.wpn.max; P.inv = 0; }, 16);`;

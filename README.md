@@ -75,7 +75,8 @@
   are close, and it has a photon ring: a laser or rail shot that grazes it is wound three times round the hole and
   cuts every ship on those orbits before it sinks in; aimed a little wider, it slingshots off sideways instead.
 - **A living sky.** Bodies orbit each other, collide and chip into fragments, stars go supernova, black holes strip
-  matter off whatever strays close, swallow it and merge. Squadrons hold orbit around all of them.
+  matter off whatever strays close and swallow it. Holes themselves are forever: they stay for the whole round, and
+  two or three of them pull on each other in a three-body dance that never repeats. Squadrons hold orbit around all of them.
 - **A puzzle for a second chance.** Lose the last life and the world freezes on a picture puzzle: count the
   invaders, name the lit part of a pie, read a number line or a clock, balance a scale, finish a pattern or a mirror
   image, count cubes in a pile. Tap the right answer for two more lives. There are 42 kinds across fifteen levels
