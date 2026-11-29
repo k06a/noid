@@ -47,7 +47,7 @@ let numQueue = [], numT = 0, packT = 0, packN = 0;
 const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
-  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
+  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
   for (let i = 0; i < n; i++) {

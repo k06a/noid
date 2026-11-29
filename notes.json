@@ -1,4 +1,7 @@
 [
+  { "v": "0.33.0",
+    "en": ["Hangar: ships in a strip on top, one list of artifacts in your own order below", "Drag a row by its left end to reorder; the ship takes the first N, a line shows where it cuts", "Changing ship only moves the line. Math guns are ordered the same way; a tap sends a row across the line", "Titan carries 1 artifact, Phantom and Zenith 2: no ship is best at everything"],
+    "ru": ["Ангар: корабли лентой сверху, ниже один список артефактов в твоём порядке", "Тяни строку за левый край, чтобы переставить; корабль берёт первые N, линия показывает границу", "Смена корабля только двигает линию. Матем. пушки упорядочены так же; касание переносит строку через линию", "Титан берёт 1 артефакт, Фантом и Зенит по 2: ни один корабль не лучший во всём"] },
   { "v": "0.32.0",
     "en": ["27 languages. The game picks yours from the browser; change it any time, even on pause, from the title, the pause menu or these notes", "Arabic, Urdu and Persian read right to left: menus, the HUD and the cross are mirrored; the world and the formulas are not", "Numbers and formulas look the same in every language. Translations are machine made: tell us where they are wrong"],
     "ru": ["27 языков. Игра берёт язык из браузера; сменить можно в любой момент, даже на паузе: с заставки, из меню паузы или отсюда", "Арабский, урду и персидский читаются справа налево: меню, HUD и крест зеркалятся, а мир и формулы нет", "Числа и формулы выглядят одинаково на всех языках. Переводы машинные: напишите, где они ошибаются"] },

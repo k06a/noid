@@ -60,19 +60,15 @@ function mgBuyMag(q) {
   meta.coins -= mgPrice(q); meta.mag[q.id] = mgMagLvl(q) + 1; saveMeta();
   return true;
 }
-// the loadout: earned guns only, the fixed ones first and always there, at most MG_SLOTS
-function mgLoadout() {
-  const ids = MG_FIXED.slice();
-  for (const id of meta.mg) { const q = mgDef(id); if (q && mgOpen(q) && !ids.includes(id) && ids.length < MG_SLOTS) ids.push(id); }
-  return ids;
+// The player's own order of the earned guns that are not fixed (meta.mg, kept across runs): a gun earned since the
+// last look joins at the end. The fixed ones and the first of this list, MG_SLOTS in all, go into a run.
+function mgOrder() {
+  const ok = id => { const q = mgDef(id); return q && mgOpen(q) && !MG_FIXED.includes(id); };
+  const ids = meta.mg.filter((id, i) => ok(id) && meta.mg.indexOf(id) == i);
+  for (const q of MG) if (ok(q.id) && !ids.includes(q.id)) ids.push(q.id);
+  return meta.mg = ids;
 }
-function mgToggle(id) {        // returns 'on', 'off', 'full' or 'fixed'
-  if (MG_FIXED.includes(id)) return 'fixed';
-  const cur = mgLoadout().slice(MG_FIXED.length);
-  if (cur.includes(id)) { meta.mg = cur.filter(v => v != id); saveMeta(); return 'off'; }
-  if (cur.length + MG_FIXED.length >= MG_SLOTS) return 'full';
-  meta.mg = [...cur, id]; saveMeta(); return 'on';
-}
+const mgLoadout = () => [...MG_FIXED, ...mgOrder()].slice(0, MG_SLOTS);
 // the arithmetic: the new value, or null when the operation does not apply. m is the modulus of a clock (0: a plain
 // number); mgRaw is the same result before it is taken round the circle (3 - 4 is -1 there, and 11 on the face)
 function mgRaw(v, q) {
