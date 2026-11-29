@@ -3,7 +3,7 @@
 // clink. Each math gun has a button on the right edge (keys 1-4); pressing it fires one round of that operation at
 // once. A round that lands shows its formula ('12 ÷ 2 = 6'); one that cannot apply ('4 ÷ 3', '2 - 4') bounces off
 // with a red cross. At exactly 0 the enemy dies and pays coins. The rules and the guns live in mathguns.js.
-EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .22, ramp: '7onba9', free: 1 };
+EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .15, ramp: '7onba9', free: 1 };
 let mguns = [], mshots = [];
 const numBtnCol = q => K[q.c];
 
@@ -17,13 +17,38 @@ function mkNum(v, x, cy) {
 }
 function numSize(e) { const tr = numTier(e.v); e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
+// The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
+// a few on the field, the rest queued and arriving as the field empties. While any task is open, packs of ordinary
+// invaders of changing kinds keep arriving; each later pack pays less score and drops less, so stalling earns nothing.
+let numQueue = [], numT = 0, packT = 0, packN = 0;
+const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once
+const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
-  const n = clamp(1 + floor((roundN - 1) / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 1, 5), ids = mgLoadout();
+  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
-  for (let i = 0; i < n; i++) {
-    const x = W * (i + 1) / (n + 1);
-    mkNum(mgNumber(lvl + (chance(D.elite) ? 2 : 0), ids), x, fieldY(.25 + .45 * random()));
-  }
+  numQueue = [];
+  for (let i = 0; i < n; i++) numQueue.push(mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
+  for (let i = 0, k = NUM_FIELD(); i < k; i++) mkNum(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
+  numT = 2; packT = 12; packN = 0;
+}
+const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.dead) n++; return n; };
+const numsLeft = () => numQueue.length + numsAlive();
+function numDirector(dt) {
+  if (numQueue.length && numsAlive() < NUM_FIELD() && (numT -= dt) <= 0) { numT = 2; mkNum(numQueue.shift(), rnd(24, W - 24), fieldY(.25 + .45 * random())); sfx('spawn', .8); }
+  if (!numsLeft() || (packT -= dt) > 0) return;
+  let crowd = 0;
+  for (const e of foes) if (!e.dead && !e.num && !e.noreq) crowd++;
+  if (crowd >= 10 + roundN * 2) { packT = 3; return; }           // the sky is busy enough: look again shortly
+  packT = rnd(9, 13);
+  const from = foes.length, pool = enemyPool(), kind = packN % 5;
+  if (kind == 0) mkFormation(W / 2, 22, max(4, fCols() - 2), mkRows(1), { maxY: H - 160 });
+  else if (kind == 1) addWeavers(1 + floor(roundN / 3));
+  else if (kind == 2) { const k = 3 + min(3, floor(roundN / 3)), x0 = rnd(24, W - 24); for (let i = 0; i < k; i++) mkFoe('seeker', clamp(x0 + (i - k / 2) * 12, 8, W - 8), TOPY - 6 - i * 5); }
+  else if (kind == 3) for (let i = 0; i < 4 + min(3, floor(roundN / 2)); i++) mkFoe('mini', rnd(20, W - 20), -10 - i * 8);
+  else mkFormation(W / 2, 22, max(3, fCols() - 3), ['diver', pick(pool.filter(k => k != 'carrier'))], { spd: 16, maxY: H - 160 });
+  for (let i = from; i < foes.length; i++) foes[i].rf = PACK_PAY(packN);
+  packN++;
+  popup(W / 2, 30, T('reinf'), K.i, 1); sfx('warn', 1.3, .5);
 }
 function numMove(e, dt) {
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);

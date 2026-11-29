@@ -15,7 +15,7 @@ await t.sleep(2500);
 console.log('nums on field', await ev(() => NOID.nums()));
 await t.shot('num-play');
 // clear the field except one number we control
-await ev(() => { for (const e of foes) if (!e.num) { e.dead = true; } NOID.num(12); });
+await ev(() => { for (const e of foes) if (!e.num) { e.dead = true; } numQueue = []; packT = 1e9; NOID.num(12); });
 const v0 = await ev(() => foes.filter(e => e.num && !e.dead).map(e => e.v));
 await ev(() => { const e = foes.find(e => e.num && !e.dead && e.v == 12); P.x = e.x; for (const o of foes) if (o != e && o.num) { o.dead = true; } e.ey = 0; });
 await t.sleep(300);
@@ -31,6 +31,7 @@ await t.sleep(700);
 const before = await ev(() => meta.coins);
 for (let i = 0; i < 3; i++) console.log('-1', JSON.stringify(await press(0, 1000)));
 const after = await ev(() => ({ coins: meta.coins, zeroed: meta.zeroed, ammo: mguns.map(s => s.ammo) }));
+if (after.zeroed != 1 || after.coins <= before) { console.error('zeroing did not pay'); process.exit(1); }
 console.log('coins', before, '->', JSON.stringify(after));
 // a real finger on the side button fires at once and does not launch the ball or toggle auto-fire
 {

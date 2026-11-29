@@ -37,16 +37,16 @@ function aimShot(x, y, spd, spread, k = 0) {
 
 const FOE_T = {
   kill(e) {
-    const k = e.K;
-    award(k.sc * (e.elite ? 2 : 1), e.x, e.y);
-    maybeDrop(e.x, e.y, k.drop * (e.elite ? 2 : 1));
+    const k = e.K, rf = e.rf === undefined ? 1 : e.rf;      // rf: packs that arrive while math tasks are open pay less and less
+    award(k.sc * (e.elite ? 2 : 1) * rf, e.x, e.y);
+    maybeDrop(e.x, e.y, k.drop * (e.elite ? 2 : 1) * rf);
     const big = e.hw > 8 ? 3.2 : e.hw > 5 ? 2 : e.hw < 4 ? 1 : 1.5;
     boom(e.x, e.y, big, k.ramp);
     if (big > 1) debris(e.x, e.y, 4, k.ramp);
     if (e.k == 'split') for (const d of [-5, 5]) { const m = mkFoe('mini', e.x + d, e.y); m.ey = 0; m.vx = d * 8; }
     if (e.k == 'bomb') bombBlast(e, false);
     if (e.loot) { spawnDrop(e.x, e.y, e.loot); spawnDrop(e.x + 8, e.y - 6, pickDrop()); }      // the thief gives it back, with interest
-    if ((e.elite || e.hw > 8) && e.y < H - 80) spawnDrop(e.x, e.y, pickDrop());
+    if ((e.elite || e.hw > 8) && e.y < H - 80 && chance(.5 * rf)) spawnDrop(e.x, e.y, pickDrop());
     if (D.revenge && !k.noreq && e.y < H - 90 && chance(D.revenge)) aimShot(e.x, e.y, 75, .1, 2);
   },
   hurt() { sfx('ehit'); },

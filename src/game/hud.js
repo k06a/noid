@@ -26,6 +26,7 @@ function drawHud() {
     text('×' + combo, 3, 14, K.i);
     bar(3, 22, 18, 1, comboT / 2.8, K.i, K['2']);
   }
+  { const nl = waveState == 0 ? numsLeft() : 0; if (nl) { text(nl + ' ÷', W / 2, 14, K.o, 1); } }      // math tasks still open in this wave
   // lives: the ship in hand plus the spares
   if (!P.dead) { const n = P.perk.revive + 1, lx = W - 42; if (n > 4) text('♥' + n, lx, 2, K.i, 2); else for (let i = 0; i < n; i++) text('♥', lx - i * 7, 2, K.i, 2); }
   // pause button
