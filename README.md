@@ -99,6 +99,11 @@
   Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
   pay, and six guns (`-1` and `× -1` always among them) are picked in the hangar. The numbers grow with the round,
   and so does how frightening their carriers look.
+- **Clocks.** After a few zeroed numbers, alarm clocks join in: a number on a circle of twelve, beaten at twelve
+  o'clock (0). The same guns work, but nothing is refused except an inexact division: the result is carried round
+  the face, the hand sweeps past twelve and the bells ring (3 - 4 + 12 = 11, 11 + 2 - 12 = 1, 4 × 3 - 12 = 0, and
+  `× -1` mirrors the face). So a gun can jump over zero for ever: `-3` from 1 only ever sees 10, 7, 4, 1, `-4` and
+  `-8` stay on every fourth hour, while `-5` shares no factor with 12 and lands on 0 from anywhere.
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
