@@ -51,6 +51,7 @@ const STR = {
   b_repair: ['REPAIR', 'РЕМОНТ'], b_slow: ['TIME WARP', 'ЗАМЕДЛЕНИЕ'], b_x2: ['SCORE ×2', 'ОЧКИ ×2'],
   c_shrink: ['SHRINK!', 'СЖАТИЕ!'], c_fast: ['OVERDRIVE!', 'РАЗГОН!'], c_drain: ['LEAK!', 'УТЕЧКА!'], c_jam: ['JAMMED!', 'ЗАКЛИНИЛО!'],
   // bosses
-  bs0: ['OVERSEER', 'НАДЗИРАТЕЛЬ'], bs1: ['CITADEL', 'ЦИТАДЕЛЬ'], bs2: ['THE MAW', 'ПАСТЬ'], bs3: ['HELIARCH', 'ГЕЛИАРХ'], bs4: ['STAR WYRM', 'ЗВЁЗДНЫЙ ЗМЕЙ'],
+  bs0: ['OVERSEER', 'НАДЗИРАТЕЛЬ'], bs1: ['CITADEL', 'ЦИТАДЕЛЬ'], bs2: ['THE MAW', 'ПАСТЬ'], bs3: ['HELIARCH', 'ГЕЛИАРХ'], bs4: ['STAR WYRM', 'ЗВЁЗДНЫЙ ЗМЕЙ'], bs5: ['EQUATION', 'УРАВНЕНИЕ'],
+  eqHint: ['PEEL IT FROM THE OUTSIDE IN', 'СНИМАЙ СЛОИ СНАРУЖИ ВНУТРЬ'], eqFree: ['FREED', 'СВОБОДЕН'], eqWrap: ['NEW LAYER', 'НОВЫЙ СЛОЙ'],
 };
 function T(k) { const s = STR[k]; return s ? s[LANG] : k; }

@@ -240,6 +240,7 @@ Object.assign(window.NOID, {
     ARCH[name][4]();
   },
   boss(id) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; spawnBoss(id); },
+  eq(L, prize) { NOID.boss(5); const q = boss.core.eq; q.L.length = 0; q.L.push(...L); q.depth = L.length; if (prize) { q.prize = prize; q.atom = prize == 'life' ? '♥' : '★'; } boss.max = boss.hp = 1; return eqStr(q); },
   god(v = true) { godMode = v; },
   num(v = 12) { return mkNum(v, W / 2, fieldY(.3)).v; },
   press(i) { mathPress(i); },

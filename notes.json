@@ -1,4 +1,7 @@
 [
+  { "v": "0.23.0",
+    "en": ["New boss, the Equation: a heart or a power-up sealed inside an expression like 2(3(♥+4)-2)", "Peel it from the outside in: minus guns take a +tail, plus guns a -tail, dividers a factor, × -1 a minus sign", "Deeper brackets every round, and from round 3 it writes itself new layers"],
+    "ru": ["Новый босс Уравнение: сердечко или бонус запечатаны внутри выражения вроде 2(3(♥+4)-2)", "Снимай слои снаружи внутрь: минус-пушки берут хвост с плюсом, плюс-пушки хвост с минусом, деление берёт множитель, × -1 берёт знак минус", "С каждым раундом скобок больше, а с третьего раунда оно дописывает себе новые слои"] },
   { "v": "0.22.0",
     "en": ["Black holes are forever: they no longer merge or blow up, they stay all round and lift away when it ends", "Two or three holes pull on each other and dance like a three-body system, never the same twice"],
     "ru": ["Чёрные дыры вечны: больше не сливаются и не взрываются, остаются на весь раунд и улетают в его конце", "Две-три дыры тянут друг друга и кружат как в задаче трёх тел, каждый раз по-новому"] },

@@ -51,6 +51,7 @@ function numDirector(dt) {
   popup(W / 2, 30, T('reinf'), K.i, 1); sfx('warn', 1.3, .5);
 }
 function numMove(e, dt) {
+  if (e.eq) return;                                   // an equation is flown by its boss
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
@@ -149,6 +150,7 @@ function mathStep(dt) {
   prune(mshots);
 }
 function numStruck(e, m) {
+  if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
   const q = m.q, f = mgHit(e.v0, e.v, q);
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
     e.nope = .5;
