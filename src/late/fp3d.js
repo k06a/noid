@@ -963,7 +963,7 @@ function fpStick() {
   return null;
 }
 addEventListener('pointerdown', e => {
-  if (scrName != 'fp') return;
+  if (scrName != 'fp' || pzOn()) return;
   const p = toLogical(e);
   if (e.pointerType == 'mouse') {
     F3.mouse = true;
@@ -994,10 +994,10 @@ addEventListener('wheel', e => { if (scrName == 'fp' && abs(e.deltaY) > 2 && tim
 document.addEventListener('pointerlockchange', () => {
   const was = F3.locked;
   F3.locked = document.pointerLockElement == cv;
-  if (was && !F3.locked && scrName == 'fp' && !P.dead) { F3.paused = true; F3.unlockT = timeNow; }      // Esc released the mouse: pause
+  if (was && !F3.locked && scrName == 'fp' && !P.dead && !pzOn()) { F3.paused = true; F3.unlockT = timeNow; }      // Esc released the mouse: pause
 });
 addEventListener('keydown', e => {
-  if (scrName != 'fp' || inp.typing) return;
+  if (scrName != 'fp' || inp.typing || pzOn()) return;
   const c = e.code;
   if (/^Digit[1-5]$/.test(c)) { F3.wpn = +c.slice(-1) - 1; sfx('wpn'); }
   if (c == 'Tab' || c == 'KeyR') fpNextWeapon(1);
@@ -1013,6 +1013,7 @@ SCR.fp = {
   leave: fpLeave,
   frame(dt) {
     fireBtns = []; mathBtns = [];
+    if (pzOn()) { gameSpeed = 1; pzFrame(dt); return; }
     if (inp.pause && timeNow - (F3.unlockT || -9) < .4) inp.pause = false;      // the Esc that released the mouse already paused
     if (!P.dead && (inp.pause || (inp.blur && !F3.paused))) { F3.paused = inp.blur ? true : !F3.paused; sfx('click'); if (F3.paused && document.exitPointerLock) document.exitPointerLock(); }
     if (F3.leave) { F3.leave = false; setScreen('play'); return; }
@@ -1027,7 +1028,7 @@ SCR.fp = {
     if (W != F3.lastW) { F3.p[0] += (W - F3.lastW) / 2 * S3; F3.C[0] = W * S3 / 2; F3.A[0] = W * S3 / 2 + 120; F3.lastW = W; }
   },
   update(dt) {
-    if (F3.paused) return;
+    if (F3.paused || pzOn()) return;
     P.x = clamp(F3.p[0] / S3, 4, W - 4); P.y = clamp(F3.p[2] / S3, TOPY, H - 30);
     const prev = F3.list || [];
     for (const s of prev) if (s._p) s._v = s._q ? vmul(vsub(s._p, s._q), 1 / dt) : [0, 0, 0], s._q = s._p;
@@ -1068,6 +1069,7 @@ SCR.fp = {
     fpHud(dt);
     drawBanner(F3.paused ? 0 : dt);
     if (F3.paused) fpPauseMenu();
+    if (pzOn()) pzDraw();
   },
 };
 
