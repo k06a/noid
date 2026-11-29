@@ -75,7 +75,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c == 'Space' || c.startsWith('Arrow') || c == 'Tab') e.preventDefault();
   if (inp.typing) {
-    if (e.key.length == 1) inp.chars += e.key; else if (c == 'Backspace') inp.chars += '\b'; else if (c == 'Enter') inp.enter = true;
+    if (e.key.length == 1) inp.chars += e.key; else if (c == 'Backspace') inp.chars += '\b'; else if (c == 'Enter') inp.enter = true; else if (c == 'Escape') inp.pause = true;
     e.preventDefault();
     return;
   }
@@ -104,8 +104,10 @@ function inputEnd() {
   inp.dx = inp.dy = inp.sy = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false; inp.chars = '';
 }
 // immediate-mode hit test for UI: was this rectangle tapped this frame?
-function tapped(x, y, w, h) {
+// (m: the rectangle is given in mirrored coordinates, as everything is between mirOn() and mirOff())
+function tapped(x, y, w, h, m = MIR) {
   const t = inp.tap;
+  if (m) x = W - x - w;
   if (t && t.x >= x && t.x < x + w && t.y >= y && t.y < y + h) { inp.tap = null; inp.act = false; return true; }
   return false;
 }

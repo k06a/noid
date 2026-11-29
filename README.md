@@ -34,7 +34,7 @@
   <img src="https://img.shields.io/badge/art-pixel%20%C2%B7%2033%20colours-ff2e7a?labelColor=1b1436" alt="pixel art">
   <img src="https://img.shields.io/badge/plays%20on-iPhone%20%7C%20iPad%20%7C%20desktop-49b6ff?labelColor=1b1436" alt="platforms">
   <img src="https://img.shields.io/badge/controls-touch%20%7C%20mouse%20%7C%20keys-49b6ff?labelColor=1b1436" alt="controls">
-  <img src="https://img.shields.io/badge/language-EN%20%7C%20RU-49b6ff?labelColor=1b1436" alt="languages">
+  <img src="https://img.shields.io/badge/languages-27-49b6ff?labelColor=1b1436" alt="languages">
 </p>
 
 ## Screenshots
@@ -116,9 +116,17 @@
   so its window faces the ship every 3 beats; a ring of 7, every 7. A round gets in only through all the windows at
   once: every 21 beats for 3 and 7, but every 12 and not 24 for 4 and 6. Each ring prints its count (`2/3`, `5/7`)
   and the enemy prints the beat under the gate. One ring at first, then pairs, pairs that share a factor, three rings.
-- **Save slots.** Three profiles on one device, picked on the title screen: each pilot has their own hangar,
-  artifacts, coins, math guns, puzzle level and best score. NEW GAME takes a free slot; deleting one asks first.
-  A save made before slots existed simply is slot 1 (its storage keys never move).
+- **Saves.** Up to five pilots on one device, listed on the title screen under NEW GAME: each has their own hangar,
+  artifacts, coins, math guns, puzzle level, best score and name (renamed from the hangar). Only pilots that exist
+  are listed; deleting one asks first. A save made before this existed simply is the first pilot (its storage keys
+  never move).
+- **Inequalities.** Later still comes a number behind a shield, with a condition written on it: `x > 20`,
+  `0 < x < 8`, `5 < x ≤ 9`. It cannot be zeroed. The math guns only move its number, and while the number is inside
+  the band the shield stands open and the ordinary guns, the ball and blasts hurt it like any invader; outside,
+  everything clinks off. Its number lives on a whole line, so nothing is refused but an inexact division and minus
+  steps straight across zero. The enemy pulls its number one step home every few seconds, a shot restarts that
+  count, so a round fired against the pull holds it in place. Under it runs a number line with the band lit: a
+  hollow ring is a strict bound, a solid dot one that is included. Corridors start wide and narrow to a single number.
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
@@ -181,7 +189,7 @@ npm run build              # dist/index.html — the packed game (+ icons, previ
 npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
-node tools/slottest.mjs     # save slots: an old save is slot 1, new game / switch / delete never touch another slot (needs npm run dev)
+node tools/slottest.mjs     # save slots: an old save is the first pilot; new game, rename, switch and delete never touch another one (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
@@ -206,3 +214,14 @@ game polls `build.json`, shows an **Update** button when a newer version is out,
 Форсаж вырывает из любого притяжения, а чёрные дыры гнут свет: кольцо Эйнштейна, растущая тень и небо, свёрнутое в диск.
 
 **Играть:** https://k06a.github.io/noid/
+
+## Languages
+
+27 interface languages: en zh hi es ar fr bn pt ru uk be id ur de ja mr te tr ta vi ko fa it sw pa th fil. Arabic, Urdu and Persian are right to left.
+
+- Every string in the sources is an `['ENGLISH', 'РУССКИЙ']` pair, as before. Read it with `T(key)`, `L(en, ru)` or `Lp(pair)`, never with `pair[LANG]`.
+- The other 25 languages live in `src/lang/<id>.json`, keyed by the English text. A string with no translation is shown in English, so a new string can ship before it is translated.
+- A string built around numbers is keyed with `#` for each number: `'TIME IN # MIN?'`.
+- `npm run i18n` lists what each language still lacks; `npm run i18n -- --keys` prints the English keys.
+- Right to left: a screen with `mir: 1` is drawn mirrored (text stays readable, taps are mirrored too). The play field, the puzzles' pictures, digits and formulas are never mirrored.
+- The translations are machine made and need a native reader.

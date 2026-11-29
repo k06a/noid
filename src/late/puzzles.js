@@ -781,18 +781,23 @@ function pzPrompt(s, icons, cx, y, dry) {
   let w = 0;
   parts.forEach((p, i) => { w += i % 2 ? icons[+p].w : textW(p) + (p ? 1 : 0); });
   if (dry) return w;
-  let x = round(cx - w / 2);
-  parts.forEach((p, i) => { if (i % 2) { icons[+p].d(x, y); x += icons[+p].w; } else if (p) { text(p, x, y, K.o); x += textW(p) + 1; } });
+  const k = min(1, (PZ_W - 8) / w);             // a long translation is squeezed into the panel
+  let x = round(cx - w * k / 2);
+  if (RTL) parts.reverse();
+  parts.forEach((p, i) => { if (i % 2) { icons[+p].d(x, y); x += icons[+p].w * k; } else if (p) { const pw = textW(p); fit(pw * k); text(p, x, y, K.o); x += (pw + 1) * k; } });
   return w;
 }
 // everything that does not move, drawn once: the drawing primitives all paint on g, so g is pointed at the cache
 function pzBake(p) {
-  const c = mkCanvas(PZ_W, PZ_H), o = g, q = p.q;
-  g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const c = mkCanvasHR(PZ_W, PZ_H), o = g, q = p.q;
+  g = c.getContext('2d');
+  p.cvKey = LID + HR;
   try {
     panel(0, 0, PZ_W, PZ_H, K.n, K['0']);
-    text(T('pzTitle'), 5, 3, K.n); text(T('pzLv') + ' ' + (p.L + 1), PZ_W - 5, 3, K.b, 2);
-    pzPrompt(q.q[LANG], q.qi, PZ_W / 2, 18);
+    // right-to-left: the words swap sides and the question is laid out from the right; the picture and the answers
+    // are mathematics and stay exactly as they are
+    text(T('pzTitle'), RTL ? PZ_W - 5 : 5, 3, K.n, RTL ? 2 : 0); text(T('pzLv') + ' ' + (p.L + 1), RTL ? 5 : PZ_W - 5, 3, K.b, RTL ? 0 : 2);
+    pzPrompt(Lp(q.q), q.qi, PZ_W / 2, 18);
     if (p.sh) {
       g.save(); g.translate(4, 28); g.beginPath(); g.rect(0, 0, PZ_SW, p.sh); g.clip();
       g.fillStyle = K['1']; g.fillRect(0, 0, PZ_SW, p.sh);
@@ -862,10 +867,10 @@ function pzDraw() {
   const p = pz;
   if (!p) return;
   fireBtns = []; mathBtns = [];                      // nothing under the panel may take a press
-  if (!p.cv) p.cv = pzBake(p);
+  if (!p.cv || p.cvKey != LID + HR) p.cv = pzBake(p);      // baked in the language and at the fineness in use
   const k = p.st ? 1 : smooth(clamp(p.t / .3, 0, 1)), ox = round((W - PZ_W) / 2), oy = pzY() - round((1 - k) * 24);
   dim(.6 * k);
-  g.globalAlpha = k; g.drawImage(p.cv, ox, oy); g.globalAlpha = 1;
+  g.globalAlpha = k; g.drawImage(p.cv, ox, oy, PZ_W, PZ_H); g.globalAlpha = 1;
   glowRect(ox, oy, PZ_W, 1, K.n, .5 * k); glowRect(ox, oy + PZ_H - 1, PZ_W, 1, K.n, .5 * k);
   const fr = p.fr, hot = !p.st && fr < .25 && floor(timeNow * 8) % 2;
   bar(ox + 4, oy + 12, PZ_W - 8, 3, fr, K[hot ? '7' : fr > .5 ? 'b' : fr > .25 ? 'n' : 'i'], K['2']);
@@ -881,8 +886,8 @@ function pzDraw() {
   if (p.st) {                                        // the verdict takes the title's place
     const s = meta.pz, lvTxt = T('pzLv') + ' ' + (floor(s.s) + 1) + (p.up > 0 ? ' ▲' : p.up < 0 ? ' ▼' : '');
     rect(ox + 2, oy + 2, PZ_W - 4, 9, K['0']);
-    text(T(p.ok ? 'pzSaved' : p.pick < 0 ? 'pzTime' : 'pzLost'), ox + 5, oy + 3, K[p.ok ? 'r' : 'i']);
-    text(lvTxt, ox + PZ_W - 5, oy + 3, K[p.up > 0 ? (floor(timeNow * 6) % 2 ? '7' : 'n') : p.up < 0 ? 'i' : 'b'], 2);
+    text(T(p.ok ? 'pzSaved' : p.pick < 0 ? 'pzTime' : 'pzLost'), ox + (RTL ? PZ_W - 5 : 5), oy + 3, K[p.ok ? 'r' : 'i'], RTL ? 2 : 0);
+    text(lvTxt, ox + (RTL ? 5 : PZ_W - 5), oy + 3, K[p.up > 0 ? (floor(timeNow * 6) % 2 ? '7' : 'n') : p.up < 0 ? 'i' : 'b'], RTL ? 0 : 2);
   }
 }
 
@@ -892,7 +897,7 @@ Object.assign(window.NOID, {
   pzInfo() { const ox = round((W - PZ_W) / 2), oy = pzY(); return { on: !!pz, skill: meta.pz.s, adj: meta.pz.a, ...(pz ? { k: pz.k, L: pz.L, a: pz.q.a, st: pz.st, limit: pz.limit, at: pz.rects.map(r => [ox + r.x + r.w / 2, oy + r.y + r.h / 2]) } : {}) }; },
   pzKinds() { return Object.keys(PZT).map(k => [k, PZT[k].lo, PZT[k].hi]); },
   // generate one and report what a checker needs: the answers, the right one, how wide the question is in both languages
-  pzGen(kind, level) { const q = PZT[kind].g(level); return { n: q.o.length, a: q.a, o: q.o.map(v => typeof v == 'function' ? null : v.t || v), qw: q.q.map(s => pzPrompt(s, q.qi, 0, 0, 1)) }; },
+  pzGen(kind, level) { const q = PZT[kind].g(level); return { n: q.o.length, a: q.a, o: q.o.map(v => typeof v == 'function' ? null : v.t || v), qw: [q.q[0], q.q[1], Lp(q.q)].map(s => pzPrompt(s, q.qi, 0, 0, 1)) }; },
   pzShot(kind, level) { const q = PZT[kind].g(level); return pzBake({ L: level, q, ...pzLayout(q) }).toDataURL(); },
   pzSkill(s) { meta.pz.s = s; meta.pz.a = {}; meta.pz.h = []; },
   hurt(d = 999) { P.inv = 0; hurtPlayer(d); },

@@ -88,4 +88,4 @@ function offerSectors(round) {
   });
 }
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-const modName = (mi, t) => MODS[mi][2 + LANG] + ' ' + ROMAN[t];
+const modName = (mi, t) => Lp(MODS[mi], 2) + ' ' + ROMAN[t];

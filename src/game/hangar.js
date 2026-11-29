@@ -66,8 +66,9 @@ loadMeta();
 function saveMeta() { store.set('meta', meta); }
 const shipOpen = si => meta.cleared >= SHIPS[si].need;
 const artById = id => meta.arts.find(a => a.id == id);
-const artName = a => ART_NOUN[a.t][LANG] + ' ' + ART_OF[a.k][LANG];
-const statText = (k, v) => STAT[k][LANG] + ' +' + v + STAT[k][2];
+// most languages put the noun first ('CORE OF HASTE'); a translation may swap the two with the key '@art': '{1} {0}'
+const artName = a => (DICT && DICT.get('@art') || '{0} {1}').replace('{0}', Lp(ART_NOUN[a.t])).replace('{1}', Lp(ART_OF[a.k]));
+const statText = (k, v) => Lp(STAT[k]) + ' +' + v + STAT[k][2];
 
 // rarity decides how many stats and how big; a quality roll makes two of the same kind differ
 function genArtifact(r) {
@@ -130,6 +131,7 @@ SCR.hangar = {
     if (typeof musicMode == 'function') musicMode('menu');
   },
   frame(dt) { fxStep(dt); if (hg.msg > 0) hg.msg -= dt; if (hg.gm > 0) hg.gm -= dt; },
+  mir: 1,
   draw() {
     bgDraw();
     dim(.4);
@@ -146,6 +148,14 @@ SCR.hangar = {
     g.save(); g.beginPath(); g.rect(0, top, W, bot - top); g.clip();
     let y = top + 2 - round(hg.sc);
     const seen = h => y + h > top && y < bot;
+    // ---- the pilot of this save, and a way to rename them ----
+    {
+      const nm = store.get('name', '') || T('pilot') + ' ' + (slot + 1), bw = textW(T('rename')) + 10;
+      hg.ren = [ox + cw - bw / 2, y + 6];
+      if (seen(13)) { text(T('pilot'), ox + 2, y + 3, K['5']); text(nm, ox + 6 + textW(T('pilot')), y + 3, K[sh.c]); panel(ox + cw - bw, y, bw, 13, K.e, K['1']); text(T('rename'), ox + cw - bw / 2, y + 3, K.e, 1); }
+      if (tp && tapped(ox + cw - bw, y, bw, 13)) { sfx('click'); g.restore(); setScreen('rename'); return; }
+      y += 17;
+    }
     text(T('shipsHdr'), ox + 2, y, K['5']); y += 10;
     // ---- ships ----
     const shown = shipsShown();
@@ -162,7 +172,7 @@ SCR.hangar = {
         g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
         g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
         g.globalAlpha = 1;
-        text(fog ? '???' : s.n[LANG], ox + 44, y + 2, op ? col : fog ? K['4'] : K.t);
+        text(fog ? '???' : Lp(s.n), ox + 44, y + 2, op ? col : fog ? K['4'] : K.t);
         if (op) {
           // slots: one square each, filled where an add-on sits
           for (let k = 0; k < s.slots; k++) { const a = sl[k] && artById(sl[k]), qx = ox + cw - 5 - (s.slots - k) * 7; g.fillStyle = a ? rarCol(a.r) : K['4']; g.fillRect(qx, y + 3, 5, 5); if (!a) { g.fillStyle = K['1']; g.fillRect(qx + 1, y + 4, 3, 3); } }
@@ -258,7 +268,7 @@ SCR.hangar = {
     else { text('=', ox + 11, fy + 1, K.o); cols(fy + 1, [fmtMul(st.rate), fmtMul(st.dmg), fmtMul(st.rad), st.hull, fmtMul(st.luck), min(MAX_PERM_BARRELS, st.brl)], K.o); }
     const by2 = H - 19;
     if (button(ox, by2, 56, 15, T('back'), K.e, inp.pause)) { setScreen('title'); return; }
-    if (open) { if (button(ox + 60, by2, cw - 60, 15, T('startBtn') + ' ►', K.b, inp.enter)) { meta.ship = si; saveMeta(); startRun(); } }
+    if (open) { if (button(ox + 60, by2, cw - 60, 15, T('startBtn') + (RTL ? ' ◄' : ' ►'), K.b, inp.enter)) { meta.ship = si; saveMeta(); startRun(); } }
     else text(T('locked') + sh.need, ox + 60 + (cw - 60) / 2, by2 + 4, K.i, 1);
   },
 };

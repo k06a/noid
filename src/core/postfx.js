@@ -35,8 +35,8 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;uniform vec2 V;
-vec2 sb(vec2 p){vec2 sc=O/R;vec2 i=floor(p),c=p-i-.5;vec2 rg=.5-.5/sc;vec2 t=(c-clamp(c,-rg,rg))*sc+.5;vec2 u=(i+t)/R;return vec2(u.x,1.-u.y);}
+varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform float HRS;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;uniform vec2 V;
+vec2 sb(vec2 p){p*=HRS;vec2 r=R*HRS;vec2 sc=max(O/r,vec2(1.));vec2 i=floor(p),c=p-i-.5;vec2 rg=.5-.5/sc;vec2 t=(c-clamp(c,-rg,rg))*sc+.5;vec2 u=(i+t)/r;return vec2(u.x,1.-u.y);}
 void main(){
 vec2 p=vec2(v.x,1.-v.y)*R;
 p=Z.xy+(p-Z.xy)*(1.-Z.z);
@@ -158,7 +158,7 @@ gl_FragColor=vec4(c,1.);}`;
     gl.useProgram(pF.p);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tB);
     gl.uniform1i(pF.u('S'), 0); gl.uniform1i(pF.u('B'), 3);
-    gl.uniform2f(pF.u('R'), W, H); gl.uniform2f(pF.u('O'), cv.width, cv.height);
+    gl.uniform2f(pF.u('R'), W, H); gl.uniform1f(pF.u('HRS'), HR); gl.uniform2f(pF.u('O'), cv.width, cv.height);
     L.fill(0); Q.fill(0);
     fxs.lens.slice(0, 4).forEach((l, i) => { L[i * 4] = l.x + fxs.sx; L[i * 4 + 1] = l.y + fxs.sy; L[i * 4 + 2] = l.r; L[i * 4 + 3] = l.s; });
     fxs.sh.forEach((s, i) => { Q[i * 4] = s.x; Q[i * 4 + 1] = s.y; Q[i * 4 + 2] = s.r; Q[i * 4 + 3] = max(0, s.a); });

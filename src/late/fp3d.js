@@ -21,7 +21,7 @@ const FP_STR = {
   warp: ['EVENT HORIZON', 'ГОРИЗОНТ СОБЫТИЙ'], warp2: ['THROWN OUT THE FAR SIDE', 'ВЫБРОШЕН С ДРУГОЙ СТОРОНЫ'],
   en: ['NRG', 'ЭН'], m: ['M', 'М'], boost: ['BOOST', 'ФОРС'], gun: ['GUN', 'ПУШКА'],
 };
-const T3 = k => FP_STR[k] ? FP_STR[k][LANG] : k;
+const T3 = k => FP_STR[k] ? Lp(FP_STR[k]) : k;
 
 // ---- guns: rate (shots/s), speed (units/s), damage, energy per shot ----
 const FPW = [
@@ -879,16 +879,17 @@ function raySphere(o, d, c, R) {
 function fpNumHit(e) {
   if ((e._nc || 0) > timeNow) return;
   e._nc = timeNow + .22;
-  let best = null, br = 1e9;
+  let best = null, br = e.iq ? iqPar(e.v, e.iq, mguns.map(g0 => g0.q.id)) : 1e9;      // an inequality only takes a round that brings it nearer its band
+  if (br < 0) br = 1e9;
   // (a fraction takes the gun that leaves the fewest rounds as well: the least numerator is not the shortest way)
   // a plain number takes the gun that leaves the least; on a clock the least is a trap (-3 from 1 goes round for ever),
   // so there the gun is the one whose result is the fewest rounds from twelve
   const ids = mguns.map(g0 => g0.q.id);
   for (const g0 of mguns) {
     if (g0.ammo <= 0 || g0.cd > 0) continue;
-    const fr = e.dn ? mgFrac(e.v, e.dn, g0.q) : null, r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : e.dn ? fr && fr[0] : mgApply(e.v, g0.q, e.mod);
+    const fr = e.dn ? mgFrac(e.v, e.dn, g0.q) : null, r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : e.dn ? fr && fr[0] : e.iq ? iqApply(e.v, g0.q) : mgApply(e.v, g0.q, e.mod);
     if (r === null) continue;
-    const cost = e.mod ? mgPar(r, ids, e.mod) : e.dn ? mgPar(r, ids, 0, fr[1]) : abs(r);      // a fraction, like a clock, by the rounds still to go
+    const cost = e.iq ? iqPar(r, e.iq, ids) : e.mod ? mgPar(r, ids, e.mod) : e.dn ? mgPar(r, ids, 0, fr[1]) : abs(r);      // a fraction, like a clock, by the rounds still to go
     if (cost >= 0 && cost < br) { br = cost; best = g0; }
   }
   if (!best) { e.nope = .3; sfx('tick', .6, .6); return; }
@@ -898,7 +899,7 @@ function fpNumHit(e) {
 }
 function fpHit(s, dmg) {
   if (s.dead) return;
-  if (s.num) { fpNumHit(s); if (s.dead) fpBoom(s); return; }
+  if (s.num && !s.open) { fpNumHit(s); if (s.dead) fpBoom(s); return; }      // an open inequality takes ordinary damage below
   const nd = drops.length;
   s._k = 1;
   const r = damage(s, dmg, P);
@@ -1399,7 +1400,7 @@ function fpHud(dt) {
     const r = clamp(round(extOf(s) * F3.focal / p[2]) + 2, 3, 30), col = K[s.T === BOSSPART_T ? 'n' : isFoe(s) ? 'i' : 'b'];
     if (d < 700) fpBrackets(p[0], p[1], r, s == F3.lock && F3.lockT > .35 ? K['7'] : col, s == F3.lock);
     if (s.num && d < 900) {                          // the number itself, and the operation that just landed
-      textS(s.eq ? eqStr(s.eq) : s.dn ? mgFrS(s.v, s.dn) : s.v, p[0] + 1, p[1] - r - 9, K[s.nope > 0 ? 'i' : s.v > 99 ? 'n' : s.v > 9 ? 'o' : 'b'], 1);
+      textS(s.eq ? eqStr(s.eq) : s.dn ? mgFrS(s.v, s.dn) : s.iq ? s.v + '  ' + iqStr(s.iq) : s.v, p[0] + 1, p[1] - r - 9, K[s.nope > 0 ? 'i' : s.open ? 'r' : s.v > 99 ? 'n' : s.v > 9 ? 'o' : 'b'], 1);
       if (s._op && s._op.t > timeNow) text(s._op.txt, p[0] + r + 3, p[1] - 3, s._op.c);
       if (s.mod) {                                   // a clock: a dial beside the number, the hand on its hour
         const dx = p[0] - 12, dy = p[1] - r - 6, a = (s.va % s.mod + s.mod) % s.mod * TAU / s.mod;

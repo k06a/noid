@@ -32,10 +32,11 @@ function mkFrac(v, d, x, cy) {
   return e;
 }
 // what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
-// or { r: [parts of each ring], v } for a ringed number
-// Everything but a ringed number (its rings are its armour) arrives inside a ship of parts, see hullfoes.js;
-// bare: no ship, for the numbers that open a run
+// { r: [parts of each ring], v } for a ringed number or { iq: band, v } for an inequality (ineq.js)
+// A number, a clock or a fraction arrives inside a ship of parts, see hullfoes.js (rings and the shield of an
+// inequality are armour already); bare: no ship, for the numbers that open a run
 function numMake(it, x, cy, bare) {
+  if (it.iq) return mkIneq(it, x, cy);
   if (it.r) return mkRing(it.r, it.v, x, cy);
   const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
   if (!bare && hullWanted()) mkHull(e);
@@ -60,7 +61,7 @@ function spawnNums() {
   numQueue = [];
   for (let i = 0; i < n; i++) {
     const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids);      // each next one a little bigger
-    numQueue.push(ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
+    numQueue.push(iqOn() && chance(.22) ? iqMake(l, ids) : ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
   }
   for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()), roundN == 1 && waveN == 1);
   numT = 2; packT = 12; packN = 0;
@@ -95,6 +96,7 @@ function numMove(e, dt) {
   const h = e.hull, mw = e.rings ? e.r + 20 : h ? h.mw : e.hw;      // a ringed number keeps its counts on the field too
   e.x = clamp(e.cx + sin((h ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);      // a ship flies on its engines
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  if (e.iq) iqTick(e, dt);
   if (h) hullStep(e, dt);
   if (h && h.guns > 0) return;                         // a ship with guns left does its shooting with them
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
@@ -252,6 +254,7 @@ function mathStep(dt) {
   prune(mshots);
 }
 function numStruck(e, m) {
+  if (e.iq) return iqStruck(e, m);                    // a band to enter, not a zero to reach (ineq.js)
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
   const q = m.q, f = mgHit(e.v0, e.v, q, e.mod, e.dn || 1), up = e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
@@ -302,8 +305,10 @@ const MATH_GRAB = 10;
 let mathPos = store.get('cross', null), mathBox = null, mathHub = null, mathGrab = 0;
 const mathCell = () => clamp(ceil(56 / SCALE), 16, 28);
 // what the cross takes of the left edge (the power-up column goes above it) and of the bottom right corner
-const mathColH = by => mathBox && mathBox.x0 < 26 && mathBox.y1 > by - 60 ? by - mathBox.y0 + 2 : 0;
-const mathBallX = () => mathBox && mathBox.x1 > W - 14 && mathHub && mathBox.y1 > mathHub.by - 16 ? mathBox.x0 - 6 : W - 6;
+// (the HUD is drawn mirrored in a right-to-left language and the cross is not, so its box is mirrored for the HUD)
+const mathBoxX = () => RTL ? [W - mathBox.x1, W - mathBox.x0] : [mathBox.x0, mathBox.x1];
+const mathColH = by => mathBox && mathBoxX()[0] < 26 && mathBox.y1 > by - 60 ? by - mathBox.y0 + 2 : 0;
+const mathBallX = () => mathBox && mathHub && mathBoxX()[1] > W - 14 && mathBox.y1 > mathHub.by - 16 ? mathBoxX()[0] - 6 : W - 6;
 function mathDrag(dx, dy) {
   if (!mathHub || scrName != 'play') return;
   mathPos = { x: (mathHub.x + dx) / W, d: mathHub.by - (mathHub.y + dy) }; mathGrab = .25;
@@ -312,22 +317,28 @@ function mathDrop() { if (mathPos) store.set('cross', mathPos); }
 function drawMathHud(by) {
   mathBtns = []; mathBox = mathHub = null;
   if (!mguns.length) return;
+  // Right-to-left: the cross stays where the player put it, but its horizontal arms swap, minus to the right
+  // and plus to the left, like every other control. Up and down stay. The HUD around it is drawn mirrored; the cross
+  // itself is not, so its cells are where the finger finds them.
+  const wasMir = MIR;
+  mirOff();
   const c = mathCell(), arms = [[], [], [], [], []];
   mguns.forEach((s, i) => { const a = mgArmOf(s.q); arms[a == 4 && arms[4].length ? 1 : a].push([s, i]); });
   for (const a of arms) a.sort((x, y) => abs(x[0].q.n) - abs(y[0].q.n));
-  const L = arms[0].length, R = arms[1].length, U = arms[2].length, Dn = arms[3].length;
-  // where the player left it (bottom right until they move it), kept whole on the field between the top strip and the console
+  const L = arms[RTL ? 1 : 0].length, R = arms[RTL ? 0 : 1].length, U = arms[2].length, Dn = arms[3].length;
+  // where the player left it (until they move it: bottom right, bottom left in a right-to-left language), kept whole on the field between the top strip and the console
   const x0 = 2 + L * c + c / 2, x1 = W - 2 - R * c - c / 2, y0 = TOPY + 12 + U * c + c / 2, y1 = by - 4 - Dn * c - c / 2;
-  const cx = round(clamp(mathPos ? mathPos.x * W : x1, x0, max(x0, x1))), cy = round(clamp(mathPos ? by - mathPos.d : y1, y0, max(y0, y1)));
+  const cx = round(clamp(mathPos ? mathPos.x * W : RTL ? x0 : x1, x0, max(x0, x1))), cy = round(clamp(mathPos ? by - mathPos.d : y1, y0, max(y0, y1)));
   if (mathPos) mathPos = { x: cx / W, d: by - cy };
   mathHub = { x: cx, y: cy, by };
   mathBox = { x0: cx - c / 2 - L * c, x1: cx + c / 2 + R * c, y0: cy - c / 2 - U * c, y1: cy + c / 2 + Dn * c };
   if (mathGrab > 0) mathGrab -= frameDt;
   g.globalAlpha = mathGrab > 0 ? .6 : .88;
-  const dir = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const sx = RTL ? -1 : 1, dir = [[-sx, 0], [sx, 0], [0, -1], [0, 1]];
   for (let a = 0; a < 4; a++) arms[a].forEach(([s, i], k) => mathCellDraw(s, i, cx + dir[a][0] * (k + 1) * c, cy + dir[a][1] * (k + 1) * c, c));
   if (arms[4].length) mathCellDraw(arms[4][0][0], arms[4][0][1], cx, cy, c, true);
   g.globalAlpha = 1;
+  if (wasMir) mirOn();
 }
 function mathCellDraw(s, i, x, y, c, hub) {
   const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);

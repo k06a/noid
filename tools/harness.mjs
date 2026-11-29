@@ -20,7 +20,7 @@ export async function open(file = 'dist/dev.html', { w = 360, h = 640, dsf = 2, 
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message)));
   page.on('console', m => { if (m.type() == 'error' || m.type() == 'warning') errors.push(m.type() + ': ' + m.text()); else if (process.env.VERBOSE) console.log('[page]', m.text()); });
-  await page.evaluateOnNewDocument(l => { try { localStorage.setItem('noid_lang', l == 'ru' ? '1' : '0'); } catch (e) { } }, lang);
+  await page.evaluateOnNewDocument(l => { try { localStorage.setItem('noid_lang', JSON.stringify(l)); } catch (e) { } }, lang);
   if (process.env.NO_DS) await page.evaluateOnNewDocument(() => { delete window.DecompressionStream; });   // exercise the inflate fallback
   const [f, hash] = file.split('#');
   await page.goto(/^https?:/.test(file) ? file : pathToFileURL(path.join(root, f)).href + (hash ? '#' + hash : ''));

@@ -1,6 +1,6 @@
 {
   "name": "noid",
-  "version": "0.29.0",
+  "version": "0.32.0",
   "private": true,
   "homepage": "https://k06a.github.io/noid/",
   "description": "NOID — gravity brick-breaker with invaders, Dyson spheres and black holes. Single-file browser game.",
@@ -9,7 +9,8 @@
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --dev",
     "test": "node tools/smoke.mjs",
-    "test:3d": "node tools/fp3d.mjs"
+    "test:3d": "node tools/fp3d.mjs",
+    "i18n": "node tools/i18n.mjs"
   },
   "license": "MIT",
   "devDependencies": {

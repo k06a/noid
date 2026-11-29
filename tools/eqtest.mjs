@@ -60,12 +60,12 @@ const fire = async (lab, ms = 6000) => {
 const b0 = (await st()).barrels;
 console.log('start', JSON.stringify(await st()), await ev(() => mguns.map(s => mgLabel(s.q))));
 await t.shot('eq-boss');
-let r = await fire('-1'); if (r.s != '2(3(+(+4)-2)-1=37'.replace('+(+4)', '++4') && r.s != '2(3(++4)-2)-1=37') die('-1 should write a new tail: ' + r.s);
+let r = await fire('-1'); if (r.s != '2(3(X+4)-2)-1=37' && r.s != '2(3(X+4)-2)-1=37') die('-1 should write a new tail: ' + r.s);
 await t.shot('eq-worse');
-r = await fire('-1'); r = await fire('+2'); if (r.s != '2(3(++4)-2)=38') die('back: ' + r.s);
-r = await fire('÷2'); await t.sleep(250); await t.shot('eq-brackets'); if (r.s != '3(++4)-2=19') die('÷2: ' + r.s);
-r = await fire('+2'); if (r.s != '3(++4)=21') die('+2: ' + r.s);
-r = await fire('÷3'); if (r.s != '++4=7') die('÷3: ' + r.s);
+r = await fire('-1'); r = await fire('+2'); if (r.s != '2(3(X+4)-2)=38') die('back: ' + r.s);
+r = await fire('÷2'); await t.sleep(120); await t.shot('eq-brackets'); if (r.s != '3(X+4)-2=19') die('÷2: ' + r.s);
+r = await fire('+2'); if (r.s != '3(X+4)=21') die('+2: ' + r.s);
+r = await fire('÷3'); if (r.s != 'X+4=7') die('÷3: ' + r.s);
 await t.shot('eq-last');
 r = await fire('-4'); await t.sleep(300); await t.shot('eq-free');
 for (let k = 0; k < 150 && (await st()).scr == 'play'; k++) await t.sleep(100);
