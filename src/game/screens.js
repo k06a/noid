@@ -40,6 +40,7 @@ SCR.play = {
   frame(dt) {
     if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
+    if (!P.dead && typeof fpEnter == 'function' && (tapped(W - 40, 0, 20, 13) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
     gameSpeed = slowMo * (P.slow > 0 ? .5 : 1) * (D.flux ? 1 + sin(waveT * .9) * .07 * D.flux : 1);
     const tt = P.slow > 0 ? [.72, .9, 1.2] : [1, 1, 1];
     for (let i = 0; i < 3; i++) fxs.tint[i] += (tt[i] - fxs.tint[i]) * min(1, dt * 6);
