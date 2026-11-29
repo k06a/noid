@@ -1,4 +1,7 @@
 [
+  { "v": "0.28.0",
+    "en": ["Three save slots on the title screen: each is its own pilot with their own hangar, artifacts, coins, math guns, puzzle level and best score", "NEW GAME starts a clean profile in a free slot, your old progress stays in slot 1 untouched", "× deletes a save, after asking; sound, language, the cross position and the top ten stay shared by the device"],
+    "ru": ["На главном экране три слота сохранений: в каждом свой пилот со своим ангаром, артефактами, монетами, математическими пушками, уровнем головоломок и рекордом", "НОВАЯ ИГРА начинает чистый профиль в свободном слоте, прежний прогресс остаётся в первом слоте нетронутым", "Крестик × удаляет сохранение, но сначала спрашивает; звук, язык, место креста и топ 10 общие для устройства"] },
   { "v": "0.27.0",
     "en": ["Fractions: a number enemy with a denominator in the way. Reduce it, multiply the denominator away, then finish the whole number", "They come once ×2 or ×3 is on board, with denominators built from those multipliers, and pay more coins", "The guns do true arithmetic: 6/8 ÷ 2 reduces to 3/4, 3/4 × 2 = 3/2, 7/4 - 1 = 3/4; the part a shot changed lights up"],
     "ru": ["Дроби: числовой враг, которому мешает знаменатель. Сократи, домножь знаменатель до единицы и добей целое число", "Появляются, когда на борту есть ×2 или ×3, знаменатели собраны из этих множителей, монет платят больше", "Пушки считают честно: 6/8 ÷ 2 сокращается до 3/4, 3/4 × 2 = 3/2, 7/4 - 1 = 3/4; изменённая часть дроби подсвечивается"] },

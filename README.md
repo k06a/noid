@@ -111,6 +111,9 @@
   a multiplier cancels into the denominator when it can and otherwise grows the numerator (3/4 × 3 = 9/4); plus and
   minus move by whole units and never across zero (7/4 - 1 = 3/4, 3/4 - 1 does nothing). Denominators are built
   from the multipliers on board, and the part a shot changed lights up.
+- **Save slots.** Three profiles on one device, picked on the title screen: each pilot has their own hangar,
+  artifacts, coins, math guns, puzzle level and best score. NEW GAME takes a free slot; deleting one asks first.
+  A save made before slots existed simply is slot 1 (its storage keys never move).
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
@@ -173,6 +176,7 @@ npm run build              # dist/index.html — the packed game (+ icons, previ
 npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
+node tools/slottest.mjs     # save slots: an old save is slot 1, new game / switch / delete never touch another slot (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
