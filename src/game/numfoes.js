@@ -25,9 +25,36 @@ function mkClock(v, x, cy) {
   numSize(e);
   return e;
 }
+// the fraction a carrier shows: for a beat after a multiplication the result as the shot left it (6/4), then what it
+// reduced to (3/2, or a whole number and no fraction at all).
+// The beat shows why it reduces, in three steps on the plate. The numerator and the denominator open up into
+// products, 2·3 over 2·2. Then the fraction falls into two, 2/2 · 3/2. Then the 2/2 turns into the 1 it always
+// was, 1 · 3/2, and the 1 drops away to leave 3/2. The arithmetic is already done when the beat starts, so the next
+// shot can land at any moment and simply cuts it short.
+const numFr = e => e.midT > 0 ? e.mid : e.dn ? [e.v, e.dn] : null;
+const FRAC_BEAT = 1.3, FRAC_OPEN = .45, FRAC_TWO = .9;  // the whole beat, when the products split in two, when 2/2 becomes 1
+const fracW = (k, r) => abs(r) == 1 && k ? textW((r < 0 ? '-' : '') + k) : textW(r < 0 ? '-' + k : k) + 5 + textW(abs(r));
+// one line of the opened fraction, k·r with the shared factor k in its own colour
+function fracLine(k, r, x, y, ck, col) {
+  const sg = r < 0 ? '-' : '', a = abs(r), w = fracW(k, r);
+  let px = round(x - w / 2);
+  if (sg) { text(sg, px, y, col); px += textW(sg) + 1; }
+  text(k, px, y, ck); px += textW(k);
+  if (a == 1) return;
+  g.fillStyle = col; g.fillRect(px + 2, y + 3, 1, 1);
+  text(a, px + 5, y, col);
+}
+function numSettle(e) {                               // the beat is over: the fraction tidies itself
+  e.midT = 0; e.chg = 3; e.chT = .5; e.ok = .2; numSize(e);
+  ringFx(e.x, e.y, 3, 40, .2, e.okc);
+  if (!e.dn) for (let i = 0; i < 10; i++) part(e.x + rnd(-e.hw, e.hw), e.y + 2, rnd(-50, 50), rnd(10, 60), rnd(.25, .5), '7b', 1);      // the bar snaps
+  sfx('select', 1.3, .5);
+}
 function mkFrac(v, d, x, cy) {
   const e = mkNum(v, x, cy);
-  e.dn = d > 1 ? d : 0; e.v0 = v * d; e.chg = 0; e.chT = 0;      // it pays for the denominator too
+  const k = mgGcd(v, d) || 1;                          // always in lowest terms
+  e.v = v /= k; d /= k;
+  e.dn = d > 1 ? d : 0; e.v0 = v * d; e.chg = 0; e.chT = 0; e.mid = null; e.midT = 0;      // it pays for the denominator too
   numSize(e);
   return e;
 }
@@ -37,7 +64,11 @@ const numMake = (it, x, cy) => it.iq ? mkIneq(it, x, cy) : it.r ? mkRing(it.r, i
 function numSize(e) {
   if (e.mod) { e.hw = 10; e.hh = 10; return; }
   const tr = numTier(e.v);
-  if (e.dn) { e.hw = max(7 + tr, ceil(max(textW(e.v), textW(e.dn)) / 2) + 4 + tr); e.hh = 10 + 2 * (tr > 0); return; }
+  const fr = numFr(e);
+  if (fr) {
+    const k = fr[2], w = k ? max(fracW(k, fr[0] / k), fracW(k, fr[1] / k)) : max(textW(fr[0]), textW(fr[1]));
+    e.hw = max(7 + tr, ceil(w / 2) + 4 + tr); e.hh = 10 + 2 * (tr > 0); return;
+  }
   e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
 // The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
@@ -103,6 +134,7 @@ function numMove(e, dt) {
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
   if (e.chT > 0) e.chT -= dt;
+  if (e.midT > 0 && (e.midT -= dt) <= 0) numSettle(e);
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
   const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
@@ -181,14 +213,34 @@ function drawNum(e) {
     if (tr > 2) { glow(x - 4, ey, 3, K.i, .7); glow(x + 4, ey, 3, K.i, .7); }
   }
   glowRect(x - w, y - h, 2 * w, 2 * h, edge, hot ? .7 : tr > 2 ? .12 : .3);
-  if (e.dn) {                                         // numerator, bar, denominator: the part just changed burns in the gun's colour
+  const fr = numFr(e);
+  if (fr) {                                           // numerator, bar, denominator: the part just changed burns in the gun's colour
     const ty = y - h + 2 + 2 * (tr > 0), ink = tr > 2 ? K.o : K.v, lit = e.chT > 0 ? e.chg : 0, on = floor(e.chT * 12) % 2 ? K['7'] : e.okc;
-    const bw = max(textW(e.v), textW(e.dn)) + 2;
-    text(e.v, x, ty, lit & 1 ? on : ink, 1);
-    g.fillStyle = edge; g.fillRect(x - ceil(bw / 2), ty + 8, bw, 1);
-    text(e.dn, x, ty + 10, lit & 2 ? on : ink, 1);
-    if (lit & 1) glow(x, ty + 3, 7, e.okc, .5);
-    if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
+    const k = fr[2];
+    if (k) {
+      const a = fr[0] / k, b = fr[1] / k, u = FRAC_BEAT - e.midT, ck = e.okc;
+      const fw = max(fracW(k, a), fracW(k, b)), kw = textW(k), rw = max(textW(a), textW(b)), x0 = round(x - (kw + 5 + rw) / 2);
+      if (u < FRAC_OPEN) {                            // 2·3 over 2·2, the shared factor burning on both lines
+        g.fillStyle = edge; g.fillRect(x - ceil(fw / 2) - 1, ty + 8, fw + 2, 1);
+        fracLine(k, a, x, ty, ck, ink); fracLine(k, b, x, ty + 10, ck, ink);
+      } else {                                        // two fractions side by side: 2/2 · 3/2, and then 1 · 3/2
+        const rx = x0 + kw + 5 + rw / 2, one = u >= FRAC_TWO, fade = one ? clamp((FRAC_BEAT - u) / (FRAC_BEAT - FRAC_TWO) * 1.6, 0, 1) : 1;
+        text(a, rx, ty, ink, 1); text(b, rx, ty + 10, ink, 1);
+        g.fillStyle = edge; g.fillRect(round(rx - rw / 2) - 1, ty + 8, rw + 2, 1);
+        g.globalAlpha = fade;
+        g.fillStyle = ink; g.fillRect(x0 + kw + 2, ty + 8, 1, 1);
+        if (one) { text(1, x0 + kw / 2, ty + 5 + round((1 - fade) * 4), K['7'], 1); glow(x0 + kw / 2, ty + 8, 5, e.okc, .5 * fade); }
+        else { text(k, x0, ty, ck); text(k, x0, ty + 10, ck); g.fillStyle = e.okc; g.fillRect(x0 - 1, ty + 8, kw + 2, 1); }
+        g.globalAlpha = 1;
+      }
+    } else {
+      const bw = max(textW(fr[0]), textW(fr[1])) + 2;
+      text(fr[0], x, ty, lit & 1 ? on : ink, 1);
+      g.fillStyle = edge; g.fillRect(x - ceil(bw / 2), ty + 8, bw, 1);
+      text(fr[1], x, ty + 10, lit & 2 ? on : ink, 1);
+      if (lit & 1) glow(x, ty + 3, 7, e.okc, .5);
+      if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
+    }
   } else text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
@@ -281,11 +333,9 @@ function numTake(e, q) {
   popup(e.x, e.y - up, f.txt, numBtnCol(q));
   if (e.mod) clockSet(e, e.v, f.r, q);
   if (e.dn) {
-    e.chg = f.ch; e.chT = .7;
-    if (f.d < 2) {                                    // the denominator is gone: the bar snaps and a whole number is left
-      for (let i = 0; i < 10; i++) part(e.x + rnd(-e.hw, e.hw), e.y + 2, rnd(-50, 50), rnd(10, 60), rnd(.25, .5), '7' + q.c, 1);
-      sfx('select', 1.3, .5);
-    }
+    e.chg = 1; e.chT = .7;
+    if (f.mid && f.r) { e.mid = [f.mid[0], f.mid[1], f.mid[0] / f.r]; e.midT = FRAC_BEAT; }      // 6/4 opens up for a beat before it settles to 3/2
+    else e.midT = 0;
     e.dn = f.d > 1 ? f.d : 0;
   }
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
