@@ -162,16 +162,21 @@ function drawMathHud(by) {
     g.globalAlpha = 1;
   }
 }
+// Finger-sized on the device in hand: a button is at least ~48 CSS px tall and ~56 wide whatever the canvas scale
+// (SCALE = CSS px per game pixel), and the touch area also takes the gap between buttons and a margin inwards.
+const mathBtnH = () => clamp(ceil(48 / SCALE), 14, 28), mathBtnW = () => clamp(ceil(56 / SCALE), 26, 32);
+const mathColH = () => mguns.length ? mguns.length * (mathBtnH() + 2) + 2 : 0;
 function mathColumn(by, side) {
-  const bw = 26, bh = 14, x = side ? W - bw - 1 : 1;
+  const bw = mathBtnW(), bh = mathBtnH(), x = side ? W - bw - 1 : 1, big = bh >= 20, pad = 5;
   mguns.forEach((s, i) => {
     const y = by - 4 - (i + 1) * (bh + 2), q = s.q, c = numBtnCol(q), empty = s.ammo <= 0;
     panel(x, y, bw, bh, empty ? K['4'] : c, K[s.kick > 0 ? '3' : '1']);
-    text(mgLabel(q), x + 4, y + 2, empty ? K['4'] : c);
+    if (big) text(mgLabel(q), x + bw / 2, y + (bh - 6) / 2 - 7, empty ? K['4'] : c, 1, 2);
+    else text(mgLabel(q), x + 4, y + 2, empty ? K['4'] : c);
     if (!inp.touch) text(i + 1, x + bw - 3, y + 2, K['3'], 2);
-    const pw = min(2, floor((bw - 4) / s.cap) - 1);
-    for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? c : K['3']; g.fillRect(x + 2 + k * (pw + 1), y + bh - 4, pw, 2); }
+    const pw = min(big ? 3 : 2, floor((bw - 4) / s.cap) - 1), ph = big ? 3 : 2;
+    for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? c : K['3']; g.fillRect(x + 2 + k * (pw + 1), y + bh - ph - 2, pw, ph); }
     if (s.ammo < s.cap) { g.fillStyle = c; g.fillRect(x + 2, y + bh - 2, round((bw - 4) * s.rt / q.rl), 1); }
-    mathBtns.push({ x: x - (side ? 0 : 1), y: y - 1, w: bw + 1, h: bh + 2, i, side });
+    mathBtns.push({ x: side ? x - pad : 0, y: y - 1, w: bw + pad + 1, h: bh + 2, i, side });
   });
 }
