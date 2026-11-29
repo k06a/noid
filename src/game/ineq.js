@@ -69,13 +69,14 @@ function mkIneq(it, x, cy) {
   const e = mkNum(it.v, x, cy);
   e.iq = it.iq; e.T = IQ_T; e.hw = 12; e.hh = 7; e.sc = EK.num.sc * 2;
   e.hp = e.max = ceil(IQ_HP * D.ehp * (1 + (roundN - 1) * .06));
-  e.open = false; e.gap = 0; e.vs = e.v; e.pt = e.pT = iqPull(roundN + (waveN - 1) * .5); e.amp = min(e.amp, W / 2 - 28);
+  e.open = false; e.gap = 0; e.vs = e.v; e.pt = e.pT = iqPull(skLvl('iq') + (waveN - 1) * .5); e.amp = min(e.amp, W / 2 - 28);
   return e;
 }
 function iqSync(e, loud) {
   const o = iqIn(e.iq, e.v);
   if (o == e.open) return;
   e.open = o;
+  if (o) skDone(e.sk);                                // the task is the way into the band; holding it there is the fight
   if (!loud) return;
   if (o) {
     popup(e.x, e.y - 30, iqStr(e.iq, e.v), K.r);
@@ -94,6 +95,7 @@ function iqTick(e, dt) {
 }
 function iqStruck(e, m) {
   const q = m.q, r = iqApply(e.v, q), s = e.v + ' ' + q.op + ' ' + q.n, c = numBtnCol(q);
+  skShot(e.sk, r !== null);
   if (r === null) {
     e.nope = .5;
     popup(e.x, e.y - 20, s + ' ×', K.i);

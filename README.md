@@ -138,6 +138,11 @@
   steps straight across zero. The enemy pulls its number one step home every few seconds, a shot restarts that
   count, so a round fired against the pull holds it in place. Under it runs a number line with the band lit: a
   hollow ring is a strict bound, a solid dot one that is included. Corridors start wide and narrow to a single number.
+- **Maths that follows the player.** Every kind of task (numbers, linked numbers, clocks, inequalities, shield
+  rings, fractions, equations) keeps its own level in the save. An answer is scored by accuracy (shots taken out of
+  shots fired) times economy (fewest possible steps over steps used); the level climbs for clean, short answers and
+  eases off when the player struggles. A round is a warm-up wave, a theme wave and a mix, and a new kind of task
+  is only ever introduced alone, as the theme.
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,

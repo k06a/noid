@@ -81,13 +81,17 @@ function mgOrder() {
 const MG_TASKS = [], MG_REQ_MAX = 2, MG_LEND = 2;
 const mgTask = (id, on, guns) => { MG_TASKS.push({ id, on, guns }); };
 let mgReq = [];
-function mgPlan() {
-  const next = MG.filter(q => !mgOpen(q)).slice(0, MG_LEND);
-  const can = id => { const q = mgDef(id); return q && !MG_FIXED.includes(id) && (mgOpen(q) || next.includes(q)); };
-  const req = [];
-  for (const t of [MG_TASKS[0], ...shuffle(MG_TASKS.slice(1))]) {
+// may a round ask for this gun: it is earned, or one of the next MG_LEND on the ladder
+function mgCan(id) {
+  const q = mgDef(id);
+  return !!q && !MG_FIXED.includes(id) && (mgOpen(q) || MG.filter(q => !mgOpen(q)).slice(0, MG_LEND).includes(q));
+}
+// theme: the kind of task the round is about (skill.js); it names its gun right after the numbers
+function mgPlan(theme) {
+  const req = [], rest = shuffle(MG_TASKS.slice(1)), th = rest.find(t => t.id == theme);
+  for (const t of [MG_TASKS[0], ...(th ? [th] : []), ...rest.filter(t => t != th)]) {
     if (req.length >= MG_REQ_MAX || !t.on()) continue;
-    const c = t.guns.filter(id => can(id) && !req.includes(id));
+    const c = t.guns.filter(id => mgCan(id) && !req.includes(id));
     if (c.length) req.push(pick(c));
   }
   return req;
@@ -217,8 +221,14 @@ function mgFraction(lvl, ids = mgLoadout()) {
   return null;
 }
 const MG_FRAC = .28;          // the share of a wave's numbers that are fractions, once a multiplier is carried
-// where a clock starts: any hour but twelve
-const mgClock = () => rndi(1, CLOCK_M - 1);
+// where a clock starts: any hour but twelve. The level says how far from twelve it is in rounds, with these guns:
+// one or two at first, as far as the guns allow later
+function mgClock(lvl = 1, ids = mgLoadout()) {
+  const ps = [];
+  for (let h = 1; h < CLOCK_M; h++) ps.push([h, mgPar(h, ids, CLOCK_M)]);
+  const want = min(1 + lvl / 3, max(...ps.map(p => p[1]))), hs = ps.filter(p => p[1] > want - 1 && p[1] <= want + 1);
+  return hs.length ? pick(hs)[0] : rndi(1, CLOCK_M - 1);
+}
 const mgClocksOn = () => (meta.zeroed | 0) >= CLOCK_NEED;
 mgTask('num', () => true, ['d2', 'd3', 'd5', 'd7']);      // numbers are products of the dividers on board
 mgTask('frac', () => true, ['m2', 'm3']);                 // a denominator is cleared by multiplying
@@ -294,7 +304,7 @@ function mgGroup(lvl, k, ids = mgLoadout(), clock = false) {
     const ms = vs.map(() => 0);
     if (clock) {
       const hs = []; for (let h = 1; h < CLOCK_M; h++) if (mgGcd(h, c) > 1) hs.push(h);
-      vs[0] = hs.length ? pick(hs) : mgClock(); ms[0] = CLOCK_M;
+      vs[0] = hs.length ? pick(hs) : mgClock(lvl, ids); ms[0] = CLOCK_M;
     }
     if (lvl >= 2 && chance(min(.5, .1 * lvl))) {
       const r = adds.length && chance(.35) ? -rndi(1, max(...adds)) : rndi(1, max(...subs));

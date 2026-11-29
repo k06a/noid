@@ -185,7 +185,7 @@ function eqBuild(depth, ids, x) {
 }
 function eqState(e, depth, ids, boss, loot = eqLoot(!!boss), L = eqBuild(depth, ids, loot.x)) {
   e.eq = { L, R: [eqVal(L, loot.x), 1], x: loot.x, prize: loot.id, fam: loot.fam, atom: loot.id == 'life' ? '♥' : loot.fam ? 'X' : '★', op: null,
-    ids, boss, depth: L.length, br: 0, grow: 0, ghost: 0, gk: 0, gw: 0, gh: 0, warn: 0, lay: null };
+    ids, boss, sk: skTask('eq', eqCost(L, ids)), depth: L.length, br: 0, grow: 0, ghost: 0, gk: 0, gw: 0, gh: 0, warn: 0, lay: null };
   eqLay(e);
   return e.eq;
 }
@@ -311,10 +311,11 @@ function eqStruck(e, m) {
   if (!L.length || (q.boss && q.boss.intro)) return;
   const n0 = L.length, t0 = L[n0 - 1], k0 = eqKind(t0), c0 = eqCost(L, q.ids), x0 = q.lay.lx, w0 = q.lay.iw + 3 * n0, h0 = e.hh;
   const had = q.lay.segs.some(s => s[1] == n0 - 1 && s[0].includes('('));      // the outer layer holds a pair of brackets
-  if (!eqShot(L, g0, q.R)) { e.nope = .3; q.op = { txt: 'MAX', c: K.i, t: .8 }; sfx('tick', .6, .6); return; }      // a number would leave the range
+  if (!eqShot(L, g0, q.R)) { skShot(q.sk, false); e.nope = .3; q.op = { txt: 'MAX', c: K.i, t: .8 }; sfx('tick', .6, .6); return; }      // a number would leave the range
   eqGuard(L, q.ids);
   eqLay(e);
   const n1 = L.length, c1 = eqCost(L, q.ids), off = !L.includes(t0);
+  skShot(q.sk, c1 < c0);                              // a step is one that leaves less to do
   e.flash = .09; e.ok = .2;
   q.op = { txt: mgLabel(g0), c, t: .8 };
   if (off && n1 < n0) {                               // a layer is gone: its frame bursts and we move in
@@ -331,6 +332,7 @@ const eqPay = q => q.fam ? [q.fam + q.x] : Array(q.x).fill(q.prize);
 function eqFree(e) {
   const q = e.eq, before = MG.filter(mgOpen).length, coins = q.boss ? 2 + 2 * q.depth : 1 + q.depth, ax = e.x + q.lay.ax;
   meta.zeroed = (meta.zeroed | 0) + 1; meta.coins += coins; saveMeta();
+  skDone(q.sk);
   popup(e.x, e.y - e.hh - 12, q.atom + ' = ' + eqNum(q.R) + '   +' + coins + ' ¤', K.o, q.boss ? 1 : 0);
   for (const u of MG.filter(mgOpen).slice(before)) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   if (q.boss) return q.boss.free(ax);
@@ -341,7 +343,7 @@ function eqFree(e) {
 }
 
 // ---- loot capsules among the number enemies: one layer at first, optional, gone when the wave is over ----
-function eqSpawn(depth = roundN < 3 ? 1 : roundN < 6 ? 2 : 3, loot, L) {
+function eqSpawn(depth = clamp(1 + floor(skOf('eq').s / 3), 1, 3), loot, L) {
   const ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();
   const e = mkNum(0, W / 2, fieldY(.3 + .3 * random()));
   e.T = EQ_T; e.noreq = true;
@@ -356,8 +358,8 @@ function eqWave() { if (!(roundN == 1 && waveN == 1) && chance(.5)) eqSpawn(); }
 // ---- 5: the boss ----
 function bossEquation(loot0, L0) {
   const ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();
-  // it starts plain and only later reaches three or four brackets: 2 layers in round 1, one more every second round
-  const depth = clamp(2 + floor(roundN / 2), 2, 6);
+  // it starts plain and only later reaches three or four brackets: 2 layers at first, one more for every two levels of skill with equations
+  const depth = clamp(2 + floor(skOf('eq').s / 2), 2, 6);
   const e = mkFoe('eq', W / 2, -80);
   e.elite = false; e.sh = 0; e.T = EQ_T; e.num = true; e.v = e.v0 = 0; e.nope = 0; e.ok = 0; e.ey = 1;
   const b = { id: 5, name: T('bs5'), hp: 1, max: 1, t: 0, x: W / 2, y: -80, intro: true, at: 3, seq: 0, noDrops: true, core: e, fly: null,

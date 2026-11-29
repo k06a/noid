@@ -12,12 +12,26 @@ function drawHud() {
   g.fillStyle = K['3']; g.fillRect(0, 11, W, 1);
   text(score, 3, 2, K.v);
   const tc = K[TYPE_COL[sector.type]];
-  text(roundN + '-' + (waveN > WAVES_PER_ROUND ? T('boss') : waveN), W / 2, 2, tc, 1);
+  // where the round stands: its number, then a pip for each wave and a taller one for the boss
+  {
+    const rw = textW(roundN), x0 = round(W / 2 - (rw + 4 + WAVES_PER_ROUND * 6 + 5) / 2);
+    text(roundN, x0, 2, tc);
+    for (let i = 0; i <= WAVES_PER_ROUND; i++) {
+      const last = i == WAVES_PER_ROUND, now = i == waveN - 1, done = i < waveN - 1 || now && waveState == 1;
+      g.fillStyle = done ? tc : now ? (floor(timeNow * 3) % 2 ? K['7'] : tc) : K['4'];
+      g.fillRect(x0 + rw + 4 + i * 6, last ? 3 : 5, last ? 5 : 4, last ? 5 : 3);
+    }
+  }
   if (combo > 1) {
     text('×' + combo, 3, 14, K.i);
     bar(3, 22, 18, 1, comboT / 2.8, K.i, K['2']);
   }
-  { const nl = waveState == 0 ? numsLeft() : 0; if (nl) { text(nl + ' ÷', W / 2, 14, K.o, 1); } }      // math tasks still open in this wave
+  // the wave's maths tasks: solved out of all, and the same as a bar. The wave ends when the bar is full
+  if (waveState == 0 && numsLeft()) {
+    const all = max(waveTasks, numsLeft()), got = all - numsLeft(), s = got + '/' + all;
+    text(s, W / 2, 14, K.o, 1);
+    bar(round(W / 2) - 14, 22, 28, 1, got / all, K.o, K['3']);
+  }
   // lives: the ship in hand plus the spares
   if (!P.dead) { const n = P.perk.revive + 1, lx = FP3D_ENTRY ? W - 42 : W - 14; if (n > 4) text('♥' + n, lx, 2, K.i, 2); else for (let i = 0; i < n; i++) text('♥', lx - i * 7, 2, K.i, 2); }
   // pause button

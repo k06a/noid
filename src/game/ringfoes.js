@@ -25,7 +25,7 @@ const ringStage = () => RING_LADDER.filter(s => (meta.zeroed | 0) >= s.need).len
 const ringsOn = () => ringStage() > 0;
 // the newest step of the ladder most of the time, an older one now and then
 function ringPick() {
-  const n = ringStage();
+  const n = min(ringStage(), 1 + floor(skOf('ring').s / 2));      // the ladder opens with the count, and is climbed with skill
   return pick(RING_LADDER[n > 1 && chance(.4) ? rndi(0, n - 2) : n - 1].sets);
 }
 // what sits inside: a small number one or two rounds from 0 with the guns on board, so the wait is for the window
@@ -39,8 +39,8 @@ const ringItem = ids => ({ r: ringPick(), v: ringNumber(ids) });
 // a beat is slow enough to count along with; long cycles tick a little faster so the wait stays bearable
 const ringBeat = L => clamp(10 / L, .4, .8);
 // the shared window stays longer than a beat. At first long enough to fire on seeing it (a round needs most of a
-// second to get there); as the player's count grows it shortens until the round has to be sent a beat ahead
-const ringHold = () => clamp(2 - ((meta.zeroed | 0) - RING_LADDER[0].need) / 80, 1.2, 2);
+// second to get there); as the player's skill with rings grows it shortens until the round has to be sent a beat ahead
+const ringHold = () => clamp(2 - skOf('ring').s * .08, 1.2, 2);
 
 function mkRing(ps, v, x, cy) {
   const e = mkNum(v, x, cy);
@@ -79,7 +79,7 @@ function ringShot(e, m) {
     let off = (atan2(dy, dx) - ringGapAt(e, k)) % TAU;
     if (off > PI) off -= TAU; else if (off < -PI) off += TAU;
     if (abs(off) > PI / k.p) {                        // a plate: the round is gone, and the ring says what it was counting
-      k.hit = .35;
+      k.hit = .35; skShot(e.sk, false);
       popup(e.x, e.y - e.r - 22, (e.B % k.p || k.p) + '/' + k.p + ' ×', K.i);
       for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
       sfx('bad', 1.5, .6);

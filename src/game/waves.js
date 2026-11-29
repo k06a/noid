@@ -1,4 +1,5 @@
 // ---------- rounds: 3 generated waves, then a boss; forever ----------
+// The three waves are a warm-up, the round's theme and a mix of everything met so far: see skill.js
 const WAVES_PER_ROUND = 3;
 let waveT = 0, waveState = 0, clearT = 0, reinfLeft = 0, meteorT = 0, seekT = 8, usedArch = [], banner = null;
 let roundStats = { score: 0, kills: 0, t: 0 };
@@ -185,6 +186,7 @@ function startRun() {
 function startRound(offer) {
   sector = offer; D = makeD(offer);
   mgReq = offer.req || [];                    // the guns this round's tasks call for (mathguns.js)
+  rplan = offer.plan || skPlan(); skLast = rplan.theme; skRound = skTally();      // the round's theme and its tally (skill.js)
   clearWorld(); formations = [];
   waveN = 0; usedArch = [];
   roundStats = { score, kills, t: 0, combo: 0 };
@@ -209,7 +211,9 @@ function nextWave() {
   waveState = 0;
   if (P.perk.guard) P.shield = min(3, P.shield + 1);
   buildWave();
-  showBanner(T('wave') + ' ' + waveN + '/' + WAVES_PER_ROUND, roundN == 1 && waveN <= 2 ? T(waveN == 1 ? (inp.touch ? 'numHint' : 'numHintK') : inp.touch ? 'h2' : 'h2k') : null);
+  // every wave says its part in the round; the very first round keeps its two lessons in the waves beside the theme
+  const part = waveN == 2 ? skThemeName(rplan) : T(waveN == 1 ? 'phWarm' : 'phMix');
+  showBanner(T('wave') + ' ' + waveN + '/' + WAVES_PER_ROUND, roundN == 1 && waveN != 2 ? T(waveN == 1 ? (inp.touch ? 'numHint' : 'numHintK') : inp.touch ? 'h2' : 'h2k') : part);
 }
 function waveCleared() {
   waveState = 1; clearT = 0;

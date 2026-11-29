@@ -28,7 +28,9 @@ function smReset() {
   for (const e of foes) e.dead = true;
   foes = []; solids = []; mshots = []; pops.length = 0;
   sm.hits = 0; sm.st = 0; sm.t = 0; sm.pay = null;
-  for (const e of numGroup(sm.g.items.map(it => it.c ? { c: it.c } : it), fieldY(.3), 30, true)) e.cd = 1e9;      // they never fire here
+  const items = sm.g.items.map(it => it.c ? { c: it.c } : it);
+  items.par = sm.g.par;
+  for (const e of numGroup(items, fieldY(.3), 30, true)) e.cd = 1e9;      // they never fire here
   mguns = mgArm();
   for (const s of mguns) s.cap = s.ammo = 1;          // no magazines: the budget is the only limit
 }
@@ -57,7 +59,7 @@ SCR.smart = {
     clearWorld(); formations = []; banner = null;
     fxs.tint = [1, 1, 1]; slowMo = 1; gameSpeed = 1;
     P.x = W / 2; P.y = padLow(); P.beam = null;
-    smOpen(g || smMake(roundN + floor((sector.lvl || 1) / 3)));
+    smOpen(g || smMake(skLvl('link') + 1));
     if (typeof musicMode == 'function') musicMode('menu');
   },
   leave() { clearWorld(); sm = null; },
