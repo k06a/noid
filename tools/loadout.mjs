@@ -156,7 +156,63 @@ const run = await ev(() => ({ scr: scrName, ship: meta.ship, max: P.max }));
 console.log('start', JSON.stringify(run), JSON.stringify(want));
 if (run.scr != 'choose' || run.ship != 3 || run.max != want.hull) fail('start');
 
-// 7. a save from before v0.33: what the current ship wore comes first, the rest by rarity
+// 7. guns for a round: the tasks of the round name their guns, the player fills the rest
+const plan = await ev(() => {
+  const out = {};
+  meta.zeroed = 0; meta.mg = []; mgReq = [];
+  out.fresh = [...Array(30)].map(() => mgPlan().join()).filter((v, i, a) => a.indexOf(v) == i).sort();      // only what a beginner has or is about to earn
+  out.freshAsk = mgChoice();
+  meta.zeroed = 28; mgOrder();
+  const plans = [...Array(60)].map(() => mgPlan());
+  out.bad = plans.filter(r => !r.length || r.length > MG_REQ_MAX || mgDef(r[0]).op != '÷' || r.some(id => MG_FIXED.includes(id)) || new Set(r).size != r.length
+    || r.some(id => !mgOpen(mgDef(id)) && !MG.filter(q => !mgOpen(q)).slice(0, MG_LEND).includes(mgDef(id)))).length;
+  out.kinds = new Set(plans.flat()).size;
+  mgReq = ['d5', 'm3'];                                   // ÷5 is not earned at 28: lent
+  out.lo = mgLoadout().join(); out.ask = mgChoice(); out.lent = !mgOpen(mgDef('d5'));
+  out.solvable = [...Array(40)].every((_, i) => mgPar(mgNumber(2 + i % 8)) >= 0);
+  const f = mgFraction(4); out.frac = !!f && mgPar(f[0], mgLoadout(), 0, f[1]) >= 0;      // with ×3 on board fractions come, and they can be cleared
+  mgReq = [];
+  return out;
+});
+console.log('plan', JSON.stringify(plan));
+if (plan.fresh.some(r => !/^d2(,(s2|a1))?$/.test(r)) || plan.freshAsk || plan.bad || plan.kinds < 4 || plan.lo != 's1,neg,d5,m3,d2,s2' || !plan.ask || !plan.lent || !plan.solvable || !plan.frac) fail('round plan');
+// the stop before a round: a beginner never sees it; later it shows the pinned guns and one tap starts the round
+await ev(() => { meta.zeroed = 28; meta.mg = []; meta.coins = 30; saveMeta(); startRun(); });
+await t.sleep(900);
+await ev(() => { offers[0].req = ['d5', 'm3']; });
+if (process.argv[4]) await t.page.screenshot({ path: process.argv[4].replace(/\.png$/, '-sectors.png') });
+{ const c = await ev(() => { const land = W > H, cw = Math.min(W - 16, 196); return [W / 2, 34 + 30]; }); await t.tap(...c); }
+await t.sleep(1100);
+const stop = await ev(() => ({ scr: scrName, rd: !!(hg && hg.rd), req: mgReq.join(), lo: mgLoadout().join() }));
+console.log('stop', JSON.stringify(stop));
+if (stop.scr != 'hangar' || !stop.rd || stop.req != 'd5,m3' || stop.lo != 's1,neg,d5,m3,d2,s2') fail('the stop before a round');
+{
+  // rows: 2 fixed, 2 pinned, then the movable ones; drag the 4th movable (÷3) to the top of them
+  const gy = k => 38 + 2 + 10 + (4 + k) * 20 + (4 + k >= 6 ? 10 : 0) + 9;
+  await (await drag(ox + 14, gy(3), ox + 14, gy(0) - 3))();
+  const r = await ev(() => ({ lo: mgLoadout().join(), mg: meta.mg.join() }));
+  console.log('round drag', JSON.stringify(r));
+  if (r.lo != 's1,neg,d5,m3,d3,d2' || r.mg != 'd3,d2,s2,a1,m2,s4,s3,a2') fail('dragging before a round');
+  // a pinned row does not move, and a lent gun sells no magazine
+  const c0 = await ev(() => meta.coins);
+  await t.tap(ox + 172 - 20, gy(-2)); await t.sleep(120);
+  await (await drag(ox + 14, gy(-2), ox + 14, gy(2)))();
+  const p = await ev(() => ({ lo: mgLoadout().join(), coins: meta.coins, mag: meta.mag.d5 | 0 }));
+  if (p.lo != r.lo || p.coins != c0 || p.mag) fail('a pinned gun moved or was sold a magazine');
+  await t.shot('loadout-round');
+  if (process.argv[4]) await t.page.screenshot({ path: process.argv[4].replace(/\.png$/, '-round.png') });
+}
+{ const [w, h] = await ev(() => NOID.size); await t.tap(w / 2 + 32, h - 12); }
+await t.sleep(900);
+const play = await ev(() => ({ scr: scrName, guns: mguns.map(s => s.q.id).join(), mags: mguns.map(s => s.cap).join(''), ok: numQueue.concat(foes.filter(e => e.num).map(e => e.v)).length > 0 }));
+console.log('round', JSON.stringify(play));
+if (play.scr != 'play' || play.guns != 's1,neg,d5,m3,d3,d2') fail('the round did not take its guns');
+// back in the hangar nothing is pinned any more
+await ev(() => { clearWorld(); setScreen('hangar'); });
+await t.sleep(200);
+if (await ev(() => mgReq.length || hg.rd)) fail('the hangar kept the guns of a round');
+
+// 8. a save from before v0.33: what the current ship wore comes first, the rest by rarity
 await ev(() => {
   store.set('meta', { ship: 1, cleared: 3, nid: 9, mg: ['d2'], eq: [[1, 0, 0], [4, 0, 2]],
     arts: [1, 2, 3, 4, 5].map(id => ({ id, r: id == 5 ? 6 : id, k: 'hull', t: 0, s: { hull: id } })) });

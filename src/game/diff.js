@@ -84,7 +84,7 @@ function offerSectors(round) {
   return [0, 1, 2].map(ty => {
     const lvl = clamp(base + offs[ty], 1, LEVELS);
     const en = CATALOG[ty][(lvl - 1) * VARIANTS + rndi(0, VARIANTS - 1)];
-    return { ...en, boss: chance(EQ_BOSS_P) ? 5 : BOSS_OF[ty][(round + (ty == 2 ? 1 : 0)) % 2 ^ (chance(.2) ? 1 : 0)] };
+    return { ...en, req: mgPlan(), boss: chance(EQ_BOSS_P) ? 5 : BOSS_OF[ty][(round + (ty == 2 ? 1 : 0)) % 2 ^ (chance(.2) ? 1 : 0)] };
   });
 }
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];

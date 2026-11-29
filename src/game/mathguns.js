@@ -68,7 +68,38 @@ function mgOrder() {
   for (const q of MG) if (ok(q.id) && !ids.includes(q.id)) ids.push(q.id);
   return meta.mg = ids;
 }
-const mgLoadout = () => [...MG_FIXED, ...mgOrder()].slice(0, MG_SLOTS);
+// ---- what a round asks for ----
+// A kind of maths task says which guns it is built around: mgTask(id, on, guns). on() tells whether the kind is in
+// play yet; guns are the ones it would like on board, any one of them will do. When a sector is offered, mgPlan()
+// turns the tasks of the coming round into its mandatory guns (mgReq while the round lasts): plain numbers always
+// name a divider, then one more kind, picked at random, names a gun of its own. The round brings these itself, so
+// they ride above the player's list and cannot be left at home; the player fills the places that remain. A gun
+// that is not earned yet may be asked for too, if it is one of the next MG_LEND on the ladder: it is lent for the
+// round. Every generator builds its tasks from the guns on board, so whatever is asked for is also what the
+// numbers are made of, and nothing on the field ever needs a gun that stayed at home.
+// MG_REQ_MAX keeps the mandatory part smaller than the free places, so there is always a choice left.
+const MG_TASKS = [], MG_REQ_MAX = 2, MG_LEND = 2;
+const mgTask = (id, on, guns) => { MG_TASKS.push({ id, on, guns }); };
+let mgReq = [];
+function mgPlan() {
+  const next = MG.filter(q => !mgOpen(q)).slice(0, MG_LEND);
+  const can = id => { const q = mgDef(id); return q && !MG_FIXED.includes(id) && (mgOpen(q) || next.includes(q)); };
+  const req = [];
+  for (const t of [MG_TASKS[0], ...shuffle(MG_TASKS.slice(1))]) {
+    if (req.length >= MG_REQ_MAX || !t.on()) continue;
+    const c = t.guns.filter(id => can(id) && !req.includes(id));
+    if (c.length) req.push(pick(c));
+  }
+  return req;
+}
+// fixed, then what the round asks for, then the player's own order
+function mgLoadout() {
+  const ids = MG_FIXED.slice();
+  for (const id of [...mgReq, ...mgOrder()]) if (mgDef(id) && !ids.includes(id) && ids.length < MG_SLOTS) ids.push(id);
+  return ids;
+}
+// is there anything to decide before a round: do more guns wait than there are free places?
+const mgChoice = () => mgOrder().filter(id => !mgReq.includes(id)).length > MG_SLOTS - new Set([...MG_FIXED, ...mgReq]).size;
 // the arithmetic: the new value, or null when the operation does not apply. m is the modulus of a clock (0: a plain
 // number); mgRaw is the same result before it is taken round the circle (3 - 4 is -1 there, and 11 on the face)
 function mgRaw(v, q) {
@@ -189,6 +220,9 @@ const MG_FRAC = .28;          // the share of a wave's numbers that are fraction
 // where a clock starts: any hour but twelve
 const mgClock = () => rndi(1, CLOCK_M - 1);
 const mgClocksOn = () => (meta.zeroed | 0) >= CLOCK_NEED;
+mgTask('num', () => true, ['d2', 'd3', 'd5', 'd7']);      // numbers are products of the dividers on board
+mgTask('frac', () => true, ['m2', 'm3']);                 // a denominator is cleared by multiplying
+mgTask('clock', mgClocksOn, ['s3', 's5', 'a2']);          // steps that land on twelve from either side
 // fewest rounds that bring v (or the fraction v/d) to 0 with these guns: breadth-first over -999..999, round the
 // clock, or over fractions whose denominator only ever shrinks. -1 when there is no way
 function mgPar(v, ids = mgLoadout(), m = 0, d = 1) {

@@ -137,7 +137,9 @@
 - **Hangar: one screen before every run.** Twelve ships in a strip across the top; a ship is a container with its own
   hull, gun and number of slots. Under it your artifacts are one list in your own order, kept between runs: drag a
   row by its left end to reorder, and the ship takes the first N, marked by a cut line. Changing ship only moves the
-  line, nothing is picked again. Math guns work the same way. All rows share the same stat columns (fire rate, damage,
+  line, nothing is picked again. Math guns work the same way, and every round adds its own: the guns its tasks
+  are built around are shown on the sector card, ride on top of your list (lent if not earned yet), and your own
+  order fills the places that remain. All rows share the same stat columns (fire rate, damage,
   blast radius, hull, luck, barrels), so comparing is a glance down a column. No ship is best at everything: the
   toughest and deadliest carry the fewest artifacts.
 - **Cockpit view** (its button is parked for now: `FP3D_ENTRY` in `src/game/screens.js`). The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
