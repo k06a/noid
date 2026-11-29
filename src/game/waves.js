@@ -166,7 +166,7 @@ function startRun() {
   score = 0; combo = 0; maxCombo = 0; kills = 0; roundN = 1; runT = 0;
   clearWorld(); resetPlayer();
   D = baseD();
-  dropMeter = .35;
+  dropMeter = .35; dropAt = 0;
   setScreen('choose');
 }
 function startRound(offer) {
@@ -228,6 +228,7 @@ function directorStep(dt) {
       for (let i = 0; i < n; i++) mkFoe('seeker', clamp(x0 + (i - n / 2) * 12, 8, W - 8), TOPY - 6 - i * 5);
       if (drops.length && roundN > 1 && !foes.some(e => e.k == 'thief' && !e.dead) && chance(.6)) mkFoe('thief', pick([-6, W + 6]), TOPY + 20);
     }
+    numDirector(dt);
     const left = reqLeft();
     if (reinfLeft > 0 && waveT > 6 && (left <= 3 || waveT > 22)) {
       reinfLeft--;
@@ -235,7 +236,7 @@ function directorStep(dt) {
       if (chance(.5)) mkFormation(W / 2, 22, max(4, fCols() - 2), mkRows(1), { maxY: H - 160 });
       else { addWeavers(2 + floor(roundN / 3)); for (let i = 0; i < 3; i++) mkFoe('mini', rnd(20, W - 20), -10 - i * 8); }
       waveT = min(waveT, 8);
-    } else if (waveT > 1.5 && left == 0 && reinfLeft <= 0) waveCleared();
+    } else if (waveT > 1.5 && left == 0 && reinfLeft <= 0 && !numQueue.length) waveCleared();
   } else if (waveState == 1) {
     if ((clearT += dt) > 1.5) nextWave();
   } else if (waveState == 2) {
