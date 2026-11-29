@@ -2,15 +2,6 @@
 const TYPE_COL = ['i', 'n', '6'], TYPE_KEY = ['tA', 'tF', 'tX'];
 let fogCv = null;
 
-function fireButton(x, y, on) {
-  const r = 12, w = P.wpn, id = w ? w.id : 'pulse';
-  disc(x, y, r, K[on ? 'h' : 'g']);
-  circ(x, y, r, K[on ? 'j' : 'i']);
-  circ(x, y, r - 2, K[on ? 'i' : 'h']);
-  spr('i_' + id, x, y - 2);
-  text(T(autoFire ? 'auto' : 'fire'), x, y + 3, K[on ? '7' : 'j'], 1);
-  if (on) glow(x, y, r + 2, K.i, .5);
-}
 function bar(x, y, w, h, fr, col, back = K['2']) {
   g.fillStyle = back; g.fillRect(x, y, w, h);
   g.fillStyle = col; g.fillRect(x, y, round(w * clamp(fr, 0, 1)), h);
@@ -43,12 +34,9 @@ function drawHud() {
   const by = H - 26;
   g.fillStyle = K['0']; g.fillRect(0, by, W, 26);
   g.fillStyle = K['3']; g.fillRect(0, by, W, 1);
-  const fire = (autoFire || inp.fire) && !P.dead && P.jam <= 0;
-  if (inp.autoT > 0) { inp.autoT -= frameDt; textS(T('auto') + ' ' + T(autoFire ? 'on' : 'off'), W / 2, by - 12, K[autoFire ? 'b' : 't'], 1); }
-  fireButton(15, H - 13, fire); fireButton(W - 15, H - 13, fire);
-  fireBtns = [{ x: 15, y: H - 13, r: 20 }, { x: W - 15, y: H - 13, r: 20 }];
+  fireBtns = [];                                     // ordinary fire is always automatic: no button, no switch
   // hull
-  const hx = max(32, round(W / 2) - 120), hw = W - 2 * hx, fr = P.hp / P.max;
+  const hx = max(6, round(W / 2) - 120), hw = W - 2 * hx, fr = P.hp / P.max;
   const low = fr < .3 && floor(timeNow * 6) % 2;
   spr('i_repair', hx + 3, by + 6);
   bar(hx + 9, by + 4, hw - 9, 4, fr, K[low ? '7' : fr > .5 ? 'b' : fr > .25 ? 'n' : 'i']);
@@ -71,15 +59,15 @@ function drawHud() {
   if (nb > 1) gun('×' + nb, P.bmulT > 0 ? 'm' : 'r', P.bmulT, 12);
   if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
   else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
-  drawPowerColumn(by);
   drawMathHud(by);
-  const bx = mguns.length ? W - mathBtnW() - 6 : W - 6;
+  drawPowerColumn(by);
+  const bx = mathBallX();
   if (balls.length > 1) { spr('ball', bx, by - 6); text('×' + balls.length, bx - 4, by - 9, K.f, 2); }
 }
 // Left edge, growing upwards from the console: every power-up in effect, with a bar that drains as it runs out.
 const pwrMax = {};
 function drawPowerColumn(by) {
-  let y = by - 12 - mathColH();      // above the left math-gun column
+  let y = by - 12 - mathColH(by);      // above whatever the cross takes of the left edge
   const row = (key, t, col, icon, label) => {
     if (!(t > 0)) { pwrMax[key] = 0; return; }
     const mx = pwrMax[key] = max(pwrMax[key] || 0, t), fr = t / mx;
