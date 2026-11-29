@@ -12,13 +12,13 @@
 // inexact division: every result is taken round the circle. 3 - 4 lands on 11, 11 + 2 on 1, 4 × 3 on 0, × -1 mirrors
 // the face. So a gun can jump over zero for ever: -3 from 1 only ever sees 10, 7, 4, 1, while -5 shares no factor
 // with 12 and gets to 0 from anywhere.
-// A fraction is a number with a denominator in the way (d > 1, kept below the numerator v). Every gun still does
-// true arithmetic on its value, and the goal is still 0, which no fraction reaches until it is whole (or its
-// numerator is 0): 6/8 is reduced with ÷2 to 3/4, × 2 twice takes the denominator away (3/2, then 3), and 3 is an
-// ordinary number. Dividing reduces when the divisor goes into both parts (6/8 ÷ 2 is 3/4, the value unchanged) and
-// otherwise divides the numerator (3/4 ÷ 3 = 1/4); multiplying cancels into the denominator when it can (3/4 × 2 =
-// 3/2) and otherwise grows the numerator (3/4 × 3 = 9/4); plus and minus move the value by whole units and never
-// across zero (7/4 - 1 = 3/4, while 3/4 - 1 does nothing). The denominator never grows.
+// A fraction is a number with a denominator in the way (d > 1, kept below the numerator v), always in lowest
+// terms. The goal is still 0, which no fraction reaches until it is whole. One rule says what a shot touches: it
+// acts on the numerator, and the fraction then tidies itself, which is shown as a step of its own. So 3/4 × 2 =
+// 6/4 = 3/2, × 2 again = 6/2 = 3, and 3 is an ordinary number; 3/4 × 3 = 9/4 just grows. Dividing works only when
+// it goes into the numerator (3/4 ÷ 3 = 1/4, 3/4 ÷ 2 does nothing, as 3 ÷ 2 does nothing). Plus and minus move
+// the value by whole units, written in the fraction's own parts so the numerator is seen to move (7/4 - 4/4 = 3/4),
+// and never across zero (3/4 - 1 does nothing). The denominator never grows.
 // op: '-', '+', '×' or '÷'; n: the operand; rl: seconds to reload one round (the stronger the gun, the longer);
 // c: colour; need: numbers zeroed in total (over all runs) before the gun is earned. Keep the list sorted by need.
 // A view lays the guns out as a cross: '-' left, '+' right, '×' up, '÷' down, × -1 in the centre; a gun may name
@@ -85,27 +85,32 @@ function mgApply(v, q, m = 0) {
   else { r = q.op == '+' ? v + n : v - n; if (r && (r > 0) != (v > 0)) return null; }      // never across zero
   return abs(r) > MG_TOP ? null : r + 0;
 }
-// the same for a fraction v/d: [numerator, denominator, parts changed (1 numerator, 2 denominator, 3 both: a
-// reduction)], or null. A denominator of 1 means the number is whole again.
+// the same for a fraction v/d in lowest terms: [numerator, denominator, parts changed (1 numerator, 2 denominator),
+// the result before it was reduced as [numerator, denominator] or undefined], or null. A denominator of 1 means the
+// number is whole again. Only a multiplication ever leaves something to reduce.
 const mgGcd = (a, b) => { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a; };
 function mgFrac(v, d, q) {
   const n = q.n;
-  let a = v, b = d, ch = 1;
-  if (q.op == '÷') { if (!v || v % n) return null; a = v / n; if (d % n == 0) { b = d / n; ch = 3; } }
-  else if (q.op == '×') { const k = n > 0 ? mgGcd(n, d) : 1; b = d / k; a = v * (n / k); ch = (k > 1 ? 2 : 0) | (a != v); }
+  let a;
+  if (q.op == '÷') { if (!v || v % n) return null; a = v / n; }
+  else if (q.op == '×') a = v * n;
   else { a = q.op == '+' ? v + n * d : v - n * d; if (a && (a > 0) != (v > 0)) return null; }
-  return abs(a) > MG_TOP ? null : [a + 0, a ? b : 1, ch];
+  if (abs(a) > MG_TOP) return null;
+  if (!a) return [0, 1, 1];
+  const k = mgGcd(a, d);
+  return [a / k, d / k, k > 1 ? 3 : 1, k > 1 ? [a, d] : undefined];
 }
 const mgFrS = (v, d) => d > 1 ? v + '/' + d : '' + v;
 // what a hit looks like in words: '12 ÷ 2 = 6', or '4 ÷ 3' with ok false. On a clock the twelves that fell away are
 // written out, '3 - 4 + 12 = 11' or '5 × 3 - 12 = 3', and laps says how many (signed: below zero is negative).
-// A fraction (d > 1) reads '3/4 × 2 = 3/2'; a reduction changes no value, so it is written '6/8 = 3/4'.
-// d is the denominator after the hit (1: whole), ch the parts of the fraction that changed.
+// A fraction (d > 1) reads '3/4 × 3 = 9/4', and with the reduction as its own step '3/4 × 2 = 6/4 = 3/2'; plus and
+// minus are written in its own parts, '7/4 - 4/4 = 3/4'.
+// d is the denominator after the hit (1: whole), ch the parts of the fraction that changed, mid the unreduced result.
 function mgFormula(v, q, m = 0, d = 1) {
   if (d > 1) {
     const f = mgFrac(v, d, q), s = mgFrS(v, d);
     if (!f) return { r: null, ok: false, laps: 0, d, txt: s + ' ' + q.op + ' ' + q.n };
-    return { r: f[0], ok: true, laps: 0, d: f[1], ch: f[2], txt: (f[2] == 3 ? s : s + ' ' + q.op + ' ' + q.n) + ' = ' + mgFrS(f[0], f[1]) };
+    return { r: f[0], ok: true, laps: 0, d: f[1], ch: f[2], mid: f[3], txt: s + ' ' + q.op + ' ' + (q.op == '+' || q.op == '-' ? q.n * d + '/' + d : q.n) + (f[3] ? ' = ' + f[3][0] + '/' + f[3][1] : '') + ' = ' + mgFrS(f[0], f[1]) };
   }
   const r = mgApply(v, q, m), s = v + ' ' + q.op + ' ' + q.n, laps = m && r !== null ? (mgRaw(v, q) - r) / m : 0;
   return { r, ok: r !== null, laps, d: 1, txt: r !== null ? s + (laps ? (laps > 0 ? ' - ' : ' + ') + abs(laps) * m : '') + ' = ' + r : s };
@@ -165,17 +170,16 @@ function mgNumber(lvl, ids = mgLoadout()) {
   }
   return rndi(1, 9);
 }
-// A fraction for the queue, [numerator, denominator], or null when the loadout cannot clear a denominator. The
-// denominator is built from the multipliers on board (×2: 2, 4, 8; ×3: 3, 9; both: 6, 12 too), the numerator shares
-// nothing with it, and about half arrive unreduced by a divisor that is carried, like 6/8. Always solvable.
+// A fraction for the queue, [numerator, denominator] in lowest terms, or null when the loadout cannot clear a
+// denominator. The denominator is built from the multipliers on board (×2: 2, 4, 8; ×3: 3, 9; both: 6, 12 too) and
+// the numerator shares nothing with it. Always solvable.
 function mgFraction(lvl, ids = mgLoadout()) {
-  const qs = ids.map(mgDef), muls = qs.filter(q => q.op == '×' && q.n > 1).map(q => q.n), divs = qs.filter(q => q.op == '÷').map(q => q.n);
+  const muls = ids.map(mgDef).filter(q => q.op == '×' && q.n > 1).map(q => q.n);
   if (!muls.length) return null;
   for (let t = 0; t < 20; t++) {
     let d = 1, v;
     for (let i = 0, k = rndi(1, lvl < 3 ? 2 : 3); i < k; i++) { const n = pick(muls); if (d * n <= (lvl < 6 ? 12 : 18)) d *= n; }
-    do v = rndi(1, round(2 + min(18, lvl * 1.5))); while (mgGcd(v, d) > 1);
-    if (divs.length && chance(.5)) { const c = pick(divs); if (d * c <= 24) { v *= c; d *= c; } }
+    do v = rndi(1, round(3 + min(27, lvl * 2))); while (mgGcd(v, d) > 1);
     if (lvl >= 3 && chance(.2)) v = -v;
     if (mgPar(v, ids, 0, d) >= 0) return [v, d];
   }
@@ -200,4 +204,83 @@ function mgPar(v, ids = mgLoadout(), m = 0, d = 1) {
     }
   }
   return -1;
+}
+
+// ---- linked numbers: several numbers that take every round together ----
+// One round lands on all of them at once, and it only goes through when the operation applies to every one that is
+// still above zero: 12 and 18 take ÷2 and ÷3, but ÷5 is refused by both and the round is spent. So the divisors
+// the numbers share are the fast way down, and nobody has to say "greatest common divisor".
+// vs: the values, ms: their moduli (0 a plain number, 12 a clock). A member at 0 is gone and no longer has a say.
+// Returns the new values, or null when some member refuses; bad (optional) collects the indices that refused.
+function mgLink(vs, q, ms = [], bad) {
+  const out = [];
+  let ok = true;
+  for (let i = 0; i < vs.length; i++) {
+    if (!vs[i]) { out.push(0); continue; }
+    const r = mgApply(vs[i], q, ms[i] | 0);
+    if (r === null) { ok = false; if (bad) bad.push(i); }
+    out.push(r);
+  }
+  return ok ? out : null;
+}
+// The shortest way to bring a linked group to zero with these guns: the gun ids in order, or null when none was
+// found. Breadth-first, so the first answer is the shortest. Values may wander up to a few times the biggest start
+// (multiplying further out never pays) and the search gives up after cap states.
+function mgSolve(vs, ids = mgLoadout(), ms = [], cap = 40000) {
+  const qs = ids.map(mgDef), B = 2 * MG_TOP + 1, lim = max(36, 3 * max(...vs.map(abs)));
+  const key = a => a.reduce((k, v) => k * B + v + MG_TOP, 0);
+  const seen = new Map([[key(vs), null]]), todo = [vs];
+  for (let i = 0; i < todo.length && todo.length < cap; i++) {
+    const x = todo[i];
+    if (x.every(v => !v)) { const path = []; for (let k = key(x), p; (p = seen.get(k)); k = p[0]) path.unshift(p[1]); return path; }
+    for (const g of qs) {
+      const y = mgLink(x, g, ms);
+      if (!y || y.some(v => abs(v) > lim)) continue;
+      const k = key(y);
+      if (!seen.has(k)) { seen.set(k, [key(x), g.id]); todo.push(y); }
+    }
+  }
+  return null;
+}
+// A linked group of k for the field: a common part built from the divisors on board, times a small factor of its
+// own for each member (12 and 18 are 6·2 and 6·3). From level 2 the whole group may sit a step off its round
+// numbers (13 and 19: subtract first), from level 3 it may arrive below zero. With clock, one member is a clock
+// whose hour shares a divisor with the rest when it can. Kept only when the shortest way through the link is no
+// longer than taking the numbers one at a time, so a link never makes a wave longer.
+// Items are a number or { c: hour }; par is the length of the shortest way.
+function mgGroup(lvl, k, ids = mgLoadout(), clock = false) {
+  const qs = ids.map(mgDef), of = op => qs.filter(q => q.op == op && q.n > 0).map(q => q.n), divs = of('÷'), subs = of('-'), adds = of('+');
+  const top = min(MG_TOP, round(8 + 8 * lvl + 2 * lvl * lvl)), cmax = 2 + min(5, floor(lvl)) + (k > 2);
+  let best = null;
+  for (let t = 0; t < 14; t++) {
+    let c = 1;
+    for (let i = 0; i < 1 + lvl / 2 && divs.length; i++) { const d = pick(divs); if (c * d * cmax > top) break; c *= d; }
+    const cof = shuffle(Array.from({ length: cmax }, (_, i) => i + 1)).slice(0, k);
+    let vs = cof.map(f => c * f);
+    const ms = vs.map(() => 0);
+    if (clock) {
+      const hs = []; for (let h = 1; h < CLOCK_M; h++) if (mgGcd(h, c) > 1) hs.push(h);
+      vs[0] = hs.length ? pick(hs) : mgClock(); ms[0] = CLOCK_M;
+    }
+    if (lvl >= 2 && chance(min(.5, .1 * lvl))) {
+      const r = adds.length && chance(.35) ? -rndi(1, max(...adds)) : rndi(1, max(...subs));
+      vs = vs.map((v, i) => ms[i] ? ((v + r) % ms[i] + ms[i]) % ms[i] || 1 : max(1, v + r));
+    }
+    if (lvl >= 3 && !clock && chance(.18)) vs = vs.map(v => -v);
+    if (new Set(vs).size < k && k > 1 && t < 10) continue;                 // twins are dull
+    const path = mgSolve(vs, ids, ms);
+    if (!path) continue;
+    const solo = vs.reduce((s, v, i) => s + mgPar(v, ids, ms[i]), 0), g = { items: vs.map((v, i) => ms[i] ? { c: v } : v), vs, ms, par: path.length, solo, path };
+    if (path.length <= solo) return g;
+    if (!best || g.par - g.solo < best.par - best.solo) best = g;
+  }
+  if (best) return best;
+  const vs = Array.from({ length: k }, (_, i) => (i + 1) * (divs[0] || 2));        // nothing fitted: the plainest group there is
+  return { items: vs, vs, ms: vs.map(() => 0), par: (mgSolve(vs, ids) || []).length, solo: vs.reduce((s, v) => s + mgPar(v, ids), 0), path: mgSolve(vs, ids) };
+}
+// numbers zeroed outside a hit (the smart round pays for the whole puzzle at once): returns the guns just earned
+function mgZeroed(n) {
+  const before = MG.filter(mgOpen).length;
+  meta.zeroed = (meta.zeroed | 0) + n;
+  return MG.filter(mgOpen).slice(before);
 }

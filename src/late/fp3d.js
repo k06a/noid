@@ -886,7 +886,7 @@ function fpNumHit(e) {
   const ids = mguns.map(g0 => g0.q.id);
   for (const g0 of mguns) {
     if (g0.ammo <= 0 || g0.cd > 0) continue;
-    const fr = e.dn ? mgFrac(e.v, e.dn, g0.q) : null, r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : e.dn ? fr && fr[0] : e.iq ? iqApply(e.v, g0.q) : mgApply(e.v, g0.q, e.mod);
+    const fr = e.dn ? mgFrac(e.v, e.dn, g0.q) : null, r = e.eq ? eqRank(e.eq.L, g0.q, mguns) : e.dn ? fr && fr[0] : e.iq ? iqApply(e.v, g0.q) : numLinked(e).every(o => mgApply(o.v, g0.q, o.mod) !== null) ? mgApply(e.v, g0.q, e.mod) : null;      // a linked group takes a round only together
     if (r === null) continue;
     const cost = e.iq ? iqPar(r, e.iq, ids) : e.mod ? mgPar(r, ids, e.mod) : e.dn ? mgPar(r, ids, 0, fr[1]) : abs(r);      // a fraction, like a clock, by the rounds still to go
     if (cost >= 0 && cost < br) { br = cost; best = g0; }

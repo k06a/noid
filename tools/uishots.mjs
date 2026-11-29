@@ -32,6 +32,8 @@ const LIST = [
   ['loot', `NOID.start(0, 3, 4); NOID.god(); NOID.loot([1, 3]); setTimeout(() => { inp.enter = true; }, 700); setTimeout(() => { inp.enter = true; }, 3200);`, 6.3],
   ['title-update', `update = { version: 'V0.40.0', notes: NOTES.slice(0, 2) }; setScreen('title')`, .6],
   ['notes-update', `update = { version: 'V0.40.0', notes: NOTES.slice(0, 2) }; showNotes(true, 'title')`, .5],
+  ['smart', `startRun(); NOID.smart([12, 9])`, 1.2],
+  ['smart-out', `startRun(); NOID.smart([12, 9]); sm.st = 2; sm.t = 1`, .6],
   ['lang', `setScreen('title'); langOpen()`, .8],
 ];
 if (process.env.FULL) Object.assign(seed, { noid_s3_meta: { ship: 3, cleared: 9, coins: 120 }, noid_s3_name: 'MAXIMILI', noid_s3_best: 990000, noid_s4_meta: { ship: 0, cleared: 1, coins: 0 } });      // all five saves

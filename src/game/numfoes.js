@@ -14,7 +14,7 @@ const numBtnCol = q => K[q.c];
 function mkNum(v, x, cy) {
   const e = mkFoe('num', x, -16, { cy });
   e.elite = false; e.sh = 0; e.spr = 'eGrunt';
-  e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.nope = 0; e.ok = 0; e.okc = K['7'];
+  e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.lk = 0; e.lkT = 0; e.nope = 0; e.ok = 0; e.okc = K['7'];
   e.cx = x; e.amp = rnd(14, max(16, W / 2 - 24)); e.ey = 110 + rnd(40); e.cd = rnd(2.5, 5);
   numSize(e);
   return e;
@@ -25,9 +25,36 @@ function mkClock(v, x, cy) {
   numSize(e);
   return e;
 }
+// the fraction a carrier shows: for a beat after a multiplication the result as the shot left it (6/4), then what it
+// reduced to (3/2, or a whole number and no fraction at all).
+// The beat shows why it reduces, in three steps on the plate. The numerator and the denominator open up into
+// products, 2·3 over 2·2. Then the fraction falls into two, 2/2 · 3/2. Then the 2/2 turns into the 1 it always
+// was, 1 · 3/2, and the 1 drops away to leave 3/2. The arithmetic is already done when the beat starts, so the next
+// shot can land at any moment and simply cuts it short.
+const numFr = e => e.midT > 0 ? e.mid : e.dn ? [e.v, e.dn] : null;
+const FRAC_BEAT = 1.3, FRAC_OPEN = .45, FRAC_TWO = .9;  // the whole beat, when the products split in two, when 2/2 becomes 1
+const fracW = (k, r) => abs(r) == 1 && k ? textW((r < 0 ? '-' : '') + k) : textW(r < 0 ? '-' + k : k) + 5 + textW(abs(r));
+// one line of the opened fraction, k·r with the shared factor k in its own colour
+function fracLine(k, r, x, y, ck, col) {
+  const sg = r < 0 ? '-' : '', a = abs(r), w = fracW(k, r);
+  let px = round(x - w / 2);
+  if (sg) { text(sg, px, y, col); px += textW(sg) + 1; }
+  text(k, px, y, ck); px += textW(k);
+  if (a == 1) return;
+  g.fillStyle = col; g.fillRect(px + 2, y + 3, 1, 1);
+  text(a, px + 5, y, col);
+}
+function numSettle(e) {                               // the beat is over: the fraction tidies itself
+  e.midT = 0; e.chg = 3; e.chT = .5; e.ok = .2; numSize(e);
+  ringFx(e.x, e.y, 3, 40, .2, e.okc);
+  if (!e.dn) for (let i = 0; i < 10; i++) part(e.x + rnd(-e.hw, e.hw), e.y + 2, rnd(-50, 50), rnd(10, 60), rnd(.25, .5), '7b', 1);      // the bar snaps
+  sfx('select', 1.3, .5);
+}
 function mkFrac(v, d, x, cy) {
   const e = mkNum(v, x, cy);
-  e.dn = d > 1 ? d : 0; e.v0 = v * d; e.chg = 0; e.chT = 0;      // it pays for the denominator too
+  const k = mgGcd(v, d) || 1;                          // always in lowest terms
+  e.v = v /= k; d /= k;
+  e.dn = d > 1 ? d : 0; e.v0 = v * d; e.chg = 0; e.chT = 0; e.mid = null; e.midT = 0;      // it pays for the denominator too
   numSize(e);
   return e;
 }
@@ -37,30 +64,55 @@ const numMake = (it, x, cy) => it.iq ? mkIneq(it, x, cy) : it.r ? mkRing(it.r, i
 function numSize(e) {
   if (e.mod) { e.hw = 10; e.hh = 10; return; }
   const tr = numTier(e.v);
-  if (e.dn) { e.hw = max(7 + tr, ceil(max(textW(e.v), textW(e.dn)) / 2) + 4 + tr); e.hh = 10 + 2 * (tr > 0); return; }
+  const fr = numFr(e);
+  if (fr) {
+    const k = fr[2], w = k ? max(fracW(k, fr[0] / k), fracW(k, fr[1] / k)) : max(textW(fr[0]), textW(fr[1]));
+    e.hw = max(7 + tr, ceil(w / 2) + 4 + tr); e.hh = 10 + 2 * (tr > 0); return;
+  }
   e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
 // The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
 // a few on the field, the rest queued and arriving as the field empties. While any task is open, packs of ordinary
 // invaders of changing kinds keep arriving; each later pack pays less score and drops less, so stalling earns nothing.
-let numQueue = [], numT = 0, packT = 0, packN = 0;
-const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once
+// The numbers on the field are linked: they arrive as a group of two (three from round 4), a round that lands on one
+// lands on all of them, and it goes through only when the operation applies to every one. The next group comes when
+// the whole group is zeroed. Groups are built around divisors the numbers share (mgGroup), so the link is a shortcut.
+let numQueue = [], numT = 0, packT = 0, packN = 0, lkSeq = 0;      // the queue holds groups: arrays of items
+const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once: the size of a group
+const numLinked = e => e.lk ? foes.filter(o => o.num && !o.dead && o.lk == e.lk) : [e];
+// put a group on the field side by side; its members sway together, so the chain between them never tangles
+function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0) {
+  const k = items.length, lk = k > 1 ? ++lkSeq : 0, ph = rnd(TAU), made = [];
+  items.forEach((it, i) => {
+    const e = numMake(it, k > 1 || !numsAlive() ? W * (i + 1) / (k + 1) : rnd(24, W - 24), y + (k == 2 ? (i ? 9 : -5) : 0));      // three stand level, so their sums stack above them
+    if (lk) { e.lk = lk; e.ph = ph; e.t = 0; e.amp = max(6, W / (k + 1) - 18); }
+    if (drop) e.ey = drop;
+    made.push(e);
+  });
+  if (lk && meta.lk < 3 && scrName == 'play') { meta.lk++; saveMeta(); popup(W / 2, y + 44, T('linkHint'), K.o, 1); }
+  return made;
+}
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
   const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
-  for (let i = 0; i < n; i++) {
-    const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids);      // each next one a little bigger
-    numQueue.push(iqOn() && chance(.22) ? iqMake(l, ids) : ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
+  // Plain numbers and clocks come as a linked group, each next one a little bigger; a linked group clears in fewer
+  // rounds than its numbers apart, so it is built a notch larger. Inequalities, rings and fractions fly on their own.
+  for (let i = 0, k = NUM_FIELD(); i < n;) {
+    const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids), m = min(k, n - i);
+    if (iqOn() && chance(.22)) { numQueue.push([iqMake(l, ids)]); i++; }
+    else if (ringsOn() && chance(RING_SHARE)) { numQueue.push([ringItem(ids)]); i++; }
+    else if (fr) { numQueue.push([{ f: fr }]); i++; }
+    else { numQueue.push(m > 1 ? mgGroup(l * 1.3 + 1, m, ids, mgClocksOn() && chance(.45)).items : [mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids)]); i += m; }
   }
-  for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
-  numT = 2; packT = 12; packN = 0;
+  numGroup(numQueue.shift());
+  numT = 1.2; packT = 12; packN = 0;
 }
 const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
-const numsLeft = () => numQueue.length + numsAlive();
+const numsLeft = () => numQueue.reduce((s, q) => s + q.length, 0) + numsAlive();
 function numDirector(dt) {
-  if (numQueue.length && numsAlive() < NUM_FIELD() && (numT -= dt) <= 0) { numT = 2; numMake(numQueue.shift(), rnd(24, W - 24), fieldY(.25 + .45 * random())); sfx('spawn', .8); }
+  if (numQueue.length && (!numsAlive() || numsAlive() + numQueue[0].length <= NUM_FIELD()) && (numT -= dt) <= 0) { numT = 1.2; numGroup(numQueue.shift()); sfx('spawn', .8); }
   if (!numsLeft() || (packT -= dt) > 0) return;
   let crowd = 0;
   for (const e of foes) if (!e.dead && !e.num && !e.noreq) crowd++;
@@ -82,11 +134,13 @@ function numMove(e, dt) {
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
   if (e.chT > 0) e.chT -= dt;
+  if (e.midT > 0 && (e.midT -= dt) <= 0) numSettle(e);
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
   const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
   e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  if (e.lkT > 0) e.lkT -= dt;
   if (e.iq) iqTick(e, dt);
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
@@ -159,14 +213,34 @@ function drawNum(e) {
     if (tr > 2) { glow(x - 4, ey, 3, K.i, .7); glow(x + 4, ey, 3, K.i, .7); }
   }
   glowRect(x - w, y - h, 2 * w, 2 * h, edge, hot ? .7 : tr > 2 ? .12 : .3);
-  if (e.dn) {                                         // numerator, bar, denominator: the part just changed burns in the gun's colour
+  const fr = numFr(e);
+  if (fr) {                                           // numerator, bar, denominator: the part just changed burns in the gun's colour
     const ty = y - h + 2 + 2 * (tr > 0), ink = tr > 2 ? K.o : K.v, lit = e.chT > 0 ? e.chg : 0, on = floor(e.chT * 12) % 2 ? K['7'] : e.okc;
-    const bw = max(textW(e.v), textW(e.dn)) + 2;
-    text(e.v, x, ty, lit & 1 ? on : ink, 1);
-    g.fillStyle = edge; g.fillRect(x - ceil(bw / 2), ty + 8, bw, 1);
-    text(e.dn, x, ty + 10, lit & 2 ? on : ink, 1);
-    if (lit & 1) glow(x, ty + 3, 7, e.okc, .5);
-    if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
+    const k = fr[2];
+    if (k) {
+      const a = fr[0] / k, b = fr[1] / k, u = FRAC_BEAT - e.midT, ck = e.okc;
+      const fw = max(fracW(k, a), fracW(k, b)), kw = textW(k), rw = max(textW(a), textW(b)), x0 = round(x - (kw + 5 + rw) / 2);
+      if (u < FRAC_OPEN) {                            // 2·3 over 2·2, the shared factor burning on both lines
+        g.fillStyle = edge; g.fillRect(x - ceil(fw / 2) - 1, ty + 8, fw + 2, 1);
+        fracLine(k, a, x, ty, ck, ink); fracLine(k, b, x, ty + 10, ck, ink);
+      } else {                                        // two fractions side by side: 2/2 · 3/2, and then 1 · 3/2
+        const rx = x0 + kw + 5 + rw / 2, one = u >= FRAC_TWO, fade = one ? clamp((FRAC_BEAT - u) / (FRAC_BEAT - FRAC_TWO) * 1.6, 0, 1) : 1;
+        text(a, rx, ty, ink, 1); text(b, rx, ty + 10, ink, 1);
+        g.fillStyle = edge; g.fillRect(round(rx - rw / 2) - 1, ty + 8, rw + 2, 1);
+        g.globalAlpha = fade;
+        g.fillStyle = ink; g.fillRect(x0 + kw + 2, ty + 8, 1, 1);
+        if (one) { text(1, x0 + kw / 2, ty + 5 + round((1 - fade) * 4), K['7'], 1); glow(x0 + kw / 2, ty + 8, 5, e.okc, .5 * fade); }
+        else { text(k, x0, ty, ck); text(k, x0, ty + 10, ck); g.fillStyle = e.okc; g.fillRect(x0 - 1, ty + 8, kw + 2, 1); }
+        g.globalAlpha = 1;
+      }
+    } else {
+      const bw = max(textW(fr[0]), textW(fr[1])) + 2;
+      text(fr[0], x, ty, lit & 1 ? on : ink, 1);
+      g.fillStyle = edge; g.fillRect(x - ceil(bw / 2), ty + 8, bw, 1);
+      text(fr[1], x, ty + 10, lit & 2 ? on : ink, 1);
+      if (lit & 1) glow(x, ty + 3, 7, e.okc, .5);
+      if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
+    }
   } else text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
@@ -206,6 +280,7 @@ function drawClock(e) {
 function mathArm() { mguns = mgArm(); mshots = []; }
 function mathPress(i) {
   const s = mguns[i];
+  if (smUp()) return smPress(i);
   if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
@@ -237,35 +312,66 @@ function mathStep(dt) {
   }
   prune(mshots);
 }
+// A round lands. On a linked group it is put to every member at once: if one of them refuses, nobody takes it
+// (the ones in the way show the cross and their sum), otherwise all of them change together.
 function numStruck(e, m) {
   if (e.iq) return iqStruck(e, m);                    // a band to enter, not a zero to reach (ineq.js)
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod, e.dn || 1), up = e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells
-  if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
-    e.nope = .5;
-    popup(e.x, e.y - up, f.txt + ' ×', K.i);
+  const q = m.q, grp = numLinked(e), bad = grp.filter(o => !mgFormula(o.v, q, o.mod, o.dn || 1).ok);
+  if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
+  if (bad.length) {                                   // 4 ÷ 3, 2 - 4: nothing happens, and it shows
+    for (const o of bad) { o.nope = .5; popup(o.x, o.y - numUp(o), mgFormula(o.v, q, o.mod, o.dn || 1).txt + ' ×', K.i); }
     for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
     sfx('bad', 1.5, .6);
-    return;
-  }
+  } else for (const o of grp) numTake(o, q);
+  if (smUp()) smShot();
+}
+const numUp = e => e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells, the rings, the bar
+function numTake(e, q) {
+  const calm = smUp(), up = numUp(e);
+  const f = calm ? mgFormula(e.v, q, e.mod, e.dn || 1) : mgHit(e.v0, e.v, q, e.mod, e.dn || 1);      // the smart round pays at the end, not per number
   popup(e.x, e.y - up, f.txt, numBtnCol(q));
   if (e.mod) clockSet(e, e.v, f.r, q);
   if (e.dn) {
-    e.chg = f.ch; e.chT = .7;
-    if (f.d < 2) {                                    // the denominator is gone: the bar snaps and a whole number is left
-      for (let i = 0; i < 10; i++) part(e.x + rnd(-e.hw, e.hw), e.y + 2, rnd(-50, 50), rnd(10, 60), rnd(.25, .5), '7' + q.c, 1);
-      sfx('select', 1.3, .5);
-    }
+    e.chg = 1; e.chT = .7;
+    if (f.mid && f.r) { e.mid = [f.mid[0], f.mid[1], f.mid[0] / f.r]; e.midT = FRAC_BEAT; }      // 6/4 opens up for a beat before it settles to 3/2
+    else e.midT = 0;
     e.dn = f.d > 1 ? f.d : 0;
   }
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
-  if (f.zero) {
-    if (e.rings) { const b = ceil(e.L / 4) + e.rings.length; f.coins += b; meta.coins += b; saveMeta(); }      // the wait is paid for
-    e.hp = 0; e.dead = true; NUM_T.kill(e);
-    popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
-    for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  if (f.r !== 0) return;
+  e.hp = 0; e.dead = true;
+  if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
+  if (e.rings) { const b = ceil(e.L / 4) + e.rings.length; f.coins += b; meta.coins += b; saveMeta(); }      // the wait is paid for
+  NUM_T.kill(e);
+  popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
+  for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+}
+const smUp = () => scrName == 'smart';                // the smart round (late/smart.js) is on: calm rules
+// the chain between linked numbers: beads of light running from one to the next; it flares in the gun's colour when
+// a round goes through all of them and in red when one of them refuses
+function drawLinks() {
+  const seen = {};
+  for (const e of foes) {
+    if (!e.lk || e.dead || seen[e.lk]) continue;
+    seen[e.lk] = 1;
+    const grp = numLinked(e).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < grp.length; i++) {
+      const a = grp[i - 1], b = grp[i], hot = a.lkT > 0, col = hot ? a.lkC : K.o;
+      const dx = b.x - a.x, dy = b.y - a.y, d = hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const x0 = a.x + ux * (a.hw + 2), y0 = a.y + uy * (a.hw + 2), len = d - a.hw - b.hw - 4;
+      if (len < 2) continue;
+      if (hot) { zap(x0, y0, x0 + ux * len, y0 + uy * len, col); continue; }
+      const run = (timeNow * 14) % 6;
+      for (let p = 0; p < len; p += 2) {
+        const lit = ((p - run) % 6 + 6) % 6 < 2, x = round(x0 + ux * p), y = round(y0 + uy * p + sin(p * .35 + timeNow * 3) * 1.2);
+        g.fillStyle = lit ? K['7'] : K.n; g.fillRect(x, y, 1, 1);
+        if (lit) { gg.fillStyle = col; gg.fillRect(x - 1, y - 1, 3, 3); }
+      }
+      for (const [o, sx] of [[a, 1], [b, -1]]) { const cx = round(o.x + sx * ux * (o.hw + 1)), cy = round(o.y + sx * uy * (o.hw + 1)); g.fillStyle = K.o; g.fillRect(cx - 1, cy - 1, 2, 3); glow(cx, cy, 3, K.o, .6); }
+    }
   }
 }
 function drawMath() {
