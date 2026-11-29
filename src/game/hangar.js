@@ -188,7 +188,7 @@ SCR.hangar = {
       if (seen(h)) {
         panel(ox, y, cw, h, on ? K.r : op ? K['4'] : K['3'], on ? K['2'] : K['1']);
         g.globalAlpha = op ? 1 : fog ? .25 : .5;
-        text(fog ? '?' : mgLabel(q), ox + 5, y + 2, c, 0, 2);
+        { const lab = fog ? '?' : mgLabel(q), big = textW(lab) <= 12; text(lab, ox + 5, y + (big ? 2 : 5), c, 0, big ? 2 : 1); }
         g.globalAlpha = 1;
         if (op) {
           text(T('mgRl') + q.rl + T('sec'), ox + 34, y + 2, on ? K.v : K.u);
