@@ -75,7 +75,7 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c == 'Space' || c.startsWith('Arrow') || c == 'Tab') e.preventDefault();
   if (inp.typing) {
-    if (e.key.length == 1) inp.chars += e.key; else if (c == 'Backspace') inp.chars += '\b'; else if (c == 'Enter') inp.enter = true;
+    if (e.key.length == 1) inp.chars += e.key; else if (c == 'Backspace') inp.chars += '\b'; else if (c == 'Enter') inp.enter = true; else if (c == 'Escape') inp.pause = true;
     e.preventDefault();
     return;
   }
