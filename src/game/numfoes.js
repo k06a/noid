@@ -61,7 +61,7 @@ function spawnNums() {
   numGroup(numQueue.shift());
   numT = 1.2; packT = 12; packN = 0;
 }
-const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.dead) n++; return n; };
+const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
 const numsLeft = () => numQueue.reduce((s, q) => s + q.length, 0) + numsAlive();
 function numDirector(dt) {
   if (numQueue.length && !numsAlive() && (numT -= dt) <= 0) { numT = 1.2; numGroup(numQueue.shift()); sfx('spawn', .8); }
@@ -81,7 +81,7 @@ function numDirector(dt) {
   popup(W / 2, 30, T('reinf'), K.i, 1); sfx('warn', 1.3, .5);
 }
 function numMove(e, dt) {
-  if (e.eq) return;                                   // an equation is flown by its boss
+  if (e.eq) eqStep(e, dt);                            // a loot capsule: an expression around a power-up (late/equation.js)
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
