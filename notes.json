@@ -1,4 +1,7 @@
 [
+  { "v": "0.12.0",
+    "en": ["Twelve ships in the hangar, more compact rows", "Locked ships carry a lock; the list opens two ships ahead"],
+    "ru": ["Двенадцать кораблей в ангаре, строки компактнее", "На закрытых кораблях замок, список открывается на два вперёд"] },
   { "v": "0.11.0",
     "en": ["An UPDATE button appears when a new version is out", "Short release notes, in English or Russian"],
     "ru": ["Кнопка ОБНОВЛЕНИЕ появляется, когда выходит новая версия", "Краткие заметки о версии, на русском или английском"] },
