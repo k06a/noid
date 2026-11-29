@@ -179,11 +179,12 @@ function startRun() {
   score = 0; combo = 0; maxCombo = 0; kills = 0; roundN = 1; runT = 0;
   clearWorld(); resetPlayer();
   D = baseD();
-  dropMeter = .35; dropAt = 0;
+  dropMeter = .35; dropAt = 0; mgReq = [];
   setScreen('choose');
 }
 function startRound(offer) {
   sector = offer; D = makeD(offer);
+  mgReq = offer.req || [];                    // the guns this round's tasks call for (mathguns.js)
   clearWorld(); formations = [];
   waveN = 0; usedArch = [];
   roundStats = { score, kills, t: 0, combo: 0 };

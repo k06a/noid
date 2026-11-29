@@ -13,9 +13,9 @@ const BOT = `window.__bot = window.__bot || setInterval(() => {
   const b = balls.filter(b => !b.stuck && b.vy > 0).sort((a, b) => b.y - a.y)[0];
   if (b) inp.mx = b.x + Math.sin(performance.now() / 250) * 5;
 }, 16);`;
-const DEMO_ARTS = `meta.cleared = 6; meta.arts = []; meta.eq = [];
+const DEMO_ARTS = `meta.cleared = 6; meta.zeroed = 40; meta.coins = 30; meta.arts = [];
   for (const r of [0, 1, 1, 2, 3, 0, 2, 4, 1, 3, 2, 0]) addArtifact(genArtifact(r));
-  shipSlots(0)[0] = meta.arts[4].id; shipSlots(0)[1] = meta.arts[6].id;`;
+  meta.arts.sort((a, b) => b.r - a.r);`;
 
 // a laser caught by a black hole's photon ring: it winds round three times and cuts the squadrons on those orbits
 // (two extra squadrons and tougher hulls, so the cut is still in progress when the shutter clicks)

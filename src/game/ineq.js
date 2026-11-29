@@ -14,6 +14,7 @@ const IQ_NEED = 12;            // numbers zeroed in total before inequalities tu
 const IQ_NEED2 = 20;           // ... and before two-sided corridors do
 const IQ_HP = 6;               // about as tough as a tank once the shield is open
 const iqOn = () => (meta.zeroed | 0) >= IQ_NEED;
+mgTask('iq', iqOn, ['a1', 'a2', 'm2']);                   // a band above the number is reached by climbing
 const iqA = c => c.lo === null ? -1 / 0 : c.lo + (c.ls ? 1 : 0);      // the smallest whole number inside
 const iqB = c => c.hi === null ? 1 / 0 : c.hi - (c.hs ? 1 : 0);       // and the largest
 const iqIn = (c, v) => v >= iqA(c) && v <= iqB(c);

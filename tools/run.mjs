@@ -13,6 +13,7 @@ await t.page.evaluate(type => {
     if (scrName == 'choose') { inp.num = type < 0 ? 1 + Math.floor(Math.random() * 3) : offers.findIndex(o => o.type == type) + 1; return; }
     if (scrName == 'loot') { if (Math.random() < .04) inp.enter = true; return; }
     if (scrName == 'clear') { inp.enter = true; return; }
+    if (scrName == 'smart') { smDone(); return; }
     if (scrName != 'play') return;
     const b = balls.filter(b => !b.stuck && !b.hole && b.vy > 0).sort((a, b) => b.y - a.y)[0];
     if (b && b.y > H * .45) inp.mx = b.x + Math.sin(performance.now() / 250) * 5; else if (drops.length) inp.mx = drops[0].x;

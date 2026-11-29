@@ -10,7 +10,7 @@ const CHROME = process.env.CHROME || [
   '/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium',
 ].find(p => fs.existsSync(p));
 
-export async function open(file = 'dist/dev.html', { w = 360, h = 640, dsf = 2, touch = true, lang = 'en' } = {}) {
+export async function open(file = 'dist/dev.html', { w = 360, h = 640, dsf = 2, touch = true, lang = 'en', seed = null } = {}) {
   const browser = await puppeteer.launch({
     executablePath: CHROME, headless: 'new',
     args: ['--no-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', `--lang=${lang}`],
@@ -21,6 +21,7 @@ export async function open(file = 'dist/dev.html', { w = 360, h = 640, dsf = 2, 
   page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message)));
   page.on('console', m => { if (m.type() == 'error' || m.type() == 'warning') errors.push(m.type() + ': ' + m.text()); else if (process.env.VERBOSE) console.log('[page]', m.text()); });
   await page.evaluateOnNewDocument(l => { try { localStorage.setItem('noid_lang', JSON.stringify(l)); } catch (e) { } }, lang);
+  if (seed) await page.evaluateOnNewDocument(o => { try { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); } catch (e) { } }, seed);      // storage as a test wants it, before the game reads it
   if (process.env.NO_DS) await page.evaluateOnNewDocument(() => { delete window.DecompressionStream; });   // exercise the inflate fallback
   const [f, hash] = file.split('#');
   await page.goto(/^https?:/.test(file) ? file : pathToFileURL(path.join(root, f)).href + (hash ? '#' + hash : ''));

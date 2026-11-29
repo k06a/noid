@@ -5,6 +5,8 @@
 //   - The core is sealed until one plate that touches it is gone. Sealed, it shows its number dimmed behind shutters
 //     and math rounds clink off it. Open, it is an ordinary number, but a round still has to fly in through the hole.
 //   - A part cut off from the core breaks away and blows, so the joints are worth aiming at.
+//   - Linked numbers each get their own, slimmer ship. The link carries a round past armour: open one core, and what
+//     lands on it lands on the whole group, sealed members too.
 //   - Guns shoot at the ship and engines carry the hull: knock a gun off and that fire stops, knock the engines off
 //     and the ship crawls.
 // The shape generator (shipGen) grows the left half of the ship cell by cell from the core and mirrors it, so
@@ -81,7 +83,7 @@ const hullHp = k => ceil(k.hp * (1 + (roundN - 1) * .12) + (D ? D.php : 0) * .5)
 // parts a ship gets: a scout of four or so in round 1, a layered hull later; phones get a little less
 const hullBudget = () => clamp(round(4 + (roundN - 1) * 1.8 + (waveN - 1) + rnd(-1, 2)), 3, W < 200 ? 18 : 26);
 // every number arrives in a ship, except the first ones of a run's first wave: those teach the arithmetic alone
-const hullWanted = () => scrName != 'fp';
+const hullWanted = () => scrName == 'play';             // not in the 3D cockpit and not in the smart round
 
 const HULL_T = {
   kill(p, src) {
@@ -104,9 +106,9 @@ const HULL_T = {
   draw(p) { if (p.loose) drawHullPart(p); else if (!p.st.own || p.st.own.dead) p.dead = true; },
 };
 
-function mkHull(e, n = hullBudget(), seed = rndi(1, 1e9)) {
+function mkHull(e, n = hullBudget(), seed = rndi(1, 1e9), tight) {
   const wc = clamp(ceil((2 * e.hw - 1) / HS), 2, 4), hc = clamp(ceil((2 * e.hh - 1) / HS), 2, 3);
-  const plan = shipGen(n, seed, wc, hc, clamp(floor(W * .19 / HS - wc / 2), 2, 6)), mid = (wc - 1) / 2, my = (hc - 1) / 2;
+  const plan = shipGen(n, seed, wc, hc, tight ? 2 : clamp(floor(W * .19 / HS - wc / 2), 2, 6)), mid = (wc - 1) / 2, my = (hc - 1) / 2;
   const h = e.hull = {
     own: e, wc, hc, mid, my, seed, parts: [], map: new Map(), open: false, guns: 0, engs: 0, eng0: 0, mt: e.t, say: 0, mw: 0, up: 0, dn: 0, total: 0,
     partAt(wx, wy) { return this.map.get(hullKey(round((wx - e.x) / HS + mid), round((wy - e.y) / HS + my))) || null; },

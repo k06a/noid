@@ -97,7 +97,7 @@
   when exact (4 ÷ 3 does nothing), adding and subtracting never jump across zero (2 - 4 does nothing), and `× -1`
   flips the sign, so a negative number is finished with plus. Every hit shows its formula, a miss shows a red cross.
   Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
-  pay, and six guns (`-1` and `× -1` always among them) are picked in the hangar. The numbers grow with the round,
+  pay, and six guns (`-1` and `× -1` always among them) go along: the first of your list in the hangar. The numbers grow with the round,
   and so does how frightening their carriers look.
 - **Clocks.** After a few zeroed numbers, alarm clocks join in: a number on a circle of twelve, beaten at twelve
   o'clock (0). The same guns work, but nothing is refused except an inexact division: the result is carried round
@@ -105,12 +105,12 @@
   `× -1` mirrors the face). So a gun can jump over zero for ever: `-3` from 1 only ever sees 10, 7, 4, 1, `-4` and
   `-8` stay on every fourth hour, while `-5` shares no factor with 12 and lands on 0 from anywhere.
 - **Fractions.** Carry a multiplier (`×2` or `×3`) and some numbers arrive as fractions, numerator over
-  denominator. The goal is still 0, so the denominator has to go first: 6/8 is reduced with `÷2` to 3/4, `×2`
-  twice takes it to 3/2 and then 3, and 3 is finished like any number. The guns do true arithmetic on the value: a
-  divisor that goes into both parts reduces (written 6/8 = 3/4), otherwise it divides the numerator (3/4 ÷ 3 = 1/4);
-  a multiplier cancels into the denominator when it can and otherwise grows the numerator (3/4 × 3 = 9/4); plus and
-  minus move by whole units and never across zero (7/4 - 1 = 3/4, 3/4 - 1 does nothing). Denominators are built
-  from the multipliers on board, and the part a shot changed lights up.
+  denominator, always in lowest terms. The goal is still 0, so the denominator has to go first. One rule says what
+  a shot touches: it acts on the numerator, and the fraction then tidies itself as a visible step of its own. So
+  3/4 × 2 = 6/4 = 3/2 (the 6/4 stays up for a beat), × 2 again = 6/2 = 3, and 3 is finished like any number, while
+  3/4 × 3 = 9/4 only grows. Dividing works when it goes into the numerator (3/4 ÷ 3 = 1/4, 3/4 ÷ 2 does nothing);
+  plus and minus move by whole units, written in the fraction's own parts (7/4 - 4/4 = 3/4), and never across zero.
+  Denominators are built from the multipliers on board, and the part a shot changed lights up.
 - **Rings.** The least common multiple as something to watch: a small number inside two or three rings of shield
   plates. A ring of 3 is a circle cut into 3 parts, two plates and a window, and every ring turns one part per beat,
   so its window faces the ship every 3 beats; a ring of 7, every 7. A round gets in only through all the windows at
@@ -143,9 +143,14 @@
   than the one below: from a pop of sparks to lightning, a pillar of fire, prismatic waves, reality glitching,
   light from above and, at the top, the sky caving in and banging. Inside: upgrades for the rest of the run
   (revives, a ghost ship, self-healing hull, an event horizon that swallows bullets…) and artifacts.
-- **Hangar.** One scrolling list: four ships with different hulls, guns and numbers of slots, and under them every
-  artifact found so far — kept between runs. All rows share the same stat columns (fire rate, damage, blast radius,
-  hull, luck, barrels), so comparing is a glance down a column; tap an artifact to fit it or take it off.
+- **Hangar: one screen before every run.** Twelve ships in a strip across the top; a ship is a container with its own
+  hull, gun and number of slots. Under it your artifacts are one list in your own order, kept between runs: drag a
+  row by its left end to reorder, and the ship takes the first N, marked by a cut line. Changing ship only moves the
+  line, nothing is picked again. Math guns work the same way, and every round adds its own: the guns its tasks
+  are built around are shown on the sector card, ride on top of your list (lent if not earned yet), and your own
+  order fills the places that remain. All rows share the same stat columns (fire rate, damage,
+  blast radius, hull, luck, barrels), so comparing is a glance down a column. No ship is best at everything: the
+  toughest and deadliest carry the fewest artifacts.
 - **Cockpit view** (its button is parked for now: `FP3D_ENTRY` in `src/game/screens.js`). The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
   the formations, planets, stars, black holes and stations you were fighting are lifted into a voxel world and keep
   moving, and enemy fire is re-aimed at your ship. Five guns of its own (pulse, scatter, plasma, homing missiles,
