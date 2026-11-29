@@ -104,6 +104,11 @@
   the face, the hand sweeps past twelve and the bells ring (3 - 4 + 12 = 11, 11 + 2 - 12 = 1, 4 × 3 - 12 = 0, and
   `× -1` mirrors the face). So a gun can jump over zero for ever: `-3` from 1 only ever sees 10, 7, 4, 1, `-4` and
   `-8` stay on every fourth hour, while `-5` shares no factor with 12 and lands on 0 from anywhere.
+- **Rings.** The least common multiple as something to watch: a small number inside two or three rings of shield
+  plates. A ring of 3 is a circle cut into 3 parts, two plates and a window, and every ring turns one part per beat,
+  so its window faces the ship every 3 beats; a ring of 7, every 7. A round gets in only through all the windows at
+  once: every 21 beats for 3 and 7, but every 12 and not 24 for 4 and 6. Each ring prints its count (`2/3`, `5/7`)
+  and the enemy prints the beat under the gate. One ring at first, then pairs, pairs that share a factor, three rings.
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,

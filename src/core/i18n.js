@@ -52,6 +52,7 @@ const STR = {
   c_shrink: ['SHRINK!', 'СЖАТИЕ!'], c_fast: ['OVERDRIVE!', 'РАЗГОН!'], c_drain: ['LEAK!', 'УТЕЧКА!'], c_jam: ['JAMMED!', 'ЗАКЛИНИЛО!'],
   // bosses
   bs0: ['OVERSEER', 'НАДЗИРАТЕЛЬ'], bs1: ['CITADEL', 'ЦИТАДЕЛЬ'], bs2: ['THE MAW', 'ПАСТЬ'], bs3: ['HELIARCH', 'ГЕЛИАРХ'], bs4: ['STAR WYRM', 'ЗВЁЗДНЫЙ ЗМЕЙ'], bs5: ['EQUATION', 'УРАВНЕНИЕ'],
+  ringHint: ['SHOOT WHEN ALL THE WINDOWS FACE YOU', 'СТРЕЛЯЙ, КОГДА ВСЕ ОКНА СМОТРЯТ НА ТЕБЯ'],
   eqHint: ['EVERY SHOT REWRITES IT', 'КАЖДЫЙ ВЫСТРЕЛ МЕНЯЕТ ЕГО'], eqFree: ['FREED', 'СВОБОДЕН'], eqWrap: ['NEW LAYER', 'НОВЫЙ СЛОЙ'],
 };
 function T(k) { const s = STR[k]; return s ? s[LANG] : k; }

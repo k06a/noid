@@ -246,6 +246,7 @@ Object.assign(window.NOID, {
   god(v = true) { godMode = v; },
   num(v = 12) { return mkNum(v, W / 2, fieldY(.3)).v; },
   clock(v = 5) { return mkClock(v, W / 2, fieldY(.3)).v; },
+  ring(ps = [3, 4], v = 1) { return mkRing(ps, v, W / 2, fieldY(.3)); },
   press(i) { mathPress(i); },
   nums() { return foes.filter(e => e.num && !e.dead).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },

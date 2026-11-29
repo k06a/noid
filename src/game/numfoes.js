@@ -23,8 +23,8 @@ function mkClock(v, x, cy) {
   numSize(e);
   return e;
 }
-// what waits in the queue is a number, or { c: hour } for a clock
-const numMake = (it, x, cy) => it.c ? mkClock(it.c, x, cy) : mkNum(it, x, cy);
+// what waits in the queue is a number, { c: hour } for a clock, or { r: [parts of each ring], v } for a ringed number
+const numMake = (it, x, cy) => it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : mkNum(it, x, cy);
 function numSize(e) { if (e.mod) { e.hw = 10; e.hh = 10; return; } const tr = numTier(e.v); e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
 // The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
@@ -37,7 +37,7 @@ function spawnNums() {
   const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
-  for (let i = 0; i < n; i++) numQueue.push(mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
+  for (let i = 0; i < n; i++) numQueue.push(ringsOn() && chance(RING_SHARE) ? ringItem(ids) : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
   for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
   numT = 2; packT = 12; packN = 0;
 }
@@ -66,7 +66,9 @@ function numMove(e, dt) {
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
   if (e.mod) clockTurn(e, dt);
-  e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, e.hw + 2, W - e.hw - 2);
+  if (e.rings) ringStep(e, dt);
+  const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
+  e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
@@ -104,6 +106,7 @@ const NUM_T = {
 const numTier = v => (v = abs(v)) < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
 function drawNum(e) {
   if (e.mod) return drawClock(e);
+  if (e.rings) ringDraw(e);
   const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
   const x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh, f = floor(e.t * 4) % 2, pul = .5 + .5 * sin(e.t * (3 + tr));
   const hot = e.flash > 0 || e.ok > 0, base = ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
@@ -198,7 +201,9 @@ function mathStep(dt) {
     m.x += m.vx * dt; m.y += m.vy * dt;
     if (m.x < -6 || m.x > W + 6 || m.y < TOPY - 4 || m.y > H) { m.dead = true; continue; }
     for (const e of foes) {
-      if (!e.num || e.dead || e.ey > 0 || !hitTest(m.x, m.y, 2, e)) continue;
+      if (!e.num || e.dead || e.ey > 0) continue;
+      if (e.rings) { if (ringShot(e, m)) { m.dead = true; break; } continue; }      // plates first (ringfoes.js)
+      if (!hitTest(m.x, m.y, 2, e)) continue;
       m.dead = true;
       numStruck(e, m);
       break;
@@ -208,7 +213,7 @@ function mathStep(dt) {
 }
 function numStruck(e, m) {
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod), up = e.mod ? 21 : 12;      // the words go above the bells
+  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod), up = e.mod ? 21 : e.rings ? e.r + 22 : 12;      // the words go above the bells
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
     e.nope = .5;
     popup(e.x, e.y - up, f.txt + ' ×', K.i);
@@ -222,6 +227,7 @@ function numStruck(e, m) {
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
   if (f.zero) {
+    if (e.rings) { const b = ceil(e.L / 4) + e.rings.length; f.coins += b; meta.coins += b; saveMeta(); }      // the wait is paid for
     e.hp = 0; e.dead = true; NUM_T.kill(e);
     popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
     for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
