@@ -78,7 +78,8 @@
   Lightning is a chain reaction: every target struck passes the charge on to its 2–3 nearest neighbours, step by
   step, and its reach and depth grow with the gun's power (level × barrels × damage).
 - **Number enemies.** Some invaders carry a number and ignore bullets, the ball and blasts: only arithmetic beats
-  them. Math-gun buttons on the right edge (keys `1`-`4`) fire `÷2 ÷3 ÷5 ÷7` and `-1 -2 -4 -8` the moment they are
+  them. Math-gun buttons on both edges (keys `1`-`4`; the side you press stays bright, the other fades, for left- or
+  right-handed play) fire `÷2 ÷3 ÷5 ÷7` and `-1 -2 -4 -8` the moment they are
   pressed. Division works only when exact (4 ÷ 3 does nothing) and subtraction never goes below zero (2 - 4 does
   nothing), so you divide to shrink and subtract to finish at exactly 0. Every hit shows its formula, a miss shows a
   red cross. Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins

@@ -11,11 +11,13 @@ P.ship = 0;
 function resetPlayer() {
   P.perk = newPerks();
   Object.assign(P, { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 });
+  P.perk.revive = START_LIVES - 1;            // spare lives: losing the hull costs one and brings the ship back whole
   const st = P.st = loadoutStats();
   P.ship = meta.ship;
   P.max = P.hp = st.hull;
   P.barrels = min(MAX_PERM_BARRELS, st.brl);
 }
+const START_LIVES = 3;
 const wideK = () => W / 180;                 // how much wider than the narrowest field we are
 const ballSpeed = () => (150 + min(80, (roundN - 1) * 5)) * D.ball * (P.fast > 0 ? 1.35 : 1) * pow(wideK(), .25);
 
@@ -275,7 +277,7 @@ function hurtPlayer(d, x) {
   sparks(x === undefined ? P.x : x, padY(), 12, 'jihg', 75, .5);
   if (P.hp <= 0) {
     if (P.perk.revive > 0) {                    // phoenix: back from the dead in a ring of fire
-      P.perk.revive--; P.hp = round(P.max * .5); P.inv = 2.5;
+      P.perk.revive--; P.hp = P.max; P.inv = 2.5;
       popup(P.x, P.y - 20, T('revive'), K.n, 1);
       smartBomb(); boom(P.x, P.y, 3.5, '7onmlk'); flash(.6, [1, .7, .3]);
     } else { P.hp = 0; killPlayer(); }

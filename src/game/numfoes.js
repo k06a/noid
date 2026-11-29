@@ -15,7 +15,7 @@ function mkNum(v, x, cy) {
   numSize(e);
   return e;
 }
-function numSize(e) { e.hw = max(6, ceil(textW(e.v) / 2) + 4); e.hh = 6; }
+function numSize(e) { const tr = numTier(e.v); e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
 function spawnNums() {
   const n = clamp(1 + floor((roundN - 1) / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 1, 5), ids = mgLoadout();
@@ -42,18 +42,46 @@ const NUM_T = {
   },
   draw: drawNum,
 };
+// The bigger the number, the nastier the thing carrying it. Five looks, by the value it holds right now:
+// a harmless plate, then horns and eyes, then fangs, then claws and a dark aura, then a spiked horror that
+// flickers and drips. Beating a monster down makes it shrink back through the same looks.
+const numTier = v => v < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
 function drawNum(e) {
-  const jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : 0, x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh;
-  const hot = e.flash > 0 || e.ok > 0, edge = e.nope > 0 ? K.i : hot ? e.okc : K[e.v > 99 ? 'n' : e.v > 9 ? 'o' : 'b'];
-  // a plate with clipped corners and two little feet that wiggle
-  g.fillStyle = K['1']; g.fillRect(x - w + 1, y - h, 2 * w - 2, 2 * h); g.fillRect(x - w, y - h + 1, 2 * w, 2 * h - 2);
+  const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
+  const x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh, f = floor(e.t * 4) % 2, pul = .5 + .5 * sin(e.t * (3 + tr));
+  const hot = e.flash > 0 || e.ok > 0, base = ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
+  const edge = e.nope > 0 ? K.i : hot ? e.okc : K[base], dark = K[tr > 2 ? '0' : '1'];
+  if (tr > 2) { glow(x, y, w + 6 + pul * 4, K[tr > 3 ? '5' : 'h'], .12 + pul * .12); }      // an aura that breathes
+  g.fillStyle = edge;
+  if (tr > 0) {                                        // horns, longer with every look
+    const hl = 1 + tr;
+    for (let i = 0; i < hl; i++) { g.fillRect(x - w + 1 + (i >> 1), y - h - 1 - i, 2 - (i > 1), 1); g.fillRect(x + w - 3 - (i >> 1) + (i > 1), y - h - 1 - i, 2 - (i > 1), 1); }
+  }
+  if (tr > 2) {                                        // claws that open and close on both sides
+    for (const sd of [-1, 1]) for (let k = -1; k <= 1; k += 2) {
+      const cx = x + sd * (w + 1), cy = y + k * 3;
+      g.fillRect(cx - (sd < 0 ? 2 : 0), cy, 3, 1); g.fillRect(cx + sd * 2, cy + (f ? k : 0), 1, 2);
+    }
+  }
+  if (tr > 3) for (let i = -w + 3; i < w - 2; i += 4) g.fillRect(x + i, y - h - 2 - (((i + f) & 4) ? 1 : 0), 1, 2);      // a crown of spikes
+  // the body: a plate with clipped corners
+  g.fillStyle = dark; g.fillRect(x - w + 1, y - h, 2 * w - 2, 2 * h); g.fillRect(x - w, y - h + 1, 2 * w, 2 * h - 2);
   g.fillStyle = edge;
   g.fillRect(x - w + 1, y - h, 2 * w - 2, 1); g.fillRect(x - w + 1, y + h - 1, 2 * w - 2, 1);
   g.fillRect(x - w, y - h + 1, 1, 2 * h - 2); g.fillRect(x + w - 1, y - h + 1, 1, 2 * h - 2);
-  const f = floor(e.t * 4) % 2;
-  g.fillRect(x - w + 2, y + h, 1, 1 + f); g.fillRect(x + w - 3, y + h, 1, 2 - f);
-  glowRect(x - w, y - h, 2 * w, 2 * h, edge, hot ? .7 : .3);
-  text(e.v, x + 1, y - 3, hot ? K['7'] : K.v, 1);
+  if (tr > 1) {                                        // fangs along the lower lip, and they drip at the top look
+    g.fillStyle = K['7'];
+    for (let i = -w + 3; i < w - 3; i += 3) g.fillRect(x + i, y + h, 2, 1 + ((i + w) % 2 ^ (tr > 2 ? f : 0)));
+    if (tr > 3 && chance(.06)) part(x + rnd(-w, w), y + h + 2, 0, 25, .5, 'ihg', 1);
+  } else { g.fillRect(x - w + 2, y + h, 1, 1 + f); g.fillRect(x + w - 3, y + h, 1, 2 - f); }      // little feet
+  if (tr > 0) {                                        // eyes above the number: they narrow and redden
+    const ec = K[tr > 1 ? (pul > .5 ? 'j' : 'i') : '7'], ey = y - h + 2, blink = floor(e.t * .7 + e.ph) % 5 == 0 && f;
+    g.fillStyle = ec;
+    if (!blink) for (const sd of [-1, 1]) { g.fillRect(x + sd * 4 - 1, ey, 2, tr > 1 ? 1 : 2); if (tr > 1) g.fillRect(x + sd * 5 - 1, ey - 1, 2, 1); }
+    if (tr > 2) { glow(x - 4, ey, 3, K.i, .7); glow(x + 4, ey, 3, K.i, .7); }
+  }
+  glowRect(x - w, y - h, 2 * w, 2 * h, edge, hot ? .7 : tr > 2 ? .12 : .3);
+  text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
     for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
@@ -62,9 +90,10 @@ function drawNum(e) {
 
 // ---- the guns on the ship ----
 function mathArm() { mguns = mgArm(); mshots = []; }
-function mathPress(i) {
+function mathPress(i, side) {
   const s = mguns[i];
   if (!s || scrName != 'play' || paused || P.dead) return;
+  if (side !== undefined && side != mgHand) { mgHand = side; store.set('hand', side); }
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
   mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
@@ -122,9 +151,19 @@ function drawMath() {
   }
 }
 // the buttons, a column on the right edge above the console: label, the rounds left, the reload creeping up
+// The column is drawn on both edges: the side last pressed is the player's hand and shows in full, the other one
+// fades but still works (left- and right-handed play). The choice is remembered.
+let mgHand = store.get('hand', 1);
 function drawMathHud(by) {
   mathBtns = [];
-  const bw = 26, bh = 14, x = W - bw - 1;
+  for (const side of [0, 1]) {
+    g.globalAlpha = side == mgHand ? 1 : .3;
+    mathColumn(by, side);
+    g.globalAlpha = 1;
+  }
+}
+function mathColumn(by, side) {
+  const bw = 26, bh = 14, x = side ? W - bw - 1 : 1;
   mguns.forEach((s, i) => {
     const y = by - 4 - (i + 1) * (bh + 2), q = s.q, c = numBtnCol(q), empty = s.ammo <= 0;
     panel(x, y, bw, bh, empty ? K['4'] : c, K[s.kick > 0 ? '3' : '1']);
@@ -133,6 +172,6 @@ function drawMathHud(by) {
     const pw = min(2, floor((bw - 4) / s.cap) - 1);
     for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? c : K['3']; g.fillRect(x + 2 + k * (pw + 1), y + bh - 4, pw, 2); }
     if (s.ammo < s.cap) { g.fillStyle = c; g.fillRect(x + 2, y + bh - 2, round((bw - 4) * s.rt / q.rl), 1); }
-    mathBtns.push({ x, y: y - 1, w: bw + 1, h: bh + 2, i });
+    mathBtns.push({ x: x - (side ? 0 : 1), y: y - 1, w: bw + 1, h: bh + 2, i, side });
   });
 }
