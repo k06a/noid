@@ -12,7 +12,29 @@ const DROPS = {
   smart: { c: 'u', w: 4 }, drone: { c: 'u', w: 5 },
   shrink: { c: 'c', w: 1 }, fast: { c: 'c', w: 1 }, drain: { c: 'c', w: 1 }, jam: { c: 'c', w: 1 },
 };
-const MAX_PERM_BARRELS = 10, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
+const MAX_PERM_BARRELS = 10, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: '6', bp: 'b', rx: 'j' };
+// Loot never wears a maths sign: + - × ÷ belong to the math guns alone. A gun upgrade is a picture of what it does to
+// the ordinary fire, dark on a filled plate (operations are outlined text, so the two cannot be mixed up at a glance).
+// bp: more barrels, bullets side by side. bx: barrels multiplied, one shot forking. rx: fire rate, shots one after another.
+const GUN_PIC = {
+  bp: ['#.#.#', '#.#.#', '#.#.#', '.....', '#####', '#####'],
+  bx: ['#..#..#', '#..#..#', '.#.#.#.', '..###..', '...#...', '...#...'],
+  rx: ['...#...', '..#.#..', '.#...#.', '...#...', '..#.#..', '.#...#.'],
+};
+const gunPicW = k => GUN_PIC[k][0].length;
+function gunPic(k, x, y, c) {                        // centred on x, y
+  const p = GUN_PIC[k], w = p[0].length, x0 = round(x - w / 2), y0 = round(y - p.length / 2);
+  g.fillStyle = c;
+  for (let j = 0; j < p.length; j++) for (let i = 0; i < w; i++) if (p[j][i] == '#') g.fillRect(x0 + i, y0 + j, 1, 1);
+}
+// the plate itself: n is the number written next to the picture, or nothing (inside an equation the number is the answer)
+function gunPlate(k, x, y, n, bl) {
+  const c = K[GUN_COL[k]], w = n == null ? 13 : 17, pw = gunPicW(k);
+  panel(x - (w >> 1), y - 6, w, 12, bl ? K['7'] : c, bl ? K['7'] : c);
+  if (n == null) { gunPic(k, x + .5, y, K['1']); return; }
+  const tw = textW(n), x0 = x + .5 - (pw + 1 + tw) / 2;
+  gunPic(k, x0 + pw / 2, y, K['1']); text(n, x0 + pw + 1, y - 4, K['1']);
+}
 const DROP_IDS = Object.keys(DROPS);
 let dropMeter = 0, dropNeed = .8, dropAt = 0;
 const DROP_GAP = 10;            // seconds between two bonuses from kills: a long wave must not bury the ship in power-ups
@@ -118,10 +140,8 @@ function drawDrops() {
   for (const d of drops) {
     const u = DROPS[d.id], cat = u.c, x = d.x, y = d.y + sin(d.t * 6) * 1, bl = floor(d.t * 5) % 2;
     if (cat == 'g') {                                // gun upgrade: a wide plate with what it does written on it
-      const col = K[GUN_COL[u.k]];
-      panel(x - 8, y - 6, 17, 12, bl ? K['7'] : col, K['1']);
-      text(GUN_SIGN[u.k] + u.n, x + .5, y - 4, bl ? K.o : col, 1);
-      glow(x, y, 7, col, .6);
+      gunPlate(u.k, x, y, u.n, bl);
+      glow(x, y, 7, K[GUN_COL[u.k]], .6);
       continue;
     }
     spr(cat == 'w' ? 'chipW' : cat == 'u' ? 'chipU' : 'chipC', x, y, bl);
