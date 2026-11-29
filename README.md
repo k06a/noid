@@ -110,7 +110,9 @@
   the formations, planets, stars, black holes and stations you were fighting are lifted into a voxel world and keep
   moving, and enemy fire is re-aimed at your ship. Five guns of its own (pulse, scatter, plasma, homing missiles,
   railgun), a heading tape that works as a compass to every target, and a soft force field that turns you back
-  if you stray from the fight. Everything is a sparse voxel octree ray-marched on the GPU at the game's own pixel
+  if you stray from the fight. Boost outmuscles any gravity well. Black holes bend the light the way a hovering
+  pilot would see it (Einstein ring, a shadow that swallows half the sky at the photon sphere, the rest of the
+  universe squeezed into a blue disc behind you), and crossing the horizon throws you out on the far side. Everything is a sparse voxel octree ray-marched on the GPU at the game's own pixel
   size, with HDR stars, bullets and explosions blooming through a 16-level dithered palette.
 - **Any screen.** The play field sizes itself to the display — phone, tablet, ultrawide — and speed view widens
   the lens and banks into the turn during warps and fire-rate boosts. A top-10 leaderboard is kept on the device.
@@ -178,5 +180,6 @@ game polls `build.json`, shows an **Update** button when a newer version is out,
 Вся игра — один HTML-файл. Управление свайпами, огонь автоматический, интерфейс на русском и английском.
 Кнопка **3D** (или `V`) переносит в тот же сектор от первого лица: воксельный мир на разреженном октодереве,
 пиксель-арт с HDR-звёздами и пулями, пять пушек, компас до врагов и силовое поле, которое не даёт улететь далеко.
+Форсаж вырывает из любого притяжения, а чёрные дыры гнут свет: кольцо Эйнштейна, растущая тень и небо, свёрнутое в диск.
 
 **Играть:** https://k06a.github.io/noid/
