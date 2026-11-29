@@ -49,7 +49,8 @@ const lone = (v, n, seed) => ev((v, n, seed) => {
   return { parts: e.hull.parts.length, plan: shipText({ cells: e.hull.parts.map(p => ({ x: p.cx, y: p.cy, k: p.kind })), wc: e.hull.wc, hc: e.hull.hc }) };
 }, v, n, seed);
 const state = () => ev(() => { const e = window.__e, h = window.__h; return { v: e.dead ? 'dead' : e.v, open: h.open, parts: h.parts.length, loose: looseParts.length, pops: pops.map(p => p.txt), rounds: mshots.length }; });
-const fire = id => ev(id => { const e = window.__e; P.x = e.x; for (const s of mguns) { s.ammo = s.cap; s.cd = 0; } NOID.press(mguns.findIndex(s => s.q.id == id)); }, id);
+const fire = id => ev(id => { const e = window.__e; P.x = e.x; for (const b of bodies) b.dead = true;      // a black hole from the next wave would bend the round
+  for (const s of mguns) { s.ammo = s.cap; s.cd = 0; } NOID.press(mguns.findIndex(s => s.q.id == id)); }, id);
 const quiet = () => ev(() => { shots.length = 0; balls.length = 0; });      // the ship's own gun keeps firing: clear what it threw
 const until = async (f, ms = 6000) => { for (let i = 0; i < ms / 20; i++) { const s = await state(); if (f(s)) return s; await t.sleep(20); } fail('timed out waiting, last: ' + JSON.stringify(await state())); };
 
@@ -112,6 +113,29 @@ const jobs = await ev(() => {
 });
 console.log('jobs', JSON.stringify(jobs));
 if (!(jobs.slow < jobs.full) || jobs.engs || !jobs.guns || jobs.gunsLeft) fail('lost engines should slow the ship and lost guns should be counted off');
+
+// linked ships: each number has its own slimmer hull, and a round that reaches one open core lands on the whole group
+const link = await ev(() => {
+  for (const s of solids) s.dead = true; numQueue = []; looseParts.length = 0;
+  waveState = 5; banner = null;                        // nobody directs the wave from here on
+  const grp = window.__grp = numGroup([12, 18], fieldY(.3), 1);
+  for (const e of grp) { e.cd = 99; e.amp = 0; e.cx = e.x; for (const p of e.hull.parts) p.cd = 1e9; }
+  const [a] = grp, h = a.hull;
+  for (const p of h.parts.slice()) if (p.cx >= 0 && p.cx < h.wc && p.cy >= h.hc) damage(p, 99, null);      // open the first one from below
+  window.__e = a; window.__h = h;
+  window.__hold = setInterval(() => { shots.length = 0; balls.length = 0; }, 8);      // the other stays sealed
+  return { hulls: grp.map(e => !!e.hull), open: grp.map(e => e.hull.open), wide: grp.map(e => e.hull.mw) };
+});
+console.log('linked', JSON.stringify(link));
+if (link.hulls.join() != 'true,true' || link.open.join() != 'true,false') fail('a linked pair should be two ships, one opened');
+if (Math.max(...link.wide) > 3.5 * 7 + 4) fail('linked ships should be slim: ' + link.wide);
+await t.sleep(300);
+await fire('d2');
+await until(s => !s.rounds);
+const lv = await ev(() => { clearInterval(window.__hold); return window.__grp.map(e => e.v); });
+console.log('linked after ÷2', lv.join());
+if (lv.join() != '6,9') fail('a round into the open ship of a linked pair should land on both: ' + lv);
+await shot('hull-linked');
 
 // the sheet: twelve ships at growing budgets (the number in the core is the budget), then a real wave of round 4
 await ev(() => {

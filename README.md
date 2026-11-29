@@ -123,7 +123,9 @@
   breaks away and blows, so joints are worth aiming at; guns do the ship's shooting and engines carry it, and each
   stops when its part is shot off. Shapes are generated: the left half grows cell by cell from the core by a few
   genes rolled from a seed (wing reach and sweep, nose, tail, prongs) and is mirrored; the belly under the core is
-  always closed at the start. A scout has four parts in round 1, a late hull up to 26. Station hull, windows and
+  always closed at the start. A scout has four parts in round 1, a late hull up to 26. Linked numbers each get a
+  slimmer ship of their own, and the link carries a round past armour: open one core and what lands on it lands on
+  the whole group. Station hull, windows and
   armour also take more hits now; trusses and solar panels stay brittle.
 - **Saves.** Up to five pilots on one device, listed on the title screen under NEW GAME: each has their own hangar,
   artifacts, coins, math guns, puzzle level, best score and name (renamed from the hangar). Only pilots that exist

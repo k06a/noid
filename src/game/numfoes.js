@@ -308,10 +308,11 @@ function mathStep(dt) {
   for (const m of mshots) {
     m.t += dt;
     if ((m.life -= dt) <= 0) { m.dead = true; continue; }
-    // a light lock-on: the nearest number above the ship within a cone pulls the round towards it
+    // a light lock-on: the nearest number above the ship within a cone pulls the round towards it (a sealed core
+    // inside its armour does not: the round would only be thrown away on the plates)
     if (!m.tg || m.tg.dead) {
       let bd = 1e9; m.tg = null;
-      for (const e of foes) { if (!e.num || e.dead || e.y > m.y - 4) continue; const dx = e.x - m.x, dy = e.y - m.y; if (abs(dx) > -dy * 1.1) continue; const d = dx * dx + dy * dy; if (d < bd) { bd = d; m.tg = e; } }
+      for (const e of foes) { if (!e.num || e.dead || e.y > m.y - 4 || (e.hull && !e.hull.open)) continue; const dx = e.x - m.x, dy = e.y - m.y; if (abs(dx) > -dy * 1.1) continue; const d = dx * dx + dy * dy; if (d < bd) { bd = d; m.tg = e; } }
     }
     if (m.tg) { const dx = m.tg.x - m.x, dy = m.tg.y - m.y, d = hypot(dx, dy) || 1; m.vx += (dx / d * 330 - m.vx) * min(1, dt * 6); m.vy += (dy / d * 330 - m.vy) * min(1, dt * 6); }
     grav(m.x, m.y); m.vx += GX * dt; m.vy += GY * dt;
