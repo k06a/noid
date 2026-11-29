@@ -1,4 +1,7 @@
 [
+  { "v": "0.19.0",
+    "en": ["3D: boost tears you out of any gravity well, even on an empty tank", "3D black holes bend light: Einstein ring, a growing shadow, the whole sky folded into a blue disc", "Cross the horizon and you are thrown out on the far side of the zone"],
+    "ru": ["3D: форсаж вырывает из любого притяжения, даже с пустым баком", "Чёрные дыры в 3D гнут свет: кольцо Эйнштейна, растущая тень, всё небо свёрнуто в синий диск", "За горизонтом событий корабль выбрасывает с другой стороны зоны"] },
   { "v": "0.18.0",
     "en": ["Rescue puzzles time your answer: the faster you solve, the bigger the jump in level", "Fifteen levels now, and ten new kinds at the top: percent, rings with overlaps, chances, adding pies, jumps past zero, angles at a point, right triangles, line graphs, blocks of cubes, clock-hand angles"],
     "ru": ["Задачи на спасение засекают время: чем быстрее ответ, тем больше скачок уровня", "Уровней теперь пятнадцать, наверху десять новых видов: проценты, круги с пересечением, шансы, сложение долей, прыжки через ноль, углы в точке, прямоугольные треугольники, графики, блоки кубиков, угол между стрелками"] },

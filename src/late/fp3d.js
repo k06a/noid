@@ -18,6 +18,7 @@ const FP_STR = {
   k1: ['MOUSE - AIM   W/S - THRUST', 'МЫШЬ - ПРИЦЕЛ   W/S - ТЯГА'], k2: ['CLICK/SPACE - FIRE   1-5 - GUNS', 'КЛИК/ПРОБЕЛ - ОГОНЬ   1-5 - ПУШКИ'],
   k3: ['SHIFT - BOOST   Q/E - ROLL   V - 2D', 'SHIFT - ФОРСАЖ   Q/E - КРЕН   V - 2D'],
   t1: ['DRAG - STEER', 'ВЕДИ ПАЛЬЦЕМ - РУЛЬ'], t2: ['HOLD FIRE  -  TAP GUN TO SWITCH', 'ДЕРЖИ ОГОНЬ  -  ПУШКА: СМЕНА'],
+  warp: ['EVENT HORIZON', 'ГОРИЗОНТ СОБЫТИЙ'], warp2: ['THROWN OUT THE FAR SIDE', 'ВЫБРОШЕН С ДРУГОЙ СТОРОНЫ'],
   en: ['NRG', 'ЭН'], m: ['M', 'М'], boost: ['BOOST', 'ФОРС'], gun: ['GUN', 'ПУШКА'],
 };
 const T3 = k => FP_STR[k] ? FP_STR[k][LANG] : k;
@@ -428,9 +429,36 @@ void main(){ vec3 c = texture(uS, vU).rgb * .227;
   c += (texture(uS, vU + uD * 3.23).rgb + texture(uS, vU - uD * 3.23).rgb) * .07;
   oC = vec4(c, 1.); }`;
 const FS_FIN = `#version 300 es
-precision highp float; in vec2 vU; uniform sampler2D uS, uB1, uB2; uniform float uK; uniform vec3 uTint; out vec4 oC;
+precision highp float; in vec2 vU; uniform sampler2D uS, uB1, uB2; uniform float uK; uniform vec3 uTint, uH; uniform vec4 uL; uniform vec2 uTan; out vec4 oC;
+// black hole optics, done on the finished frame. uH: direction to the hole in view space, uL: shadow half-angle,
+// blueshift gain, warp flash, on/off. Each pixel's ray is bent back to where its light came from and the frame is
+// sampled there: far from the hole it is a point lens (Einstein ring, mirrored inner image), close in the same
+// formula folds the whole outside sky into the disc that is left opposite the shadow.
 void main(){
-  vec3 c = texture(uS, vU).rgb + texture(uB1, vU).rgb * .9 * uK + texture(uB2, vU).rgb * 1.2 * uK;
+  vec2 uv = vU; float dk = 1., sh = 0., ring = 0.;
+  if (uL.z > 0.) uv = .5 + (uv - .5) * (1. - uL.z * .85);
+  if (uL.w > 0.) {
+    vec3 d = normalize(vec3((uv * 2. - 1.) * uTan, -1.));
+    float cp = clamp(dot(d, uH), -1., 1.), ps = acos(cp), al = uL.x;
+    if (ps < al) sh = 1.;
+    else {
+      float t = (ps - al) / (3.14159 - al), src = ps - 1.6 * al * al / ps * pow(1. - t, 1. + .3 * al * al);
+      vec3 e = d - uH * cp; float el = length(e);
+      if (el > 1e-4) {
+        vec3 s = uH * cos(src) + e / el * sin(src);
+        // light from behind the camera is not in the frame: mirror it to the front (it is sky either way), dimmed
+        dk = smoothstep(.04, .3, abs(s.z)) * (s.z > 0. ? .6 : 1.);
+        vec2 q = s.xy / max(abs(s.z), .04) / uTan * .5 + .5;
+        uv = abs(mod(q + 1., 2.) - 1.);
+      }
+      ring = exp(-(ps - al) / (al * .03 + .004));
+    }
+  }
+  vec3 c = (texture(uS, uv).rgb + texture(uB1, uv).rgb * .9 * uK + texture(uB2, uv).rgb * 1.2 * uK) * dk;
+  float bg = uL.y - 1.;
+  c *= mix(vec3(1.), vec3(.62, .95, 1.7), clamp(bg * .7, 0., 1.)) * (1. + bg * .3);
+  c = c * (1. - sh) + ring * vec3(3.2, 2.3, 1.2) * min(1., uL.x * 4.);
+  c += vec3(6.) * uL.z * uL.z;
   c *= uTint;
   float m = max(c.r, max(c.g, c.b));
   if (m > 1.) c = mix(c / m, vec3(1.), clamp((m - 1.) * .12, 0., .85));
@@ -602,7 +630,7 @@ function fpEnter() {
   F3.f = v3(0, -.08, -1); F3.f = vnorm(F3.f); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u);
   F3.v = vmul(F3.f, 30); F3.thr = .45; F3.rate = v3(); F3.cd = 0; F3.en = 100; F3.boost = 0;
   F3.bul = []; F3.eb = []; F3.fx = []; F3.beams = []; F3.paused = false; F3.t = 0; F3.hint = 7; F3.zoneT = 0; F3.lock = null;
-  F3.tracked = solids.slice();
+  F3.tracked = solids.slice(); F3.nearest = null; F3.list = null; F3.bh = null; F3.hold = 0; F3.warp = 0; F3.tdA = 0; F3.td = 1;
   F3.lastW = W;
   for (const e of eshots) fpConvertShot(e);
   eshots.length = 0;
@@ -695,7 +723,38 @@ function fpTurn(p, y, r) {
   if (r) { F3.u = vrot(F3.u, F3.f, r); F3.r = vrot(F3.r, F3.f, r); }
   F3.f = vnorm(F3.f); F3.r = vnorm(vcross(F3.f, F3.u)); F3.u = vnorm(vcross(F3.r, F3.f));
 }
+// the nearest black hole as a hovering observer sees it. rs is the horizon; the shadow half-angle is the
+// textbook one for a static Schwarzschild observer: sin a = (sqrt(27)/2)(rs/r)sqrt(1 - rs/r), and past the
+// photon sphere (r < 1.5 rs) it is the outside sky that is the disc
+function fpHole() {
+  let best = null;
+  for (const b of bodies) {
+    if (b.kind != 'hole' || b.dead) continue;
+    const c = bodyPos(b), r = vlen(vsub(c, F3.p));
+    if (!best || r < best.r) best = { b, c, r, rs: max(3, b.r * S3) };
+  }
+  F3.bh = best; F3.td = 1;
+  if (!best) return;
+  const k = clamp(best.rs / best.r, 0, .97), x = min(1, 2.598 * k * sqrt(1 - k));
+  best.al = clamp(k > 1 / 1.5 ? PI - asin(x) : asin(x), 0, 3.05);
+  best.g = 1 / sqrt(1 - k);                     // blueshift of the sky = how much faster the outside clock runs
+  F3.td = min(3, best.g);
+}
+// through the horizon: nothing gets back out the way it came, so the game takes the old "white hole" idea and
+// throws the ship out on the far side of the zone, battered
+function fpWarp(bh) {
+  let n = vsub(F3.C, bh.c); n[1] *= .3;
+  n = vlen(n) > 20 ? vnorm(n) : vnorm([-F3.f[0], 0, -F3.f[2] || 1]);
+  F3.p = [F3.C[0] + n[0] * F3.A[0] * .8, F3.C[1] + n[1] * F3.A[1] * .8, F3.C[2] + n[2] * F3.A[2] * .8];
+  F3.f = vnorm(vsub(F3.C, F3.p)); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u);
+  F3.v = vmul(F3.f, 110); F3.warp = 1; F3.shk = .8; F3.warps = (F3.warps || 0) + 1;
+  hurtPlayer(22); P.inv = max(P.inv, 2.5);
+  flash(1, [1, 1, 1]); aberr(6); sfx('collapse'); sfx('nova');
+  if (!P.dead) showBanner(T3('warp'), T3('warp2'), K.n, 2.2);
+}
 function fpFly(dt) {
+  fpHole();
+  if (F3.hold) return;
   if (P.dead) {
     F3.p = vmad(F3.p, F3.v, dt); F3.v = vmul(F3.v, 1 - dt * .6); fpTurn(dt * .4, dt * .7, dt * 1.9);
     return;
@@ -703,18 +762,26 @@ function fpFly(dt) {
   fpTurn(F3.rate[0] * dt, F3.rate[1] * dt, F3.rate[2] * dt);
   // gentle auto-level: the compass reads headings around the zone's up, so keep the wings roughly level
   if (abs(F3.rate[2]) < .1) { const side = F3.r[1]; fpTurn(0, 0, side * dt * .9); }
-  let spd = lerp(14, 72, F3.thr);
-  if (F3.boostOn && F3.en > 4) { spd = 150; F3.en -= dt * 26; F3.boost = min(1, F3.boost + dt * 4); } else F3.boost = max(0, F3.boost - dt * 3);
-  const tv = vmul(F3.f, spd);
-  F3.v = vadd(F3.v, vmul(vsub(tv, F3.v), min(1, dt * 2.4)));
   // the same gravity that bends bullets in 2D pulls the ship here
+  let gv = [0, 0, 0];
   for (const b of bodies) {
     if (!b.gm || b.kind == 'well' && !b.own) continue;
     const bp = bodyPos(b), d = vsub(bp, F3.p), dl = vlen(d) / S3 || 1;
     if (dl > b.range) continue;
     const f = b.gm * (1 - dl / b.range) / (dl * dl + b.soft) * b.gk * S3 * .45;
-    F3.v = vmad(F3.v, d, f / (dl * S3) * dt);
+    gv = vmad(gv, d, f / (dl * S3));
   }
+  const gl = vlen(gv);
+  F3.grav = gl;
+  let spd = lerp(14, 72, F3.thr);
+  // boost: the engines outmuscle any well. The pull is capped well under the boost thrust (360 u/s2), and deep
+  // in a well the burn works even on an empty tank, so there is always a way out
+  const burn = F3.boostOn && (F3.en > 4 || gl > 40);
+  if (burn) { spd = 150; F3.en = max(0, F3.en - dt * 26); F3.boost = min(1, F3.boost + dt * 4); } else F3.boost = max(0, F3.boost - dt * 3);
+  const tv = vmul(F3.f, spd);
+  F3.v = vadd(F3.v, vmul(vsub(tv, F3.v), min(1, dt * 2.4)));
+  const cap = burn ? 150 : 320;
+  if (gl > 0) F3.v = vmad(F3.v, gv, min(1, cap / gl) * dt);
   // the zone: a soft wall that turns you round
   const q = [(F3.p[0] - F3.C[0]) / F3.A[0], (F3.p[1] - F3.C[1]) / F3.A[1], (F3.p[2] - F3.C[2]) / F3.A[2]], qd = vlen(q);
   F3.zone = qd;
@@ -728,6 +795,7 @@ function fpFly(dt) {
     if (qd > 1.18) F3.p = vadd(F3.C, [q[0] / qd * 1.18 * F3.A[0], q[1] / qd * 1.18 * F3.A[1], q[2] / qd * 1.18 * F3.A[2]]);
   }
   F3.p = vmad(F3.p, F3.v, dt);
+  { const bh = F3.bh; if (bh && vlen(vsub(bh.c, F3.p)) < bh.rs * 1.04) { fpWarp(bh); return; } }
   // bump into things
   const bump = (c, R, dmg) => {
     const d = vsub(F3.p, c), l = vlen(d);
@@ -740,9 +808,8 @@ function fpFly(dt) {
     return true;
   };
   for (const b of bodies) {
-    if (b.kind != 'planet' && b.kind != 'star' && b.kind != 'hole') continue;
-    const R = b.r * S3 * (b.kind == 'hole' ? 1.1 : 1);
-    bump(bodyPos(b), R, b.kind == 'star' ? 22 : b.kind == 'hole' ? 30 : 10);
+    if (b.kind != 'planet' && b.kind != 'star') continue;
+    bump(bodyPos(b), b.r * S3, b.kind == 'star' ? 22 : 10);
   }
   for (const o of F3.rocks) bump(o.p, o.R, 5);
 }
@@ -1019,7 +1086,7 @@ SCR.fp = {
     if (F3.leave) { F3.leave = false; setScreen('play'); return; }
     gameSpeed = F3.paused ? 0 : slowMo;
     if (F3.paused) return;
-    F3.t += dt; F3.hint -= dt;
+    F3.t += dt; F3.hint -= dt; F3.warp = max(0, (F3.warp || 0) - dt * 1.3);
     fpControls(dt);
     fxStep(dt);
     fxs.fovT = 0; fxs.turnT = 0;
@@ -1033,6 +1100,8 @@ SCR.fp = {
     const prev = F3.list || [];
     for (const s of prev) if (s._p) s._v = s._q ? vmul(vsub(s._p, s._q), 1 / dt) : [0, 0, 0], s._q = s._p;
     fpWorldStep(dt);
+    // deep in a hole's well the outside clock runs fast: the world gets extra steps (up to 3x)
+    for (F3.tdA += (F3.td || 1) - 1; F3.tdA >= 1 && scrName == 'fp'; F3.tdA--) fpWorldStep(dt);
     if (scrName != 'fp') return;
     mgTick(mguns, dt);
     F3.list = fpTargetsList(dt);
@@ -1113,6 +1182,7 @@ function fpView() {
   const hf = tan(fovB / 2);                    // horizontal half-fov
   let tY = hf * H / W;
   tY = clamp(tY, .55, 1.3);
+  if (F3.bh) { const k = clamp((F3.bh.al - .25) / 1.35, 0, 1); tY *= 1 + 1.6 * k * k * (3 - 2 * k); }   // wide angle near a hole: there is a whole sky to fit
   const tX = tY * W / H;
   F3.tan = [tX, tY]; F3.focal = H / 2 / tY;
   const n = .5, fr = 3000, A = (fr + n) / (n - fr), B = 2 * fr * n / (n - fr);
@@ -1155,7 +1225,7 @@ function fpScene() {
     } else if (b.kind == 'hole') {
       fpInst(holeModel(b), p, 1, qMul(qAxis([1, 0, 0], .35 + b.rt * .3), qAxis([0, 1, 0], timeNow * .9 * sign(b.spin))), [0, .38, 0, 0]);
       const s = fpProj(p);
-      if (s && fxs.lens.length < 4) fxs.lens.push({ x: s[0], y: s[1], r: b.r * S3 * F3.focal / s[2], s: 2.2 });
+      if (s && fxs.lens.length < 4 && !(F3.bh && F3.bh.b == b)) fxs.lens.push({ x: s[0], y: s[1], r: b.r * S3 * F3.focal / s[2], s: 2.2 });
     }
   }
   // everything that can be shot
@@ -1273,6 +1343,13 @@ function fpRender() {
   gl.uniform1i(F3.pFin.u('uS'), 0); gl.uniform1i(F3.pFin.u('uB1'), 1); gl.uniform1i(F3.pFin.u('uB2'), 2);
   gl.uniform1f(F3.pFin.u('uK'), F3.half ? 1 : .6);
   gl.uniform3f(F3.pFin.u('uTint'), 1, 1, 1);
+  {
+    const bh = F3.bh, m = F3.IV; let h = [0, 0, -1];
+    if (bh) { const d = vnorm(vsub(bh.c, F3.p)); h = [m[0] * d[0] + m[1] * d[1] + m[2] * d[2], m[4] * d[0] + m[5] * d[1] + m[6] * d[2], m[8] * d[0] + m[9] * d[1] + m[10] * d[2]]; }
+    gl.uniform3f(F3.pFin.u('uH'), h[0], h[1], h[2]);
+    gl.uniform4f(F3.pFin.u('uL'), bh ? bh.al : 0, bh ? min(3, bh.g) : 1, F3.warp || 0, bh && bh.al > .012 ? 1 : 0);
+    gl.uniform2f(F3.pFin.u('uTan'), F3.tan[0], F3.tan[1]);
+  }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   // into the 2D scene: the HUD goes on top and the usual post pass (CRT, flashes, lensing) runs over all of it
   g.globalCompositeOperation = 'source-over';
@@ -1413,7 +1490,7 @@ function fpCompass() {
     blip(s._p, K[bp ? 'n' : foe ? 'i' : '9'], s == F3.nearest || bp);
   }
   g.fillStyle = K['7']; g.fillRect(cx, y0 + 13, 1, 2);
-  if (F3.nearest) text(round(vlen(vsub(F3.nearest._p, F3.p)) / S3) + T3('m'), cx, y0 + 16, K.i, 1);
+  if (F3.nearest && F3.nearest._p) text(round(vlen(vsub(F3.nearest._p, F3.p)) / S3) + T3('m'), cx, y0 + 16, K.i, 1);
 }
 function fpTouchUi() {
   const B = FPB(), on = fpHeld('fire');
@@ -1444,6 +1521,23 @@ Object.assign(window.NOID, {
   fpInfo() { return { scr: scrName, ok: F3.ok, models: models.size, nodes: svoN, list: F3.list ? F3.list.length : 0, eb: F3.eb.length, bul: F3.bul.length, p: F3.p.map(round), zone: +(F3.zone || 0).toFixed(2), hp: round(P.hp), wpn: F3.wpn }; },
   fpFire(on = true) { F3.testFire = on; },
   fpAimNum() { const t = (F3.list || []).find(s => s.num && !s.dead); if (!t) return false; F3.p = vadd(t._p, [0, 10, 70]); F3.v = v3(); F3.f = vnorm(vsub(t._p, F3.p)); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u); return true; },
+  // test: park the ship next to a body, nose pointing away, boost held or not; returns the distance after t seconds of flight
+  fpGravTest(kind, boost) {
+    const b = bodies.find(q => q.kind == kind && !q.dead); if (!b) return null;
+    const c = bodyPos(b), R = b.r * S3;
+    F3.p = vadd(c, [R * 1.5 + 4, 0, 0]); F3.v = v3(); F3.f = v3(1, 0, 0); F3.u = v3(0, 1, 0); F3.r = vcross(F3.f, F3.u); F3.thr = 1; F3.en = 0;
+    inp.keys.ShiftLeft = boost ? 1 : 0;
+    return { R, d: () => 0 };
+  },
+  // test: hover k horizon radii from the nearest hole, looking at it (away = true: looking back at the sky)
+  fpHoleAt(k, away, hold = 1) {
+    F3.hold = hold; fpHole(); const bh = F3.bh; if (!bh) return null;
+    F3.p = vadd(bh.c, [bh.rs * k, bh.rs * k * .25, 0]); F3.v = v3(); F3.thr = 0;
+    F3.f = vnorm(vmul(vsub(bh.c, F3.p), away ? -1 : 1)); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u);
+    return { al: +bh.al.toFixed(2), g: +bh.g.toFixed(2) };
+  },
+  fpHoleInfo() { const b = F3.bh; return b ? { r: +(b.r / b.rs).toFixed(2), al: +b.al.toFixed(2), td: +F3.td.toFixed(2), warps: F3.warps || 0 } : null; },
+  fpDist(kind) { const b = bodies.find(q => q.kind == kind && !q.dead); return b ? round(vlen(vsub(F3.p, bodyPos(b)))) : null; },
   fpNums() { return foes.filter(e => e.num).map(e => [e.v, e.dead]); },
   // turn the nose to the nearest target (lets a test bot actually hit things)
   fpAim() {
