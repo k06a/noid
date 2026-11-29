@@ -1,4 +1,7 @@
 [
+  { "v": "0.27.0",
+    "en": ["Three save slots on the title screen: each is its own pilot with their own hangar, artifacts, coins, math guns, puzzle level and best score", "NEW GAME starts a clean profile in a free slot, your old progress stays in slot 1 untouched", "× deletes a save, after asking; sound, language, the cross position and the top ten stay shared by the device"],
+    "ru": ["На главном экране три слота сохранений: в каждом свой пилот со своим ангаром, артефактами, монетами, математическими пушками, уровнем головоломок и рекордом", "НОВАЯ ИГРА начинает чистый профиль в свободном слоте, прежний прогресс остаётся в первом слоте нетронутым", "Крестик × удаляет сохранение, но сначала спрашивает; звук, язык, место креста и топ 10 общие для устройства"] },
   { "v": "0.26.0",
     "en": ["The Equation is a real equation now: 2(3x+4) = 26, and every shot lands on both sides at once", "No shot is wasted: a good one peels a layer, a bad one writes a new one. Brackets burst apart and you move in", "The loot itself sits where x is, and the answer is how much of it you get. Small equations fly in the waves as loot capsules"],
     "ru": ["Уравнение стало настоящим: 2(3x+4) = 26, и каждый выстрел ложится сразу на обе стороны", "Пустых выстрелов нет: удачный снимает слой, неудачный дописывает новый. Скобки разлетаются, и ты уходишь внутрь", "На месте x сидит сам лут, а ответ говорит, сколько его достанется. Маленькие уравнения летают в волнах как капсулы с лутом"] },

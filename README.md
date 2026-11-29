@@ -104,6 +104,9 @@
   the face, the hand sweeps past twelve and the bells ring (3 - 4 + 12 = 11, 11 + 2 - 12 = 1, 4 × 3 - 12 = 0, and
   `× -1` mirrors the face). So a gun can jump over zero for ever: `-3` from 1 only ever sees 10, 7, 4, 1, `-4` and
   `-8` stay on every fourth hour, while `-5` shares no factor with 12 and lands on 0 from anywhere.
+- **Save slots.** Three profiles on one device, picked on the title screen: each pilot has their own hangar,
+  artifacts, coins, math guns, puzzle level and best score. NEW GAME takes a free slot; deleting one asks first.
+  A save made before slots existed simply is slot 1 (its storage keys never move).
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
@@ -166,6 +169,7 @@ npm run build              # dist/index.html — the packed game (+ icons, previ
 npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
+node tools/slottest.mjs     # save slots: an old save is slot 1, new game / switch / delete never touch another slot (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
