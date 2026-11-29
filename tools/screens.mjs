@@ -9,7 +9,7 @@ const out = path.join(root, 'assets', 'screens');
 fs.mkdirSync(out, { recursive: true });
 
 const BOT = `window.__bot = window.__bot || setInterval(() => {
-  if (scrName != 'play' || paused) return;
+  if (scrName != 'play' || paused || window.__pin) return;
   const b = balls.filter(b => !b.stuck && b.vy > 0).sort((a, b) => b.y - a.y)[0];
   if (b) inp.mx = b.x + Math.sin(performance.now() / 250) * 5;
 }, 16);`;
@@ -17,16 +17,26 @@ const DEMO_ARTS = `meta.cleared = 6; meta.arts = []; meta.eq = [];
   for (const r of [0, 1, 1, 2, 3, 0, 2, 4, 1, 3, 2, 0]) addArtifact(genArtifact(r));
   shipSlots(0)[0] = meta.arts[4].id; shipSlots(0)[1] = meta.arts[6].id;`;
 
+// a laser caught by a black hole's photon ring: it winds round three times and cuts the squadrons on those orbits
+// (two extra squadrons and tougher hulls, so the cut is still in progress when the shutter clicks)
+const HOLE_SCENE = (off, barrels) => `NOID.start(2, 3, 5); NOID.god(); NOID.wave('hole');
+  for (let i = 0; i < 3; i++) giveWeapon('laser');
+  P.barrels = ${barrels}; autoFire = true;
+  { const h = bodies.find(b => b.kind == 'hole'); mkSquad(h, 41, 8, squadKinds(), .5); mkSquad(h, 27, 5, squadKinds(), -.7); }
+  for (const e of solids) if (e.hp && !e.inv) e.hp = e.max = (e.max || e.hp) * 9;
+  window.__pin = setInterval(() => { const h = bodies.find(b => b.kind == 'hole'); if (h) inp.mx = h.x + ${off}; if (P.wpn) P.wpn.ammo = P.wpn.max; P.inv = 0; }, 16);`;
+
 // [file, script to run in the page, seconds to wait before the shot]
 const PHONE = [
   ['iphone-title', ``, 1.4],
   ['iphone-hangar', `${DEMO_ARTS} setScreen('hangar');`, 1],
-  ['iphone-blackhole', `NOID.start(2, 3, 5); NOID.god(); NOID.wave('hole'); giveWeapon('arrow'); P.barrels = 4;`, 4.5],
+  ['iphone-blackhole', `${HOLE_SCENE(16, 2)}`, 1.7],
   ['iphone-dyson', `NOID.start(1, 3, 6); NOID.god(); NOID.wave('dyson'); giveWeapon('swarm'); P.barrels = 3; P.droneT = 20;`, 4.5],
   ['iphone-boss', `NOID.start(0, 2, 2, 0); NOID.god(); NOID.boss(0); giveWeapon('swarm'); P.barrels = 4;`, 9],
   ['iphone-loot', `NOID.start(0, 3, 4); NOID.god(); NOID.loot([1, 3, 4]); setTimeout(() => { inp.enter = true; }, 700); setTimeout(() => { inp.enter = true; }, 3200);`, 6.3],
 ];
 const PAD_WIDE = [
+  ['ipad-blackhole', HOLE_SCENE(20, 4), 1.7],
   ['ipad-station', `NOID.start(1, 4, 6); NOID.god(); NOID.wave('station'); for (const st of stations) for (const p of st.parts) if (p.K.core) p.hp = p.max = 60; giveWeapon('rocket'); P.barrels = 3;`, 3.4],
   ['ipad-sectors', `startRun(); roundN = 7; setScreen('choose');`, 1.6],
 ];
@@ -42,7 +52,7 @@ async function shoot(list, w, h, dsf) {
   await t.sleep(700);
   await t.page.evaluate(BOT);
   for (const [name, js, secs] of list) {
-    await t.page.evaluate(`{ godMode = false; ${js} }`);
+    await t.page.evaluate(`{ godMode = false; clearInterval(window.__pin); window.__pin = 0; ${js} }`);
     await t.sleep(secs * 1000);
     // wait for a calm frame: no banner, no flash / zoom / aberration burst in progress
     for (let i = 0; i < 60; i++) {

@@ -16,6 +16,7 @@ function clearWorld() {
 
 // ---- gravity field: sum over celestial bodies (and anything else that registers a well) ----
 let GX = 0, GY = 0;
+const HOLE_BOOST_R = 3, HOLE_BOOST_MAX = 7;
 function grav(x, y) {
   GX = GY = 0;
   for (let i = 0; i < bodies.length; i++) {
@@ -23,7 +24,11 @@ function grav(x, y) {
     if (!o.gm) continue;
     const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy, R = o.range;
     if (d2 > R * R) continue;
-    const d = sqrt(d2) + .01, f = o.gm * (1 - d / R) / (d2 + o.soft) * o.gk;
+    const d = sqrt(d2) + .01;
+    let f = o.gm * (1 - d / R) / (d2 + o.soft) * o.gk;
+    // a black hole is not a heavy planet: close to the horizon its pull climbs far steeper than 1/d²
+    // (a Paczyński–Wiita style boost), so it barely changes the far field but grips hard up close
+    if (o.kind == 'hole') f *= min(HOLE_BOOST_MAX, 1 + (HOLE_BOOST_R * o.r / d) ** 2);
     GX += dx / d * f; GY += dy / d * f;
   }
 }

@@ -1,4 +1,7 @@
 [
+  { "v": "0.15.0",
+    "en": ["Black holes pull far harder close to the horizon", "Photon ring: a laser or rail shot that grazes a hole winds three times round it and cuts everything on those orbits", "The laser beam is drawn on every frame again"],
+    "ru": ["Чёрные дыры тянут гораздо сильнее у самого горизонта", "Фотонное кольцо: лазер или рельса, задевшие дыру, делают три витка вокруг неё и режут всё на этих орбитах", "Луч лазера снова рисуется в каждом кадре"] },
   { "v": "0.14.0",
     "en": ["3D button: fly your ship in first person through the same sector", "Voxel world, five guns, a compass to the enemies, a zone you cannot leave"],
     "ru": ["Кнопка 3D: лети на корабле от первого лица по тому же сектору", "Воксельный мир, пять пушек, компас до врагов, зона, из которой не улететь"] },
