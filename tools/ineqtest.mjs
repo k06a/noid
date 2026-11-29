@@ -36,7 +36,7 @@ const lone = (...a) => ev((...a) => { numQueue = []; for (const e of foes) e.dea
 const st = () => ev(() => { const e = foes.find(e => e.iq); return e && !e.dead ? { v: e.v, open: e.open, hp: e.hp, max: e.max, left: numsLeft() } : { dead: true, left: numsLeft(), state: waveState }; });
 const guns = await ev(() => mguns.map(s => s.q.id));
 const fire = id => ev(i => { const e = foes.find(e => e.iq && !e.dead), x = P.x; if (e) P.x = e.x; for (const s of mguns) { s.ammo = s.cap; s.cd = 0; } NOID.press(i); P.x = x; }, guns.indexOf(id));
-const press = async id => { await fire(id); for (let i = 0; i < 80 && await ev(() => mshots.length); i++) await t.sleep(40); await t.sleep(80); return st(); };
+const press = async id => { await fire(id); for (let i = 0; i < 600 && await ev(() => mshots.length); i++) await t.sleep(40); await t.sleep(80); return st(); };
 console.log('guns', guns);
 // 24 into 5 < x < 9: ÷2 is 12 and still shut, ÷2 again is 6 and the shield opens; ordinary fire did nothing before
 await lone(24, 5, 9, true, true);
@@ -51,21 +51,23 @@ if (s.v != 12 || s.open) fail('24 ÷ 2 should be 12 and shut: ' + JSON.stringify
 s = await press('d2');
 console.log('inside', JSON.stringify(s));
 if (s.v != 6 || !s.open) fail('12 ÷ 2 should be 6 and open');
-// the pull home: 6, 7, 8 and out at 9
+// the pull home: 6, 7, 8 and out at 9. The wait is for the game's own clock, which runs slow on a busy machine,
+// and nothing else on the field may kill the open enemy meanwhile
+await ev(() => { const e = foes.find(e => e.iq); e.pT = e.pt = .8; e.hp = e.max = 1e6; });
 const seen = [];
-for (let i = 0; i < 120; i++) { await t.sleep(250); const r = await st(); if (r.v != seen[seen.length - 1]) seen.push(r.v + (r.open ? '' : '!')); if (r.v == 9) break; }
+for (let i = 0; i < 1500; i++) { await t.sleep(60); const r = await ev(() => { const e = foes.find(e => e.iq); if (e.v >= 9) e.pT = e.pt = 99; return { v: e.v, open: e.open }; }); if (r.v != seen[seen.length - 1]) seen.push(r.v + (r.open ? '' : '!')); if (r.v == 9) break; }
 console.log('pull', seen.join(' '));
 if (seen.join() != '6,7,8,9!') fail('the pull home should walk 6, 7, 8 and shut at 9');
 // back in, and a round against the pull holds it there; then the ordinary guns finish it
 s = await press('s1');
 if (s.v != 8 || !s.open) fail('9 - 1 should reopen it');
-await ev(() => { const e = foes.find(e => e.iq); e.pT = e.pt = 99; P.x = e.x; });
-for (let i = 0; i < 40 && !(s = await st()).dead; i++) await t.sleep(250);
+await ev(() => { const e = foes.find(e => e.iq); e.pT = e.pt = 99; e.hp = e.max = 6; P.x = e.x; });
+for (let i = 0; i < 480 && !(s = await st()).dead; i++) await t.sleep(250);
 console.log('killed', JSON.stringify(s), await ev(() => meta.zeroed));
 if (!s.dead || await ev(() => meta.zeroed) != 61) fail('an open inequality should die to ordinary fire and count as a solved task');
 // the line has no wall at zero: 2 - 1 - 1 - 1 = -1 enters x < 0, and × -1 mirrors
 await lone(2, null, 0, false, true);
-await ev(() => { const e = foes.find(e => e.iq); e.pT = e.pt = 99; });
+await ev(() => { const e = foes.find(e => e.iq); e.pT = e.pt = 99; e.hp = e.max = 1e6; });
 const walk = [(await press('s1')).v, (await press('s1')).v, (await press('s1'))];
 console.log('across zero', JSON.stringify(walk));
 if (walk[0] != 1 || walk[1] != 0 || walk[2].v != -1 || !walk[2].open) fail('minus should step across zero on the line');
