@@ -12,6 +12,13 @@
 // inexact division: every result is taken round the circle. 3 - 4 lands on 11, 11 + 2 on 1, 4 × 3 on 0, × -1 mirrors
 // the face. So a gun can jump over zero for ever: -3 from 1 only ever sees 10, 7, 4, 1, while -5 shares no factor
 // with 12 and gets to 0 from anywhere.
+// A fraction is a number with a denominator in the way (d > 1, kept below the numerator v). Every gun still does
+// true arithmetic on its value, and the goal is still 0, which no fraction reaches until it is whole (or its
+// numerator is 0): 6/8 is reduced with ÷2 to 3/4, × 2 twice takes the denominator away (3/2, then 3), and 3 is an
+// ordinary number. Dividing reduces when the divisor goes into both parts (6/8 ÷ 2 is 3/4, the value unchanged) and
+// otherwise divides the numerator (3/4 ÷ 3 = 1/4); multiplying cancels into the denominator when it can (3/4 × 2 =
+// 3/2) and otherwise grows the numerator (3/4 × 3 = 9/4); plus and minus move the value by whole units and never
+// across zero (7/4 - 1 = 3/4, while 3/4 - 1 does nothing). The denominator never grows.
 // op: '-', '+', '×' or '÷'; n: the operand; rl: seconds to reload one round (the stronger the gun, the longer);
 // c: colour; need: numbers zeroed in total (over all runs) before the gun is earned. Keep the list sorted by need.
 // A view lays the guns out as a cross: '-' left, '+' right, '×' up, '÷' down, × -1 in the centre; a gun may name
@@ -82,11 +89,30 @@ function mgApply(v, q, m = 0) {
   else { r = q.op == '+' ? v + n : v - n; if (r && (r > 0) != (v > 0)) return null; }      // never across zero
   return abs(r) > MG_TOP ? null : r + 0;
 }
+// the same for a fraction v/d: [numerator, denominator, parts changed (1 numerator, 2 denominator, 3 both: a
+// reduction)], or null. A denominator of 1 means the number is whole again.
+const mgGcd = (a, b) => { a = abs(a); b = abs(b); while (b) [a, b] = [b, a % b]; return a; };
+function mgFrac(v, d, q) {
+  const n = q.n;
+  let a = v, b = d, ch = 1;
+  if (q.op == '÷') { if (!v || v % n) return null; a = v / n; if (d % n == 0) { b = d / n; ch = 3; } }
+  else if (q.op == '×') { const k = n > 0 ? mgGcd(n, d) : 1; b = d / k; a = v * (n / k); ch = (k > 1 ? 2 : 0) | (a != v); }
+  else { a = q.op == '+' ? v + n * d : v - n * d; if (a && (a > 0) != (v > 0)) return null; }
+  return abs(a) > MG_TOP ? null : [a + 0, a ? b : 1, ch];
+}
+const mgFrS = (v, d) => d > 1 ? v + '/' + d : '' + v;
 // what a hit looks like in words: '12 ÷ 2 = 6', or '4 ÷ 3' with ok false. On a clock the twelves that fell away are
-// written out, '3 - 4 + 12 = 11' or '5 × 3 - 12 = 3', and laps says how many (signed: below zero is negative)
-function mgFormula(v, q, m = 0) {
+// written out, '3 - 4 + 12 = 11' or '5 × 3 - 12 = 3', and laps says how many (signed: below zero is negative).
+// A fraction (d > 1) reads '3/4 × 2 = 3/2'; a reduction changes no value, so it is written '6/8 = 3/4'.
+// d is the denominator after the hit (1: whole), ch the parts of the fraction that changed.
+function mgFormula(v, q, m = 0, d = 1) {
+  if (d > 1) {
+    const f = mgFrac(v, d, q), s = mgFrS(v, d);
+    if (!f) return { r: null, ok: false, laps: 0, d, txt: s + ' ' + q.op + ' ' + q.n };
+    return { r: f[0], ok: true, laps: 0, d: f[1], ch: f[2], txt: (f[2] == 3 ? s : s + ' ' + q.op + ' ' + q.n) + ' = ' + mgFrS(f[0], f[1]) };
+  }
   const r = mgApply(v, q, m), s = v + ' ' + q.op + ' ' + q.n, laps = m && r !== null ? (mgRaw(v, q) - r) / m : 0;
-  return { r, ok: r !== null, laps, txt: r !== null ? s + (laps ? (laps > 0 ? ' - ' : ' + ') + abs(laps) * m : '') + ' = ' + r : s };
+  return { r, ok: r !== null, laps, d: 1, txt: r !== null ? s + (laps ? (laps > 0 ? ' - ' : ' + ') + abs(laps) * m : '') + ' = ' + r : s };
 }
 
 // ---- runtime: one magazine per gun. Reload is free and endless but not instant: one round every q.rl seconds ----
@@ -108,8 +134,8 @@ function mgTake(s) {
   return s.q;
 }
 // a round lands on a number: the formula, plus coins and unlocks when it reaches 0
-function mgHit(v0, v, q, m = 0) {
-  const f = mgFormula(v, q, m);
+function mgHit(v0, v, q, m = 0, d = 1) {
+  const f = mgFormula(v, q, m, d);
   f.zero = f.r === 0;
   if (f.zero) {
     const before = MG.filter(mgOpen).length;
@@ -143,16 +169,39 @@ function mgNumber(lvl, ids = mgLoadout()) {
   }
   return rndi(1, 9);
 }
+// A fraction for the queue, [numerator, denominator], or null when the loadout cannot clear a denominator. The
+// denominator is built from the multipliers on board (×2: 2, 4, 8; ×3: 3, 9; both: 6, 12 too), the numerator shares
+// nothing with it, and about half arrive unreduced by a divisor that is carried, like 6/8. Always solvable.
+function mgFraction(lvl, ids = mgLoadout()) {
+  const qs = ids.map(mgDef), muls = qs.filter(q => q.op == '×' && q.n > 1).map(q => q.n), divs = qs.filter(q => q.op == '÷').map(q => q.n);
+  if (!muls.length) return null;
+  for (let t = 0; t < 20; t++) {
+    let d = 1, v;
+    for (let i = 0, k = rndi(1, lvl < 3 ? 2 : 3); i < k; i++) { const n = pick(muls); if (d * n <= (lvl < 6 ? 12 : 18)) d *= n; }
+    do v = rndi(1, round(2 + min(18, lvl * 1.5))); while (mgGcd(v, d) > 1);
+    if (divs.length && chance(.5)) { const c = pick(divs); if (d * c <= 24) { v *= c; d *= c; } }
+    if (lvl >= 3 && chance(.2)) v = -v;
+    if (mgPar(v, ids, 0, d) >= 0) return [v, d];
+  }
+  return null;
+}
+const MG_FRAC = .28;          // the share of a wave's numbers that are fractions, once a multiplier is carried
 // where a clock starts: any hour but twelve
 const mgClock = () => rndi(1, CLOCK_M - 1);
 const mgClocksOn = () => (meta.zeroed | 0) >= CLOCK_NEED;
-// fewest rounds that bring v to 0 with these guns (breadth-first over -999..999, or round the clock), -1 when there is no way
-function mgPar(v, ids = mgLoadout(), m = 0) {
-  const qs = ids.map(mgDef), seen = new Map([[v, 0]]), q = [v];
+// fewest rounds that bring v (or the fraction v/d) to 0 with these guns: breadth-first over -999..999, round the
+// clock, or over fractions whose denominator only ever shrinks. -1 when there is no way
+function mgPar(v, ids = mgLoadout(), m = 0, d = 1) {
+  const qs = ids.map(mgDef), key = (x, b) => x * 64 + b, seen = new Map([[key(v, d), 0]]), q = [[v, d]];
   for (let i = 0; i < q.length; i++) {
-    const x = q[i], d = seen.get(x);
-    if (x == 0) return d;
-    for (const g of qs) { const y = mgApply(x, g, m); if (y !== null && !seen.has(y)) { seen.set(y, d + 1); q.push(y); } }
+    const [x, b] = q[i], n = seen.get(key(x, b));
+    if (x == 0) return n;
+    for (const g of qs) {
+      let y, c = 1;
+      if (b > 1) { const f = mgFrac(x, b, g); if (!f) continue; [y, c] = f; }
+      else if ((y = mgApply(x, g, m)) === null) continue;
+      if (!seen.has(key(y, c))) { seen.set(key(y, c), n + 1); q.push([y, c]); }
+    }
   }
   return -1;
 }

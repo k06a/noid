@@ -104,6 +104,13 @@
   the face, the hand sweeps past twelve and the bells ring (3 - 4 + 12 = 11, 11 + 2 - 12 = 1, 4 × 3 - 12 = 0, and
   `× -1` mirrors the face). So a gun can jump over zero for ever: `-3` from 1 only ever sees 10, 7, 4, 1, `-4` and
   `-8` stay on every fourth hour, while `-5` shares no factor with 12 and lands on 0 from anywhere.
+- **Fractions.** Carry a multiplier (`×2` or `×3`) and some numbers arrive as fractions, numerator over
+  denominator. The goal is still 0, so the denominator has to go first: 6/8 is reduced with `÷2` to 3/4, `×2`
+  twice takes it to 3/2 and then 3, and 3 is finished like any number. The guns do true arithmetic on the value: a
+  divisor that goes into both parts reduces (written 6/8 = 3/4), otherwise it divides the numerator (3/4 ÷ 3 = 1/4);
+  a multiplier cancels into the denominator when it can and otherwise grows the numerator (3/4 × 3 = 9/4); plus and
+  minus move by whole units and never across zero (7/4 - 1 = 3/4, 3/4 - 1 does nothing). Denominators are built
+  from the multipliers on board, and the part a shot changed lights up.
 - **Save slots.** Three profiles on one device, picked on the title screen: each pilot has their own hangar,
   artifacts, coins, math guns, puzzle level and best score. NEW GAME takes a free slot; deleting one asks first.
   A save made before slots existed simply is slot 1 (its storage keys never move).
