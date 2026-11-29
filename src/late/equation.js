@@ -161,13 +161,13 @@ function drawEq(e) {
   g.fillStyle = col; g.fillRect(x - 1, ty - 2, 2, 2);
   if (e.nope > 0) { g.fillStyle = K.i; for (let i = -6; i <= 6; i++) { g.fillRect(x + i, ty + 9 + i, 2, 1); g.fillRect(x + i, ty + 9 - i, 2, 1); } }
   // the whole expression above: the outermost layer in its colour, everything inside it dimmed
-  const segs = eqSegs(L, q.atom), tot = textW(segs.map(s => s[0]).join(''));
+  const segs = eqSegs(L, q.atom), tw1 = textW(segs.map(s => s[0]).join('')), sc = tw1 * 2 <= W - 10 ? 2 : 1, tot = tw1 * sc;
   let tx = clamp(x - round(tot / 2), 4, W - 4 - tot);
-  const ly = y - h - 12;
-  g.globalAlpha = .8; g.fillStyle = K['0']; g.fillRect(tx - 3, ly - 2, tot + 6, 11); g.globalAlpha = 1;
+  const ly = y - h - 5 - 7 * sc;
+  g.globalAlpha = .8; g.fillStyle = K['0']; g.fillRect(tx - 3, ly - 2, tot + 6, 7 * sc + 4); g.globalAlpha = 1;
   for (const [t, i] of segs) {
-    text(t, tx, ly, i < 0 ? K[q.prize == 'life' ? 'i' : 'n'] : i == top ? col : K.t);
-    tx += textW(t) + 1;
+    text(t, tx, ly, i < 0 ? K[q.prize == 'life' ? 'i' : 'n'] : i == top ? col : K.u, 0, sc);
+    tx += (textW(t) + 1) * sc;
   }
 }
 const EQ_T = { kill() { }, draw: drawEq };
@@ -216,7 +216,7 @@ function bossEquation() {
   const b = { id: 5, name: T('bs5'), hp, max: hp, t: 0, x: W / 2, y: -80, intro: true, at: 3, seq: 0, noDrops: true, core: e, fly: null,
     grow: clamp(roundN - 2, 0, 2), gt: 15 };
   const q = e.eq = { L, prize, atom: prize == 'life' ? '♥' : '★', boss: b, depth: L.length, warn: 0 };
-  showBanner(b.name, T('eqHint'), K.n, 2.6);
+  showBanner(b.name, T('eqHint'), K.n, 2.2);
   b.miss = () => { if (roundN > 1 && !P.dead) later(.25, () => { if (boss == b && !e.dead) aimShot(e.x, e.y + e.hh, 74, .04, 2); }); };
   b.free = () => {                                   // the last layer is gone: x flies to the ship
     b.hp = 0;
@@ -234,7 +234,7 @@ function bossEquation() {
   };
   b.update = dt => {
     b.t += dt;
-    const n = L.length, ty = 46 + eqHH(n);
+    const n = L.length, ty = 53 + eqHH(n);
     if (b.intro) { b.y += (ty - b.y) * min(1, dt * 1.6) + dt * 6; if (b.y >= ty - .5) b.intro = false; }
     else b.y += (ty - b.y) * min(1, dt * 3);
     b.x = W / 2 + sin(b.t * .42) * max(0, W / 2 - eqHW(n) - 8);

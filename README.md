@@ -98,7 +98,7 @@
   Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
   pay, and six guns (`-1` and `× -1` always among them) are picked in the hangar. The numbers grow with the round,
   and so does how frightening their carriers look.
-- **Endless rounds.** Three generated waves, then one of five bosses. Before each round pick 1 of 3 sectors —
+- **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
   legendary, mythic, cosmic, secret, divine, singular. Each tier has its own capsule and aura and a wilder opening

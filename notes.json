@@ -1,4 +1,7 @@
 [
+  { "v": "0.22.0",
+    "en": ["New boss, the Equation: a heart or a power-up sealed inside an expression like 2(3(♥+4)-2)", "Peel it from the outside in: minus guns take a +tail, plus guns a -tail, dividers a factor, × -1 a minus sign", "Deeper brackets every round, and from round 3 it writes itself new layers"],
+    "ru": ["Новый босс Уравнение: сердечко или бонус запечатаны внутри выражения вроде 2(3(♥+4)-2)", "Снимай слои снаружи внутрь: минус-пушки берут хвост с плюсом, плюс-пушки хвост с минусом, деление берёт множитель, × -1 берёт знак минус", "С каждым раундом скобок больше, а с третьего раунда оно дописывает себе новые слои"] },
   { "v": "0.21.0",
     "en": ["The math guns are a cross: minus left, plus right, multiply up, divide down, × -1 in the centre", "New guns +1 +2 ×2 ×3 and × -1; numbers can go negative and are then finished with plus", "Fire is always automatic, the FIRE buttons are gone; six guns per run"],
     "ru": ["Матем. пушки стали крестом: минус слева, плюс справа, умножение вверх, деление вниз, × -1 в центре", "Новые пушки +1 +2 ×2 ×3 и × -1; числа бывают отрицательными, их добивают плюсом", "Огонь всегда автоматический, кнопок ОГОНЬ больше нет; в забег берётся шесть пушек"] },
