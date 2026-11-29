@@ -1,4 +1,7 @@
 [
+  { "v": "0.17.1",
+    "en": ["Math-gun buttons are finger-sized on any device, with a wider touch area"],
+    "ru": ["Кнопки матем. пушек размером под палец на любом устройстве, зона нажатия шире"] },
   { "v": "0.17.0",
     "en": ["Lose the last life and a picture puzzle comes up: solve it for +2 lives", "32 kinds: counting, fractions as pies, number lines, scales, patterns, clocks, cubes, areas, angles, mirrors", "It adapts: quick right answers raise the level, misses lower it"],
     "ru": ["Потерял последнюю жизнь: реши задачу в картинках и получи +2 жизни", "32 вида: счёт, дроби на кругах, числовая прямая, весы, узоры, часы, кубики, площади, углы, зеркала", "Сложность подстраивается: быстрые верные ответы поднимают уровень, ошибки опускают"] },

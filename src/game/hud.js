@@ -72,13 +72,13 @@ function drawHud() {
   else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
   drawPowerColumn(by);
   drawMathHud(by);
-  const bx = mguns.length ? W - 32 : W - 6;
+  const bx = mguns.length ? W - mathBtnW() - 6 : W - 6;
   if (balls.length > 1) { spr('ball', bx, by - 6); text('×' + balls.length, bx - 4, by - 9, K.f, 2); }
 }
 // Left edge, growing upwards from the console: every power-up in effect, with a bar that drains as it runs out.
 const pwrMax = {};
 function drawPowerColumn(by) {
-  let y = by - 12 - (mguns.length ? mguns.length * 16 + 2 : 0);      // above the left math-gun column
+  let y = by - 12 - mathColH();      // above the left math-gun column
   const row = (key, t, col, icon, label) => {
     if (!(t > 0)) { pwrMax[key] = 0; return; }
     const mx = pwrMax[key] = max(pwrMax[key] || 0, t), fr = t / mx;
