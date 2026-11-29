@@ -48,15 +48,15 @@ function drawHud() {
   text(wn, hx + 9, by + 12, K[WPN[id].col]);
   // gun read-out on the right: barrels and fire rate, with what is left of the timed boosts
   let gx = hx + hw;
-  const gun = (lab, col, t, mx) => {
-    const tw = textW(lab);
-    text(lab, gx, by + 12, K[col], 2);
+  const gun = (k, n, t, mx) => {                       // the upgrade's picture and its number, never a maths sign
+    const col = GUN_COL[k], pw = gunPicW(k), tw = textW(n) + pw + 2;
+    text(n, gx, by + 12, K[col], 2); gunPic(k, gx - tw + pw / 2, by + 15.5, K[col]);
     if (t > 0) bar(gx - tw, by + 10, tw, 1, t / mx, K[col], K['2']);
     gx -= tw + 5;
   };
-  if (P.rmulT > 0) gun('»' + P.rmul, 'i', P.rmulT, 12);
+  if (P.rmulT > 0) gun('rx', P.rmul, P.rmulT, 12);
   const nb = gunBarrels();
-  if (nb > 1) gun('×' + nb, P.bmulT > 0 ? 'm' : 'r', P.bmulT, 12);
+  if (nb > 1) gun(P.bmulT > 0 ? 'bx' : 'bp', nb, P.bmulT, 12);
   if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
   else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
   drawMathHud(by);
@@ -75,14 +75,14 @@ function drawPowerColumn(by) {
     g.fillStyle = K['0']; g.fillRect(1, y - 1, 22, 10);
     g.fillStyle = K['2']; g.fillRect(2, y, 2, 8);
     g.fillStyle = K[col]; g.fillRect(2, y + 8 - ceil(8 * fr), 2, ceil(8 * fr));     // the clock: a bar draining downwards
-    if (icon) spr(icon, 9, y + 4);
+    if (GUN_PIC[icon]) gunPic(icon, 9.5, y + 4, K[col]); else if (icon) spr(icon, 9, y + 4);
     if (label) text(label, icon ? 14 : 6, y + 1, K[col]);
     y -= 11;
   };
   const w = P.wpn;
   if (w) row('wpn', w.ammo, WPN[w.id].col, 'i_' + w.id, w.lvl > 1 ? '★'.repeat(w.lvl - 1) : '');
-  row('bmul', P.bmulT, 'm', null, '×' + P.bmul);
-  row('rmul', P.rmulT, 'i', null, '»' + P.rmul);
+  row('bmul', P.bmulT, GUN_COL.bx, 'bx', P.bmul);
+  row('rmul', P.rmulT, GUN_COL.rx, 'rx', P.rmul);
   row('drone', P.droneT, 'm', 'i_drone');
   row('wide', P.wide, 'b', 'i_wide');
   row('magnet', P.magnet, 'r', 'i_magnet');
