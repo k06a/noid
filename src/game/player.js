@@ -1,24 +1,30 @@
 // ---------- the ship (paddle) and the balls ----------
-const P = { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 };
+const P = { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 };
 let godMode = false, windX = 0;
 
 function resetPlayer() {
-  Object.assign(P, { x: W / 2, w: 28, vx: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 });
+  Object.assign(P, { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 });
 }
 const wideK = () => W / 180;                 // how much wider than the narrowest field we are
 const ballSpeed = () => (150 + min(80, (roundN - 1) * 5)) * D.ball * (P.fast > 0 ? 1.35 : 1) * pow(wideK(), .25);
 
 function paddleFrame(dt) {
   if (P.dead) return;
-  const ox = P.x;
-  if (inp.mx != null) P.x += (inp.mx - P.x) * min(1, dt * 28);
+  const ox = P.x, oy = P.y;
+  if (inp.mx != null) { P.x += (inp.mx - P.x) * min(1, dt * 28); if (inp.my != null) P.y += (inp.my - P.y) * min(1, dt * 28); }
   P.x += inp.dx + inp.kx * 240 * wideK() * dt;
+  P.y += inp.dy + inp.ky * 190 * dt;
   const hw = P.w / 2 + 1;
   P.x = clamp(P.x, hw, W - hw);
+  P.y = clamp(P.y, padHigh(), padLow());
   P.vx = lerp(P.vx, (P.x - ox) / max(dt, .004), .4);
+  P.vy = lerp(P.vy, (P.y - oy) / max(dt, .004), .4);
 }
+// collected power-ups run down three times slower than the clock; mishaps do not
+const PWR_SLOW = 3;
 function paddleStep(dt) {
-  for (const k of ['inv', 'wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast', 'squash', 'muz', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
+  for (const k of ['inv', 'jam', 'shrink', 'fast', 'squash', 'muz']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
+  for (const k of ['wide', 'magnet', 'slow', 'x2', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt / PWR_SLOW);
   const tw = 28 * pow(wideK(), .5) * D.pad * (P.wide > 0 ? P.wk : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
 }
@@ -31,8 +37,10 @@ function newBall(x, y, vx, vy) {
 function serveBall() {
   P.serving = false;
   if (P.dead) return;
-  const b = newBall(P.x, padY() - 6, 0, 0);
-  b.stuck = true; b.auto = 6;
+  const b = newBall(P.x, P.y - 6, 0, 0);
+  b.stuck = true; b.off = 0;
+  launchBall(b);                              // no waiting on the ship: the ball only sticks with the magnet power-up
+  ringFx(b.x, b.y, 2, 60, .25, K.b); glowFx(b.x, b.y, 10, K.a, .3);
 }
 function launchBall(b) {
   const a = clamp(b.off / (P.w / 2), -1, 1) * .5 + rnd(-.18, .18), s = ballSpeed();
@@ -72,11 +80,11 @@ function seamFix(s) {
 function ballStep(b, dt) {
   if (b.stuck) {
     b.x = clamp(P.x + b.off, 3, W - 3); b.y = padY() - 3 - b.r;
-    if ((b.auto -= dt) <= 0 || P.dead) launchBall(b);
+    if ((b.auto -= dt) <= 0 || P.dead || P.magnet <= 0) launchBall(b);
     return;
   }
   b.idle += dt;
-  if (b.fire > 0) b.fire -= dt;
+  if (b.fire > 0) b.fire -= dt / PWR_SLOW;
   if (b.noorb > 0) b.noorb -= dt;
   if (b.boost > 0) b.boost -= dt;
   const o = b.orb;
@@ -121,6 +129,7 @@ function ballStep(b, dt) {
     else {
       const a = clamp((b.x - P.x) / (P.w / 2), -1, 1) * 1.05, s = hypot(b.vx, b.vy);
       b.vx = sin(a) * s + P.vx * .1; b.vy = -cos(a) * s;
+      if (P.vy < -45) { b.boost = max(b.boost, min(1.3, -P.vy / 220)); ringFx(b.x, py - 3, 2, 80, .2, K.f); }      // smash: hit it on the way up
       sfx('pad', 1 + abs(a) * .2);
     }
     sparks(b.x, py - 3, 4, 'fbea9', 45, .25);

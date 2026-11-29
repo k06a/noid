@@ -1,13 +1,13 @@
 // ---------- input: swipe to move, fire buttons, mouse, keyboard ----------
-// Touch:  drag anywhere = move the ship (relative, the finger never has to cover it).
+// Touch:  drag anywhere = move the ship, in both directions (relative, the finger never has to cover it).
 //         Fire is automatic. Tapping a FIRE button switches auto-fire off/on; with it off,
 //         holding the button fires (and the same finger still steers).
 // Mouse:  ship follows the cursor, button = fire.   Keys: arrows/AD, space, F (auto), P, M.
 const SENS = 1.3;
 const inp = {
-  dx: 0,          // relative movement accumulated this frame (logical px)
-  mx: null,       // absolute target (mouse), or null
-  kx: 0,          // keyboard axis
+  dx: 0, dy: 0,   // relative movement accumulated this frame (logical px)
+  mx: null, my: null, // absolute target (mouse), or null
+  kx: 0, ky: 0,   // keyboard axes
   fire: false,    // fire held
   tap: null,      // {x,y} quick tap / click released this frame
   act: false,     // "do the obvious thing" (launch ball)
@@ -31,7 +31,7 @@ function onFireBtn(p) {
 addEventListener('pointerdown', e => {
   audioUnlock();
   const p = toLogical(e), m = e.pointerType == 'mouse';
-  if (!m) inp.touch = true; else inp.mx = p.x;
+  if (!m) inp.touch = true; else { inp.mx = p.x; inp.my = p.y; }
   const btn = onFireBtn(p);
   ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, btn, fire: m ? e.button == 0 : btn });
   inp.any = true;
@@ -39,9 +39,9 @@ addEventListener('pointerdown', e => {
 }, { passive: false });
 addEventListener('pointermove', e => {
   const p = toLogical(e), r = ptrs.get(e.pointerId);
-  if (e.pointerType == 'mouse') { inp.mx = p.x; if (r) { r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
+  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
   if (!r) return;
-  inp.dx += (p.x - r.x) * SENS;
+  inp.dx += (p.x - r.x) * SENS; inp.dy += (p.y - r.y) * SENS;
   inp.mx = null;
   r.mv += abs(p.x - r.x) + abs(p.y - r.y);
   r.x = p.x; r.y = p.y;
@@ -85,13 +85,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { inp
 function inputPoll() {
   const k = inp.keys;
   inp.kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
-  let f = !!(k.Space || k.KeyZ || k.KeyX || k.ArrowUp || k.KeyW);
+  inp.ky = (k.ArrowDown || k.KeyS ? 1 : 0) - (k.ArrowUp || k.KeyW ? 1 : 0);
+  let f = !!(k.Space || k.KeyZ || k.KeyX);
   for (const r of ptrs.values()) if (r.fire) f = true;
   inp.fire = f;
-  if (inp.kx) inp.mx = null;
+  if (inp.kx || inp.ky) inp.mx = null;
 }
 function inputEnd() {
-  inp.dx = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false; inp.chars = '';
+  inp.dx = inp.dy = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false; inp.chars = '';
 }
 // immediate-mode hit test for UI: was this rectangle tapped this frame?
 function tapped(x, y, w, h) {

@@ -78,38 +78,62 @@ SCR.play = {
 
 // ---- pick 1 of 3 sectors ----
 let offers = null, chosen = -1, chooseT = 0;
+// tall card for landscape screens: everything stacked, text wrapped to the card
+function sectorCardTall(o, x, y, cw, ch, col) {
+  g.fillStyle = col; g.fillRect(x + 2, y + 2, cw - 4, 11);
+  text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
+  text(o.id, x + cw - 5, y + 4, K['0'], 2);
+  let my = y + 18;
+  for (const [mi, t] of o.mods) {
+    for (const ln of wrapText(MODS[mi][2 + LANG], cw - 12)) { text(ln, x + 6, my, K.v); my += 9; }
+    for (let k = 0; k < 5; k++) { g.fillStyle = k < t ? col : K['3']; g.fillRect(x + 6 + k * 5, my, 3, 5); }
+    my += 11;
+  }
+  const fy = y + ch - 11;
+  if (my < fy - 34) for (const ln of wrapText(T(['dA', 'dF', 'dX'][o.type]), cw - 12)) { text(ln, x + 6, my + 2, K['4']); my += 9; }
+  text(T('bs' + o.boss), x + cw / 2, fy - 11, K.t, 1);
+  text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
+  text('×' + (1 + o.lvl * .12).toFixed(2), x + cw - 6, fy, K.n, 2);
+}
+function sectorCardWide(o, x, y, cw, ch, col) {
+  g.fillStyle = col; g.fillRect(x + 2, y + 2, cw - 4, 11);
+  text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
+  text(o.id, x + cw - 5, y + 4, K['0'], 2);
+  o.mods.forEach(([mi, t], j) => {
+    const my = y + 17 + j * 10;
+    text(MODS[mi][2 + LANG], x + 6, my, K.v);
+    for (let k = 0; k < 5; k++) { g.fillStyle = k < t ? col : K['3']; g.fillRect(x + cw - 30 + k * 5, my + 1, 3, 5); }
+  });
+  if (ch > 60) text(T(['dA', 'dF', 'dX'][o.type]), x + 6, y + ch - 21, K['4']);
+  const fy = y + ch - 11;
+  text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
+  text(T('bs' + o.boss), x + cw / 2 + 6, fy, K.t, 1);
+  text('×' + (1 + o.lvl * .12).toFixed(2), x + cw - 6, fy, K.n, 2);
+}
 SCR.choose = {
   enter() { offers = offerSectors(roundN); chosen = -1; bgWarpT = .2; fxs.tint = [1, 1, 1]; if (typeof musicMode == 'function') musicMode('menu'); },
   draw() {
     bgDraw();
     textS(T('round') + ' ' + roundN, W / 2, 5, K.o, 1, 2);
     text(T('choose'), W / 2, 23, K.u, 1);
-    const y0 = 34, ch = min(76, floor((H - y0 - 20) / 3) - 4), cw = min(W - 16, 196), x0 = round((W - cw) / 2);
+    if (chosen < 0 && button(4, 4, 34, 13, T('menu'), K.e, inp.pause)) { clearWorld(); setScreen('title'); return; }
+    const land = W > H, y0 = 34, gap = 5;                     // landscape: the three cards stand side by side
+    const cw = land ? min(190, floor((W - 16 - gap * 2) / 3)) : min(W - 16, 196);
+    const ch = land ? min(176, H - y0 - 22) : min(76, floor((H - y0 - 20) / 3) - 4);
+    const x0 = round((W - (land ? cw * 3 + gap * 2 : cw)) / 2);
     for (let i = 0; i < 3; i++) {
-      const o = offers[i], y = y0 + i * (ch + 4), col = K[TYPE_COL[o.type]];
-      const ap = clamp(scrT * 4 - i * .5, 0, 1), x = x0 + round((1 - smooth(ap)) * W);
-      const sel = chosen == i;
+      const o = offers[i], col = K[TYPE_COL[o.type]], ap = clamp(scrT * 4 - i * .5, 0, 1), sl = round((1 - smooth(ap)) * (land ? H : W));
+      const x = land ? x0 + i * (cw + gap) : x0 + sl, y = land ? y0 + sl : y0 + i * (ch + 4), sel = chosen == i;
       if (chosen >= 0 && !sel) g.globalAlpha = .35;
       panel(x, y, cw, ch, sel && floor(scrT * 20) % 2 ? K['7'] : col, K['1']);
-      g.fillStyle = col; g.fillRect(x + 2, y + 2, cw - 4, 11);
-      text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
-      text(o.id, x + cw - 5, y + 4, K['0'], 2);
-      o.mods.forEach(([mi, t], j) => {
-        const my = y + 17 + j * 10;
-        text(MODS[mi][2 + LANG], x + 6, my, K.v);
-        for (let k = 0; k < 5; k++) { g.fillStyle = k < t ? col : K['3']; g.fillRect(x + cw - 30 + k * 5, my + 1, 3, 5); }
-      });
-      if (ch > 60) text(T(['dA', 'dF', 'dX'][o.type]), x + 6, y + ch - 21, K['4']);
-      const fy = y + ch - 11;
-      text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
-      text(T('bs' + o.boss), x + cw / 2 + 6, fy, K.t, 1);
-      text('×' + (1 + o.lvl * .12).toFixed(2), x + cw - 6, fy, K.n, 2);
+      (land ? sectorCardTall : sectorCardWide)(o, x, y, cw, ch, col);
       g.globalAlpha = 1;
       if (chosen < 0 && ap >= 1 && (tapped(x, y, cw, ch) || inp.num == i + 1)) { chosen = i; chooseT = scrT; sfx('select'); flash(.25, [1, 1, 1]); }
     }
+    const bw = land ? cw * 3 + gap * 2 : cw;
     spr('i_repair', x0 + 3, H - 9);
     bar(x0 + 9, H - 11, 50, 4, P.hp / P.max, K.b);
-    text(score, x0 + cw, H - 12, K.v, 2);
+    text(score, x0 + bw, H - 12, K.v, 2);
     if (chosen >= 0 && scrT - chooseT > .5) startRound(offers[chosen]);
   },
 };

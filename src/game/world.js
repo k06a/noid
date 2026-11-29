@@ -5,7 +5,8 @@ let score = 0, combo = 0, comboT = 0, maxCombo = 0, kills = 0, roundN = 1, waveN
 let D = null, sector = null;       // active difficulty modifiers / chosen sector card
 const TOPY = 13;                   // playfield ceiling (HUD above)
 const lossY = () => H - 27;        // below this line a ball is gone
-const padY = () => H - 40;
+const padY = () => P.y;                      // the ship flies inside a band above the bottom console
+const padLow = () => H - 40, padHigh = () => H - 138;
 
 function clearWorld() {
   balls = []; shots = []; eshots = []; foes = []; solids = []; bodies = []; drops = []; stations = []; orbits = []; looseParts = [];

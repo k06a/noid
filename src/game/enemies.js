@@ -135,7 +135,7 @@ function foeFire(e) {
 function bombBlast(e, onShip) {
   boom(e.x, e.y, 2.4, '7nmlk');
   ringFx(e.x, e.y, 3, 110, .25, K.n, 1);
-  if (onShip && abs(e.x - P.x) < P.w / 2 + 13) hurtPlayer(16, e.x);
+  if (onShip && abs(e.x - P.x) < P.w / 2 + 13 && abs(e.y - padY()) < 16) hurtPlayer(16, e.x);
 }
 
 function foeStep(e, dt) {
@@ -220,12 +220,18 @@ function foeStep(e, dt) {
     if (k == 'bomb') e.vy = min(e.vy + 30 * dt, 34);
     e.x += e.vx * dt; e.y += e.vy * dt;
     if (e.x < -8 || e.x > W + 8 || e.y < TOPY - 40) { e.dead = true; return; }
-    if (e.y > py - 5) {
+    const touch = !P.dead && abs(e.x - P.x) < P.w / 2 + 4 && abs(e.y - py) < 6;
+    if (touch || e.y > lossY()) {
       e.dead = true;
       if (k == 'bomb') bombBlast(e, true);
-      else { boom(e.x, e.y, 1.5, 'utss3'); debris(e.x, e.y, 6, 'utss3'); if (abs(e.x - P.x) < P.w / 2 + 4) hurtPlayer(12, e.x); }
+      else { boom(e.x, e.y, 1.5, 'utss3'); debris(e.x, e.y, 6, 'utss3'); if (touch) hurtPlayer(12, e.x); }
       return;
     }
+  }
+  // the ship can fly up into the pack now: ramming hurts both sides
+  if (!P.dead && P.inv <= 0 && !e.ghost && !e.K.noreq && (e.st == 0 || e.st == 4 || e.st == 5 || e.st == 2) && abs(e.x - P.x) < P.w / 2 + e.hw && abs(e.y - py) < 4 + e.hh) {
+    hurtPlayer(10, e.x); damage(e, 3, P);
+    if (e.dead) return;
   }
   // per-type tricks
   if (k == 'phantom') {

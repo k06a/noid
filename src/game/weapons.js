@@ -51,7 +51,7 @@ function fireStep(dt) {
   const w = P.wpn, id = w ? w.id : 'pulse', L = w ? w.lvl : 1, y = padY() - 6, n = gunBarrels(), rt = gunRate();
   if (id == 'laser') {
     P.beam = { lvl: L, n: min(3, ceil(n / 2)), k: 1 + .3 * (rt - 1), pts: [] };
-    w.ammo -= dt * 15; P.muz = .05;
+    w.ammo -= dt * 15 / PWR_SLOW; P.muz = .05;
     if (w.ammo <= 0) endWeapon();
     return;
   }
@@ -79,7 +79,7 @@ function fireStep(dt) {
   } else if (id == 'arc') { fireArc(P.x, y, L + (n >> 1)); sfx('arc'); }
   else if (id == 'rail') { const k = min(3, ceil(n / 2)); for (let i = 0; i < k; i++) fireRail(P.x + (i - (k - 1) / 2) * 9, y, L); }
   else if (id == 'nova') { shot('n', P.x, y, 0, -130, 0, 3, 1.1); sfx('nova'); }
-  if (w && --w.ammo <= 0) endWeapon();
+  if (w && (w.ammo -= 1 / PWR_SLOW) <= 1e-6) endWeapon();
 }
 
 // march a "photon" up from the ship; gravity bends it. cb(x,y) returns true to stop.

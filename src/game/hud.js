@@ -67,18 +67,38 @@ function drawHud() {
   if (nb > 1) gun('×' + nb, P.bmulT > 0 ? 'm' : 'r', P.bmulT, 12);
   if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
   else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
-  // timed effects, stacked above the console
-  let ex = 3;
-  const eff = (ic, t, mx, col) => {
-    if (t <= 0) return;
-    spr(ic, ex + 3, by - 6);
-    bar(ex, by - 2, 7, 1, t / mx, K[col], K['2']);
-    ex += 10;
-  };
-  eff('i_wide', P.wide, 20, 'b'); eff('i_magnet', P.magnet, 16, 'r'); eff('i_x2', P.x2, 20, 'n'); eff('i_slow', P.slow, 7, 'e'); eff('i_drone', P.droneT, 20, 'm');
-  if (P.x2 > 0 && P.smul > 2) text('×' + P.smul, ex + 1, by - 9, K.n);
-  eff('i_skull', max(P.shrink, P.fast, P.jam), 12, '6');
+  drawPowerColumn(by);
   if (balls.length > 1) { spr('ball', W - 6, by - 6); text('×' + balls.length, W - 10, by - 9, K.f, 2); }
+}
+// Left edge, growing upwards from the console: every power-up in effect, with a bar that drains as it runs out.
+const pwrMax = {};
+function drawPowerColumn(by) {
+  let y = by - 12;
+  const row = (key, t, col, icon, label) => {
+    if (!(t > 0)) { pwrMax[key] = 0; return; }
+    const mx = pwrMax[key] = max(pwrMax[key] || 0, t), fr = t / mx;
+    if (fr < .18 && floor(timeNow * 8) % 2) { y -= 11; return; }             // about to run out: blink
+    g.fillStyle = K['0']; g.fillRect(1, y - 1, 22, 10);
+    g.fillStyle = K['2']; g.fillRect(2, y, 2, 8);
+    g.fillStyle = K[col]; g.fillRect(2, y + 8 - ceil(8 * fr), 2, ceil(8 * fr));     // the clock: a bar draining downwards
+    if (icon) spr(icon, 9, y + 4);
+    if (label) text(label, icon ? 14 : 6, y + 1, K[col]);
+    y -= 11;
+  };
+  const w = P.wpn;
+  if (w) row('wpn', w.ammo, WPN[w.id].col, 'i_' + w.id, w.lvl > 1 ? '★'.repeat(w.lvl - 1) : '');
+  row('bmul', P.bmulT, 'm', null, '×' + P.bmul);
+  row('rmul', P.rmulT, 'i', null, '»' + P.rmul);
+  row('drone', P.droneT, 'm', 'i_drone');
+  row('wide', P.wide, 'b', 'i_wide');
+  row('magnet', P.magnet, 'r', 'i_magnet');
+  let fire = 0;
+  for (const b of balls) fire = max(fire, b.fire);
+  row('fire', fire, 'm', 'i_fire');
+  row('x2', P.x2, 'n', null, '×' + P.smul);
+  row('slow', P.slow, 'e', 'i_slow');
+  row('shield', P.shield, 'a', 'i_shield', P.shield > 1 ? '' + P.shield : '');
+  row('curse', max(P.shrink, P.fast, P.jam), '6', 'i_skull');
 }
 function drawBanner(dt) {
   const b = banner;

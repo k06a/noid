@@ -5,7 +5,10 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
 
 **Play: https://k06a.github.io/noid/**
 
-- Swipe anywhere to move the ship (mouse / arrows on desktop). The field sizes itself to any screen.
+- Swipe anywhere to fly the ship — sideways and up and down inside the lower band (mouse / arrows or WASD on
+  desktop); hit the ball on the way up to smash it. The field sizes itself to any screen.
+- The ball leaves the ship at once; it only sticks while the magnet power-up is running. A column on the left
+  shows every power-up in effect with a bar that drains as it runs out.
 - Fire is automatic (tap FIRE or press F to toggle). Enemies and structures drop ammo types (arrows, rockets,
   homing swarms, cluster shells, ricochet discs, laser, plasma, lightning, railgun, singularity bombs) and gun
   upgrades: barrels ×2/×3/×5 and +1/+2/+3, fire rate ×2/×3/×5.
