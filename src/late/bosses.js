@@ -421,7 +421,7 @@ function bossDeath() {
     shock(p[0], p[1], 1.6, 210); shock(p[0], p[1], 1, 120); flash(.85, [1, 1, 1]); shake(7); aberr(4);
     ringFx(p[0], p[1], 4, 160, .6, K['7'], 1); ringFx(p[0], p[1], 4, 100, .8, K.n, 1);
     award(1500 * roundN, p[0], p[1], false);
-    for (let i = 0; i < 3; i++) spawnDrop(p[0] + (i - 1) * 22, p[1], pickDrop());
+    if (!b.noDrops) for (let i = 0; i < 3; i++) spawnDrop(p[0] + (i - 1) * 22, p[1], pickDrop());
     for (const e of eshots) e.dead = true;
     leaveBodies();
     for (const st of stations) st.leaving = true;

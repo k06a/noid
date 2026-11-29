@@ -26,6 +26,7 @@ function spawnNums() {
   }
 }
 function numMove(e, dt) {
+  if (e.eq) return;                                   // an equation is flown by its boss
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
@@ -123,6 +124,7 @@ function mathStep(dt) {
   prune(mshots);
 }
 function numStruck(e, m) {
+  if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
   const q = m.q, f = mgHit(e.v0, e.v, q);
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
     e.nope = .5;
@@ -171,7 +173,8 @@ function mathColumn(by, side) {
   mguns.forEach((s, i) => {
     const y = by - 4 - (i + 1) * (bh + 2), q = s.q, c = numBtnCol(q), empty = s.ammo <= 0;
     panel(x, y, bw, bh, empty ? K['4'] : c, K[s.kick > 0 ? '3' : '1']);
-    if (big) text(mgLabel(q), x + bw / 2, y + (bh - 6) / 2 - 7, empty ? K['4'] : c, 1, 2);
+    if (big && textW(mgLabel(q)) * 2 < bw - 2) text(mgLabel(q), x + bw / 2, y + (bh - 6) / 2 - 7, empty ? K['4'] : c, 1, 2);
+    else if (big) text(mgLabel(q), x + bw / 2, y + (bh - 6) / 2 - 4, empty ? K['4'] : c, 1);
     else text(mgLabel(q), x + 4, y + 2, empty ? K['4'] : c);
     if (!inp.touch) text(i + 1, x + bw - 3, y + 2, K['3'], 2);
     const pw = min(big ? 3 : 2, floor((bw - 4) / s.cap) - 1), ph = big ? 3 : 2;

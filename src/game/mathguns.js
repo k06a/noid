@@ -8,10 +8,12 @@
 // (2 - 4 does nothing). An enemy is beaten when its number is exactly 0, so you divide to shrink, subtract to finish.
 // op: '-' or '÷'; n: the operand; rl: seconds to reload one round (the stronger the gun, the longer); c: colour;
 // need: numbers zeroed in total (over all runs) before the gun is earned.
+// '×-1' does nothing to a plain number (they never go below zero); it is the key to minus signs in an equation.
 const MG = [
   { id: 's1', op: '-', n: 1, rl: .55, c: 'r', need: 0 },
   { id: 'd2', op: '÷', n: 2, rl: 1.0, c: 'b', need: 0 },
   { id: 's2', op: '-', n: 2, rl: .9, c: 'r', need: 4 },
+  { id: 'neg', op: '×', n: -1, rl: 1.2, c: 'm', need: 6 },      // flips a sign: only an equation has one (late/equation.js)
   { id: 'd3', op: '÷', n: 3, rl: 1.5, c: 'e', need: 10 },
   { id: 's4', op: '-', n: 4, rl: 1.4, c: 'o', need: 20 },
   { id: 'd5', op: '÷', n: 5, rl: 2.1, c: '6', need: 35 },
@@ -50,6 +52,7 @@ function mgToggle(id) {        // returns 'on', 'off', 'full' or 'fixed'
 // the arithmetic: the new value, or -1 when the operation does not apply
 function mgApply(v, q) {
   if (q.op == '÷') return v > 0 && v % q.n == 0 ? v / q.n : -1;
+  if (q.op != '-') return -1;
   return v - q.n >= 0 ? v - q.n : -1;
 }
 // what a hit looks like in words: '12 ÷ 2 = 6', or '4 ÷ 3' with ok false

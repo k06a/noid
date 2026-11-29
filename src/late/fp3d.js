@@ -879,7 +879,7 @@ function fpNumHit(e) {
   if ((e._nc || 0) > timeNow) return;
   e._nc = timeNow + .22;
   let best = null, br = 1e9;
-  for (const g0 of mguns) { if (g0.ammo <= 0 || g0.cd > 0) continue; const r = mgApply(e.v, g0.q); if (r >= 0 && r < br) { br = r; best = g0; } }
+  for (const g0 of mguns) { if (g0.ammo <= 0 || g0.cd > 0) continue; const r = e.eq ? eqRank(e.eq.L, g0.q) : mgApply(e.v, g0.q); if (r >= 0 && r < br) { br = r; best = g0; } }
   if (!best) { e.nope = .3; sfx('tick', .6, .6); return; }
   const q = mgTake(best);
   e._op = { txt: mgLabel(q), c: numBtnCol(q), t: timeNow + .6 };
@@ -1388,7 +1388,7 @@ function fpHud(dt) {
     const r = clamp(round(extOf(s) * F3.focal / p[2]) + 2, 3, 30), col = K[s.T === BOSSPART_T ? 'n' : isFoe(s) ? 'i' : 'b'];
     if (d < 700) fpBrackets(p[0], p[1], r, s == F3.lock && F3.lockT > .35 ? K['7'] : col, s == F3.lock);
     if (s.num && d < 900) {                          // the number itself, and the operation that just landed
-      textS(s.v, p[0] + 1, p[1] - r - 9, K[s.nope > 0 ? 'i' : s.v > 99 ? 'n' : s.v > 9 ? 'o' : 'b'], 1);
+      textS(s.eq ? eqStr(s.eq) : s.v, p[0] + 1, p[1] - r - 9, K[s.nope > 0 ? 'i' : s.v > 99 ? 'n' : s.v > 9 ? 'o' : 'b'], 1);
       if (s._op && s._op.t > timeNow) text(s._op.txt, p[0] + r + 3, p[1] - 3, s._op.c);
     }
   }

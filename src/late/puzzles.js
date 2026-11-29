@@ -515,7 +515,7 @@ const PZT = {
     const top = lv(L - 3, [20, 30, 60, 100, 150, 250, 400]);
     let v, q, r, ops;
     for (let t = 0; t < 300; t++) {
-      ops = shuffle(MG.slice()).slice(0, 4); q = ops[0];
+      ops = shuffle(MG.filter(o => o.op != '×')).slice(0, 4); q = ops[0];
       v = q.op == '÷' ? q.n * rndi(1, floor(top / q.n)) : rndi(q.n, top); r = mgApply(v, q);
       if (r != v && ops.every(o => o == q || mgApply(v, o) != r)) break;
     }
