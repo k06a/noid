@@ -8,6 +8,9 @@ await t.shot('smoke-title');
 await t.tap(90, 150);
 await t.sleep(1800);
 console.log('after tap:', await scr());
+{ const [w, h] = await t.page.evaluate(() => window.NOID.size); await t.tap(w / 2 + 32, h - 12); }      // hangar: START
+await t.sleep(700);
+console.log('after start:', await scr());
 await t.tap(90, 70);                       // first sector card
 await t.sleep(1600);
 console.log('after card:', await scr());

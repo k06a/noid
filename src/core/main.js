@@ -141,7 +141,7 @@ SCR.title = {
     const hi = store.get('best', 0);
     if (hi) textS(T('best') + ' ' + hi, W / 2, 6, K.n, 1);
     const ready = __have() >= 2;
-    if (wantStart && ready) { wantStart = false; startRun(); return; }
+    if (wantStart && ready) { wantStart = false; setScreen('hangar'); return; }
     const kb = !inp.touch;
     if (wantStart) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, y0 + 22, K.u, 1);
     else if (floor(t * 2.2) % 2 == 0) textS(T(kb ? 'startKb' : 'start'), W / 2, y0 + 22, K.o, 1);

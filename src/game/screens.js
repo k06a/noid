@@ -148,6 +148,7 @@ SCR.clear = {
     clearInfo = { heal: round(heal), bonus, kills: kills - roundStats.kills, combo: maxCombo, gain: score - roundStats.score, t: roundStats.t };
     fxs.tint = [1, 1, 1]; slowMo = 1; gameSpeed = 1;
     if (score > store.get('best', 0)) store.set('best', score);
+    if (roundN > meta.cleared) { meta.cleared = roundN; saveMeta(); }      // rounds cleared unlock ships
     if (typeof musicMode == 'function') musicMode('menu');
   },
   draw() {
@@ -216,7 +217,7 @@ SCR.over = {
     text(VERSION, W / 2, H - 10, K['4'], 1);
     if (scrT < .8) return;
     const by = 50 + 13 + LB_MAX * 11 + 6, bw = min(84, (W - 20) / 2);
-    if (button(W / 2 - bw - 3, by, bw, 16, T('again'), K.b, inp.enter)) startRun();
+    if (button(W / 2 - bw - 3, by, bw, 16, T('again'), K.b, inp.enter)) { clearWorld(); setScreen('hangar'); }
     else if (button(W / 2 + 3, by, bw, 16, T('menu'), K.e)) { clearWorld(); setScreen('title'); }
   },
 };

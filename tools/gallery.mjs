@@ -25,6 +25,7 @@ const scenes = {
   squad: ["NOID.start(2,3,5);NOID.god();window.__nofire=1;NOID.wave('planet')", 5],
   fov: ["NOID.start(0,4,5);NOID.god();NOID.wave('inv');P.rmul=5;P.rmulT=99;P.barrels=4;window.__sweep=1", 3],
   foes: ["NOID.start(0,6,6);NOID.god();NOID.wave('inv');['seeker','shielder','spinner','thief','charger','healer'].forEach((k,i)=>{const e=mkFoe(k,20+i*28,150,{cy:150});e.st=5;e.tx=20+i*28;e.ty=150;e.tt=99;e.ey=0});autoFire=false", 1.5],
+  hangar: ["meta.cleared=4;for(let i=0;i<14;i++)addArtifact(genArtifact(Math.min(4,i%6)));shipSlots(0)[0]=meta.arts[2].id;shipSlots(0)[1]=meta.arts[9].id;setScreen('hangar');hg.sel=meta.arts[10].id", 1.2],
   nova: ["NOID.start(0,5,6);NOID.god();NOID.wave('pincer');giveWeapon('nova')", 4.2],
 };
 const t = await open('dist/dev.html', { touch: false, lang, w: +(process.env.VW || 360), h: +(process.env.VH || 640), dsf: +(process.env.DSF || 2) });

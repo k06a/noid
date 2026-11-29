@@ -36,7 +36,7 @@ function pickDrop() {
 }
 // every kill feeds a meter; a drop appears when it fills — steady, never streaky
 function maybeDrop(x, y, p) {
-  dropMeter += p * D.drop;
+  dropMeter += p * D.drop * P.st.luck;
   if (dropMeter < dropNeed) return;
   dropMeter = 0; dropNeed = rnd(.3, .6);
   spawnDrop(x, y, pickDrop());

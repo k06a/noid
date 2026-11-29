@@ -29,6 +29,10 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
   each revealed by a climb of ever wilder effects; what is inside (barrels, fire rate, hull, wingmen forever,
   burning balls…) lasts for the rest of the run.
 
+- Hangar: four ships to choose from (unlocked by clearing rounds), each with its own hull, guns and number of
+  artifact slots. Artifacts are found in boss capsules, kept between runs, and compared stat by stat
+  (fire rate, damage, blast radius, hull, luck, barrels) before being fitted into the limited slots.
+
 A top-10 leaderboard with names is kept on the device.
 
 ## Build

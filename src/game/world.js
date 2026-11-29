@@ -106,6 +106,7 @@ function damage(s, dmg, src) {
 }
 // area damage
 function blast(x, y, R, dmg, src) {
+  if (src == P) { R *= P.st.rad; dmg *= P.st.dmg; }
   for (let i = solids.length; i--;) {
     const s = solids[i];
     if (s.dead || s.inv || s.ghost) continue;

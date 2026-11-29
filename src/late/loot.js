@@ -31,15 +31,6 @@ recolor('cap2', 'capsule', 'a5 b6 f7');
 recolor('cap3', 'capsule', 'am bn fo');
 recolor('cap4', 'capsule', 'ai bj f7');
 
-// k: text colour, g: glow colour, ramp: particle ramp
-const RAR = [
-  { n: ['COMMON', 'ОБЫЧНАЯ'], k: 'u', g: 't', ramp: 'vuts' },
-  { n: ['RARE', 'РЕДКАЯ'], k: 'e', g: 'd', ramp: '7fedc' },
-  { n: ['EPIC', 'ЭПИЧЕСКАЯ'], k: '6', g: '5', ramp: '76543' },
-  { n: ['LEGENDARY', 'ЛЕГЕНДАРНАЯ'], k: 'n', g: 'm', ramp: '7onmlk' },
-  { n: ['COSMIC', 'КОСМИЧЕСКАЯ'], k: '7', g: 'i', ramp: '7bnie6' },
-];
-const rarCol = r => r < 4 ? K[RAR[r].k] : K['inbe6'[floor(timeNow * 9) % 5]];
 const AMMO_IDS = ['arrow', 'rocket', 'swarm', 'cluster', 'rico', 'laser', 'plasma', 'arc', 'rail'];
 function lootAmmo(lvl) {
   const id = pick(AMMO_IDS);
@@ -121,10 +112,14 @@ function capBurst(c, tier) {
   raysFx(x, y, 24, 120, '7', 1.6);
   sfx('boom2', .6); sfx('rail', .6); sfx('clear', 1.5);
 }
+// chance that a capsule of each rarity also carries an artifact (kept between runs); one per haul is guaranteed
+const ART_ODDS = [.35, .5, .65, .85, 1];
 function capOpen(c) {
   const w = pickReward(c.r), suffix = w[3]() || '';
   c.name = w[1 + LANG] + suffix;
   c.st = 3; c.t = 0;
+  const last = caps.every(q => q == c || q.st == 3);
+  if (chance(ART_ODDS[c.r]) || (last && !caps.some(q => q.art))) { c.art = genArtifact(c.r); c.kept = addArtifact(c.art); if (!c.kept) score += 500 * (c.r + 1); }
   popup(c.x, c.y - 22, RAR[c.r].n[LANG], rarCol(c.r), 1);
 }
 
@@ -202,12 +197,18 @@ SCR.loot = {
     let ly = round(H * .3) + 46;
     const lw = min(W - 16, 220), lx = round((W - lw) / 2);
     for (const c of caps.filter(q => q.st == 3).sort((a, b) => a.order - b.order)) {
-      const col = rarCol(c.r), lines = wrapText(c.name, lw - 12), h = 13 + lines.length * 9;
+      const col = rarCol(c.r), lines = wrapText(c.name, lw - 12), a = c.art;
+      if (a) {                                   // the artifact inside: name, then its stats
+        lines.push(T('artifact') + ': ' + artName(a));
+        for (const ln of wrapText(c.kept ? Object.keys(a.s).map(k => statText(k, a.s[k])).join('  ') : T('noRoom'), lw - 12)) lines.push(ln);
+      }
+      const h = 13 + lines.length * 9, own = wrapText(c.name, lw - 12).length;
       if (c.t < .12) continue;
       panel(lx, ly, lw, h, col, K['1']);
       g.fillStyle = col; g.fillRect(lx + 2, ly + 2, 2, h - 4);
       text(RAR[c.r].n[LANG], lx + 7, ly + 3, col);
-      lines.forEach((ln, i) => text(ln, lx + 7, ly + 12 + i * 9, K.v));
+      lines.forEach((ln, i) => text(ln, lx + 7, ly + 12 + i * 9, i < own ? K.v : i == own ? col : K.r));
+      if (a) artTile(a, lx + lw - 21, ly + h - 20, false);
       ly += h + 3;
     }
     if (!left && caps.every(c => c.st == 3 && c.t > .7) && button((W - 96) / 2, min(H - 22, ly + 4), 96, 16, T('next'), K.b, inp.enter)) setScreen('clear');

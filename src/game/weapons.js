@@ -17,7 +17,7 @@ const WPN = {
 const MAX_BARRELS = 16, MAX_SHOTS = 300, SHOT_VOID = {};
 const railTrails = [];
 const gunBarrels = () => min(MAX_BARRELS, P.barrels * (P.bmulT > 0 ? P.bmul : 1));
-const gunRate = () => (P.rmulT > 0 ? P.rmul : 1) * P.perk.rate;
+const gunRate = () => (P.rmulT > 0 ? P.rmul : 1) * P.perk.rate * P.st.rate;
 
 function giveWeapon(id) {
   const w = P.wpn;
@@ -30,7 +30,7 @@ function giveWeapon(id) {
 function endWeapon() { P.wpn = null; popup(P.x, padY() - 14, T('w_pulse'), K.b); }
 function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
   if (shots.length >= MAX_SHOTS) return SHOT_VOID;         // hard cap: spectacle must never cost frames
-  const s = { k, x, y, vx, vy, dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy), pc: 0, b: 0, n: 0 };
+  const s = { k, x, y, vx, vy, dmg: dmg * P.st.dmg, r, life, t: 0, pierce: false, hit: null, dead: false, tg: null, tt: 0, v0: hypot(vx, vy), pc: 0, b: 0, n: 0 };
   shots.push(s);
   return s;
 }
@@ -105,7 +105,7 @@ function holeAt(x, y) {
 function beamFrame(dt) {
   const B = P.beam;
   if (!B) return;
-  const dps = (13 + B.lvl * 6) * B.k;
+  const dps = (13 + B.lvl * 6) * B.k * P.st.dmg;
   B.pts = [];
   for (let j = 0; j < B.n; j++) {
     let left = B.lvl >= 3 ? 2 : 1, last = null;
@@ -150,7 +150,7 @@ function fireRail(x, y, L) {
       if (s.dead || s.ghost || hit.has(s) || !hitTest(px0, py0, 2, s)) continue;
       hit.add(s);
       if (s.inv) return true;
-      damage(s, 6 + L * 3, P);
+      damage(s, (6 + L * 3) * P.st.dmg, P);
       sparks(px0, py0, 8, '7fed', 90, .4);
     }
     return false;
@@ -174,7 +174,7 @@ function fireArc(x, y, L) {
     if (!best) break;
     hit.add(best); pts.push([best.x, best.y]);
     cx = best.x; cy = best.y; range = 46;
-    damage(best, 2, P);
+    damage(best, 2 * P.st.dmg, P);
     sparks(cx, cy, 5, '7fed', 60, .3);
   }
   if (pts.length == 1) pts.push([x + rnd(-14, 14), y - 60]);
