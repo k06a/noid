@@ -1,0 +1,207 @@
+// ---------- rounds: 3 generated waves, then a boss; forever ----------
+const WAVES_PER_ROUND = 3;
+let waveT = 0, waveState = 0, clearT = 0, reinfLeft = 0, meteorT = 0, usedArch = [], banner = null;
+let roundStats = { score: 0, kills: 0, t: 0 };
+// waveState: 0 fighting, 1 wave cleared (short breather), 2 boss warning, 3 boss fight, 4 boss dying
+
+const fieldY = fr => round(TOPY + 9 + (H - 172 - TOPY) * fr);     // 0 = top of the play field, 1 = lowest spot for scenery
+const fCols = () => clamp(round((4.6 + roundN * .45) * sqrt(D.count)), 4, 9);
+const fRows = () => clamp(round((1.8 + roundN * .3) * sqrt(D.count)), 2, 5);
+
+function enemyPool() {
+  const r = roundN + (sector.type == 0 ? 1 : 0), p = ['grunt', 'grunt', 'diver'];
+  if (r >= 2) p.push('aimer', 'split');
+  if (r >= 3) p.push('tank', 'bomber', 'aimer');
+  if (r >= 4) p.push('phantom', 'sniper');
+  if (r >= 5) p.push('grav', 'carrier', 'tank');
+  return p;
+}
+function mkRows(n) {
+  const pool = enemyPool(), rows = [];
+  let carrier = false;
+  for (let i = 0; i < n; i++) {
+    let k = i == n - 1 ? pick(['grunt', 'grunt', 'diver']) : pick(pool);
+    if (chance(D.bomb)) k = 'bomber';
+    if (chance(D.cloak)) k = 'phantom';
+    if (k == 'carrier') { if (carrier || i) k = 'tank'; else carrier = true; }
+    rows.push(k);
+  }
+  return rows;
+}
+function addWeavers(n) {
+  for (let i = 0; i < n; i++) mkFoe('weaver', W / 2, -20, { cy: fieldY(.25 + .5 * random()) });
+}
+function showBanner(txt, sub, col = K.o, dur = 1.8) { banner = { txt, sub, col, t: 0, dur }; }
+
+const ARCH = {
+  // name: [weight assault, fortress, anomaly, min round, build]
+  inv: [6, 1, 2, 1, () => {
+    mkFormation(W / 2, 22, fCols(), mkRows(fRows()));
+    if (sector.type == 2 || chance(.4)) mkBody('planet', pick([32, W - 32]), fieldY(.95), rndi(9, 12), { sub: rndi(0, 7) });
+    addWeavers(floor(roundN / 3));
+  }],
+  pincer: [4, 1, 1, 2, () => {
+    const r = max(2, fRows() - 1);
+    mkFormation(W / 2, 22, max(4, fCols() - 2), mkRows(r), { spd: 14 }).dir = 1;
+    mkFormation(W / 2, 22 + r * 13 + 12, max(3, fCols() - 3), ['diver', 'grunt'], { spd: 20, maxY: H - 140 }).dir = -1;
+    addWeavers(1 + floor(roundN / 4));
+  }],
+  escort: [4, 3, 1, 2, () => {
+    const st = mkStation(pick(TPL_SIZE[0]), W / 2, 22);
+    mkFormation(W / 2, 22 + st.rows * CS + 10, fCols(), mkRows(max(2, fRows() - 1)));
+  }],
+  station: [1, 6, 1, 1, () => {
+    const cls = clamp(floor((roundN - 1) / 2.5) + floor(D.big / 2), 0, 2);
+    const st = mkStation(pick(TPL_SIZE[cls]), W / 2, 26);
+    if (roundN > 1 || sector.type != 1) mkFormation(W / 2, 26 + st.rows * CS + 12, max(4, fCols() - 2), mkRows(1));
+    addWeavers(floor(roundN / 3));
+  }],
+  twin: [1, 4, 1, 3, () => {
+    mkStation(0, 38, 26, { ax: 4 });
+    mkStation(pick([0, 1]), 132, 40, { ax: 4 });
+    mkFormation(W / 2, 100, max(4, fCols() - 2), mkRows(2));
+  }],
+  dyson: [1, 5, 2, 1, () => {
+    const n = clamp(2 + floor((roundN - 1) / 3) + D.rings, 2, 4);
+    mkDyson(W / 2, 44 + 21 + (n - 1) * 12, n);
+    addWeavers(1 + floor(roundN / 3));
+  }],
+  hole: [2, 1, 5, 1, () => {
+    const h = mkBody('hole', W / 2, fieldY(.72), 6 + min(2, floor(roundN / 4)));
+    mkOrbit(h, 30, 9, .5, { rock: true, flat: .8 });
+    mkFormation(W / 2, 22, fCols(), mkRows(max(2, fRows() - 1)), { maxY: 50 });
+  }],
+  binary: [1, 1, 4, 2, () => {
+    const c = { bx: W / 2, by: fieldY(.62) };
+    const a = mkBody('star', 0, 0, 7, { sub: rndi(0, 3), orb: { c, R: 25, a: 0, w: .5 } });
+    mkBody('star', 0, 0, 6, { sub: rndi(0, 3), orb: { c, R: 25, a: PI, w: .5 } });
+    mkOrbit(a, 15, 5, 1.3, { rock: true });
+    mkFormation(W / 2, 22, fCols(), mkRows(2), { maxY: 40 });
+    addWeavers(2);
+  }],
+  planet: [2, 1, 5, 1, () => {
+    const side = rsign(), r = rndi(15, 19);
+    const p = mkBody('planet', W / 2 + side * 36, fieldY(.7), r, { sub: rndi(0, 7), ring: chance(.5) });
+    mkOrbit(p, r + 13, 7 + floor(r / 3), .55 * side, { rock: true });
+    mkFormation(W / 2, 22, max(4, fCols() - 1), mkRows(fRows()), { maxY: 60 });
+  }],
+  lens: [1, 3, 4, 2, () => {
+    mkBody('hole', W / 2, fieldY(.95), 6);
+    mkStation(pick(TPL_SIZE[roundN > 4 ? 1 : 0]), W / 2, 24);
+    addWeavers(1 + floor(roundN / 3));
+  }],
+  belt: [1, 1, 3, 1, () => {
+    const p = mkBody('planet', W / 2, fieldY(.7), rndi(11, 14), { sub: rndi(0, 7), ring: true });
+    mkOrbit(p, 26, 10, .5, { rock: true });
+    mkOrbit(p, 40, 14, -.35, { rock: true });
+    mkFormation(W / 2, 22, fCols(), mkRows(2), { maxY: 34 });
+  }],
+};
+function buildWave() {
+  let name;
+  if (roundN == 1 && waveN == 1) name = ['inv', 'station', 'planet'][sector.type];
+  else {
+    const c = Object.keys(ARCH).filter(k => ARCH[k][3] <= roundN && !usedArch.includes(k));
+    let tot = 0;
+    for (const k of c) tot += ARCH[k][sector.type];
+    let r = random() * tot;
+    name = c[0];
+    for (const k of c) if ((r -= ARCH[k][sector.type]) <= 0) { name = k; break; }
+  }
+  usedArch.push(name);
+  ARCH[name][4]();
+  // modifiers that add scenery
+  for (let i = 0; i < D.bodies; i++) {
+    for (let n = 0; n < 12; n++) {
+      const x = rnd(22, W - 22), y = fieldY(rnd(.8, 1.05)), r = rndi(7, 10);
+      if (bodies.some(b => hypot(b.bx - x, b.by - y) < b.r + r + 26)) continue;
+      mkBody('planet', x, y, r, { sub: rndi(0, 7) });
+      break;
+    }
+  }
+  if (D.holes) { const y = fieldY(.9); mkBody('hole', W / 2, y, 5, { gm: .55 + D.holes * .1, wander: { x: W / 2, y, ax: 60, ay: 16, fx: .23, fy: .37, p: rnd(TAU) } }); }
+  if (D.flare && !bodies.some(b => b.kind == 'star')) mkBody('star', pick([22, W - 22]), fieldY(.3), 6, { sub: rndi(0, 2) });
+  if (D.pulsar) mkBody('star', pick([18, W - 18]), fieldY(.6), 5, { sub: 3 }).pul = 1;
+  if (D.drift) for (const b of bodies) if (!b.orb && !b.wander && b.kind != 'well' && !b.dyson) b.wander = { x: b.bx, y: b.by, ax: 5 * D.drift, ay: 2.5 * D.drift, fx: .31, fy: .47, p: rnd(TAU) };
+  reinfLeft = ceil(D.reinf / 2);
+  meteorT = 3;
+}
+
+function startRun() {
+  score = 0; combo = 0; maxCombo = 0; kills = 0; roundN = 1; runT = 0;
+  clearWorld(); resetPlayer();
+  D = baseD();
+  dropMeter = .35;
+  setScreen('choose');
+}
+function startRound(offer) {
+  sector = offer; D = makeD(offer);
+  clearWorld(); formations = [];
+  waveN = 0; usedArch = [];
+  roundStats = { score, kills, t: 0, combo: 0 };
+  maxCombo = 0;
+  for (const k of ['wide', 'magnet', 'slow', 'x2', 'jam', 'shrink', 'fast']) P[k] = 0;
+  P.x = W / 2;
+  bgNebula(offer.type * 1000 + offer.lvl * 37 + roundN * 7 + 3);
+  setScreen('play');
+  nextWave();
+  serveBall();
+}
+function nextWave() {
+  waveN++; waveT = 0; clearT = 0;
+  bgWarpT = 0;
+  if (waveN > WAVES_PER_ROUND) {
+    waveState = 2;
+    showBanner(T('warning'), T('incoming') + ': ' + T('bs' + sector.boss), K.i, 2.4);
+    sfx('warn'); if (typeof musicMode == 'function') musicMode('boss');
+    return;
+  }
+  waveState = 0;
+  buildWave();
+  showBanner(T('wave') + ' ' + waveN + '/' + WAVES_PER_ROUND, roundN == 1 && waveN == 1 ? T(inp.touch ? 'h2' : 'h2k') : null);
+}
+function waveCleared() {
+  waveState = 1; clearT = 0;
+  bgWarpT = 1;
+  sfx('clear');
+  const bonus = 150 * waveN * roundN;
+  score += round(bonus * D.score);
+  popup(W / 2, fieldY(.5), T('waveClear') + ' +' + round(bonus * D.score), K.b, 1);
+  for (const e of eshots) { e.dead = true; part(e.x, e.y, 0, 0, .3, '7ji', 1); }
+  for (const e of foes) if (e.noreq && !e.dead) { e.dead = true; boom(e.x, e.y, 1, e.K.ramp, true); }
+  for (const p of looseParts) p.lt = min(p.lt, rnd(.1, .5));
+  for (const st of stations) st.leaving = true;
+  leaveBodies();
+}
+function directorStep(dt) {
+  waveT += dt; roundStats.t += dt; runT += dt;
+  if (comboT > 0 && (comboT -= dt) <= 0) combo = 0;
+  windX = D.wind && waveState != 1 ? (floor(waveT / 7) % 2 ? 1 : -1) * 13 * D.wind : 0;
+  if (waveState == 0) {
+    if (D.meteor && (meteorT -= dt) <= 0) {
+      meteorT = max(1.1, 4.6 - D.meteor * .7) * rnd(.7, 1.3);
+      const m = mkFoe('meteor', rnd(10, W - 10), TOPY - 4);
+      m.vy = rnd(34, 56); m.vx = rnd(-16, 16);
+      if (chance(.3)) { m.spr = 'rockM'; m.r = 5; m.hp = m.max = 4; }
+    }
+    const left = reqLeft();
+    if (reinfLeft > 0 && waveT > 6 && (left <= 3 || waveT > 22)) {
+      reinfLeft--;
+      popup(W / 2, 30, T('reinf'), K.i, 1); sfx('warn', 1.3, .5);
+      if (chance(.5)) mkFormation(W / 2, 22, max(4, fCols() - 2), mkRows(1), { maxY: H - 160 });
+      else { addWeavers(2 + floor(roundN / 3)); for (let i = 0; i < 3; i++) mkFoe('mini', rnd(20, W - 20), -10 - i * 8); }
+      waveT = min(waveT, 8);
+    } else if (waveT > 1.5 && left == 0 && reinfLeft <= 0) waveCleared();
+  } else if (waveState == 1) {
+    if ((clearT += dt) > 1.5) nextWave();
+  } else if (waveState == 2) {
+    if ((clearT += dt) > 2.5 && __have() >= 3) { waveState = 3; spawnBoss(sector.boss); }
+  } else if (waveState == 3) {
+    if (boss && boss.hp <= 0) { waveState = 4; clearT = 0; bossDeath(); }
+  }
+}
+// the boss module calls this when its death animation is over
+function roundCleared() {
+  if (P.dead) return;
+  setScreen('clear');
+}

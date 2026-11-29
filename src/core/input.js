@@ -1,0 +1,90 @@
+// ---------- input: swipe to move, fire buttons, mouse, keyboard ----------
+// Touch:  drag anywhere = move the ship (relative, the finger never has to cover it).
+//         A finger that went down on a FIRE button fires while held — and still steers.
+// Mouse:  ship follows the cursor, button = fire.   Keys: arrows/AD, space, P, M.
+const SENS = 1.3;
+const inp = {
+  dx: 0,          // relative movement accumulated this frame (logical px)
+  mx: null,       // absolute target (mouse), or null
+  kx: 0,          // keyboard axis
+  fire: false,    // fire held
+  tap: null,      // {x,y} quick tap / click released this frame
+  act: false,     // "do the obvious thing" (launch ball)
+  pause: false, enter: false, num: 0, any: false, blur: false,
+  touch: false, keys: {},
+};
+const ptrs = new Map();
+let fireBtns = [];   // [{x,y,r}] set by the HUD while playing
+
+function toLogical(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+function onFireBtn(p) {
+  for (const b of fireBtns) { const dx = p.x - b.x, dy = p.y - b.y; if (dx * dx + dy * dy < b.r * b.r) return true; }
+  return false;
+}
+addEventListener('pointerdown', e => {
+  audioUnlock();
+  const p = toLogical(e), m = e.pointerType == 'mouse';
+  if (!m) inp.touch = true; else inp.mx = p.x;
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, fire: m ? e.button == 0 : onFireBtn(p) });
+  inp.any = true;
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+addEventListener('pointermove', e => {
+  const p = toLogical(e), r = ptrs.get(e.pointerId);
+  if (e.pointerType == 'mouse') { inp.mx = p.x; if (r) { r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
+  if (!r) return;
+  inp.dx += (p.x - r.x) * SENS;
+  inp.mx = null;
+  r.mv += abs(p.x - r.x) + abs(p.y - r.y);
+  r.x = p.x; r.y = p.y;
+}, { passive: false });
+function pointerUp(e) {
+  audioUnlock();
+  const r = ptrs.get(e.pointerId);
+  if (!r) return;
+  ptrs.delete(e.pointerId);
+  if (performance.now() - r.t < 400 && r.mv < 9) {
+    const p = toLogical(e);
+    inp.tap = { x: p.x, y: p.y };
+    if (!r.fire) inp.act = true;
+  }
+}
+addEventListener('pointerup', pointerUp);
+addEventListener('pointercancel', e => ptrs.delete(e.pointerId));
+addEventListener('touchend', audioUnlock);
+
+addEventListener('keydown', e => {
+  const c = e.code;
+  if (c == 'Space' || c.startsWith('Arrow') || c == 'Tab') e.preventDefault();
+  if (e.repeat) return;
+  audioUnlock();
+  inp.keys[c] = 1; inp.any = true;
+  if (c == 'Escape' || c == 'KeyP') inp.pause = true;
+  if (c == 'Enter' || c == 'Space') inp.enter = true;
+  if (c == 'KeyM') setMute(!muted);
+  if (/^(Digit|Numpad)[1-3]$/.test(c)) inp.num = +c.slice(-1);
+});
+addEventListener('keyup', e => { inp.keys[e.code] = 0; });
+addEventListener('blur', () => { inp.keys = {}; ptrs.clear(); inp.blur = true; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.blur = true; ptrs.clear(); } });
+
+function inputPoll() {
+  const k = inp.keys;
+  inp.kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
+  let f = !!(k.Space || k.KeyZ || k.KeyX || k.ArrowUp || k.KeyW);
+  for (const r of ptrs.values()) if (r.fire) f = true;
+  inp.fire = f;
+  if (inp.kx) inp.mx = null;
+}
+function inputEnd() {
+  inp.dx = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false;
+}
+// immediate-mode hit test for UI: was this rectangle tapped this frame?
+function tapped(x, y, w, h) {
+  const t = inp.tap;
+  if (t && t.x >= x && t.x < x + w && t.y >= y && t.y < y + h) { inp.tap = null; inp.act = false; return true; }
+  return false;
+}

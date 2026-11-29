@@ -1,0 +1,30 @@
+# NOID — Gravity Breaker
+
+A brick-breaker crossed with an invader shooter, set among planets, stars and black holes whose
+gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-futurism, one HTML file.
+
+**Play: https://k06a.github.io/noid/**
+
+- Swipe anywhere to move the ship, hold **FIRE** to shoot (mouse / arrows / space on desktop).
+- Enemies and structures drop weapons and bonuses.
+- Space stations are built from modules: cut a module off from every reactor and it breaks away and blows.
+- Dyson spheres, asteroid belts, ringed planets, binary stars, black holes with real lensing.
+- Endless rounds: 3 generated waves, then a boss. Before each round pick 1 of 3 sectors
+  (Assault / Fortress / Anomaly) from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
+
+## Build
+
+```
+npm ci
+npm run build      # dist/index.html — the whole game in one file
+npm run dev        # dist/dev.html   — readable, unminified
+npm test           # headless-Chrome smoke test of the packed build
+```
+
+The packer (`tools/build.mjs`) lays the file out in order of use so the game starts before the
+document has finished loading: boot loader → engine + title → gameplay → bosses + music. Each chunk is
+minified with a shared top-level name cache, compressed with **Zopfli** (raw deflate) and inflated in
+the browser with `DecompressionStream`.
+
+Releases are git tags (`vX.Y.Z`); every push to `main` is deployed to GitHub Pages by the workflow in
+`.github/workflows/pages.yml`.

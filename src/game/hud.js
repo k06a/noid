@@ -1,0 +1,106 @@
+// ---------- HUD: score, hull, weapon, fire buttons, banners, fog ----------
+const TYPE_COL = ['i', 'n', '6'], TYPE_KEY = ['tA', 'tF', 'tX'];
+let fogCv = null;
+
+function fireButton(x, y, on) {
+  const r = 12, w = P.wpn, id = w ? w.id : 'pulse';
+  disc(x, y, r, K[on ? 'h' : 'g']);
+  circ(x, y, r, K[on ? 'j' : 'i']);
+  circ(x, y, r - 2, K[on ? 'i' : 'h']);
+  spr('i_' + id, x, y - 2);
+  text(T('fire'), x, y + 3, K[on ? '7' : 'j'], 1);
+  if (on) glow(x, y, r + 2, K.i, .5);
+}
+function bar(x, y, w, h, fr, col, back = K['2']) {
+  g.fillStyle = back; g.fillRect(x, y, w, h);
+  g.fillStyle = col; g.fillRect(x, y, round(w * clamp(fr, 0, 1)), h);
+}
+function drawHud() {
+  // top strip
+  g.fillStyle = K['0']; g.fillRect(0, 0, W, 11);
+  g.fillStyle = K['3']; g.fillRect(0, 11, W, 1);
+  text(score, 3, 2, K.v);
+  const tc = K[TYPE_COL[sector.type]];
+  text(roundN + '-' + (waveN > WAVES_PER_ROUND ? T('boss') : waveN), W / 2, 2, tc, 1);
+  if (combo > 1) {
+    text('×' + combo, 3, 14, K.i);
+    bar(3, 22, 18, 1, comboT / 2.8, K.i, K['2']);
+  }
+  // pause button
+  g.fillStyle = K.u; g.fillRect(W - 10, 2, 2, 7); g.fillRect(W - 6, 2, 2, 7);
+  // boss bar
+  if (boss && boss.max) {
+    const fr = max(0, boss.hp) / boss.max;
+    text(boss.name, W / 2, 14, K.i, 1);
+    bar(20, 23, W - 40, 3, fr, K[fr > .5 ? 'i' : fr > .25 ? 'm' : 'n'], K.g);
+    panel(18, 21, W - 36, 7, K['4']);
+  }
+  // bottom console
+  const by = H - 26;
+  g.fillStyle = K['0']; g.fillRect(0, by, W, 26);
+  g.fillStyle = K['3']; g.fillRect(0, by, W, 1);
+  const fire = inp.fire;
+  fireButton(15, H - 13, fire); fireButton(W - 15, H - 13, fire);
+  fireBtns = [{ x: 15, y: H - 13, r: 20 }, { x: W - 15, y: H - 13, r: 20 }];
+  // hull
+  const hx = 32, hw = W - 64, fr = P.hp / P.max;
+  const low = fr < .3 && floor(timeNow * 6) % 2;
+  spr('i_repair', hx + 3, by + 6);
+  bar(hx + 9, by + 4, hw - 9, 4, fr, K[low ? '7' : fr > .5 ? 'b' : fr > .25 ? 'n' : 'i']);
+  g.fillStyle = K['0']; for (let i = 1; i < 10; i++) g.fillRect(hx + 9 + round((hw - 9) * i / 10), by + 4, 1, 4);
+  // weapon
+  const w = P.wpn, id = w ? w.id : 'pulse';
+  spr('i_' + id, hx + 3, by + 15);
+  text(T('w_' + id) + (w && w.lvl > 1 ? ' ' + '★'.repeat(w.lvl - 1) : ''), hx + 9, by + 12, K[WPN[id].col]);
+  if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
+  else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
+  // timed effects, stacked above the console
+  let ex = 3;
+  const eff = (ic, t, mx, col) => {
+    if (t <= 0) return;
+    spr(ic, ex + 3, by - 6);
+    bar(ex, by - 2, 7, 1, t / mx, K[col], K['2']);
+    ex += 10;
+  };
+  eff('i_wide', P.wide, 20, 'b'); eff('i_magnet', P.magnet, 16, 'r'); eff('i_x2', P.x2, 20, 'n'); eff('i_slow', P.slow, 7, 'e');
+  eff('i_skull', max(P.shrink, P.fast, P.jam), 12, '6');
+  if (balls.length > 1) { spr('ball', W - 6, by - 6); text('×' + balls.length, W - 10, by - 9, K.f, 2); }
+}
+function drawBanner(dt) {
+  const b = banner;
+  if (!b) return;
+  b.t += dt;
+  if (b.t > b.dur) { banner = null; return; }
+  const k = min(1, b.t * 5, (b.dur - b.t) * 4), y = fieldY(.45);
+  const h = round(13 * k);
+  g.fillStyle = K['0']; g.fillRect(0, y - h, W, h * 2 + (b.sub ? 10 * k : 0));
+  g.fillStyle = b.col; g.fillRect(0, y - h, W, 1); g.fillRect(0, y + h + (b.sub ? round(10 * k) : 0) - 1, W, 1);
+  if (k < .8) return;
+  const blink = b.col == K.i && floor(b.t * 6) % 2;
+  if (!blink) textS(b.txt, W / 2, y - 7, b.col, 1, 2);
+  if (b.sub) text(b.sub, W / 2, y + 12, K.u, 1);
+}
+// dark nebula modifier: drifting dithered clouds hide part of the field
+function drawFog() {
+  if (!D.fog) return;
+  if (!fogCv) {
+    fogCv = mkCanvas(256, 96);
+    const c = fogCv.getContext('2d'), img = c.createImageData(256, 96), d = img.data, col = PRGB[1];
+    for (let y = 0; y < 96; y++) for (let x = 0; x < 256; x++) {
+      const a = x / 256 * TAU, v = fbm3(cos(a) * 2.2, sin(a) * 2.2, y * .045, 91, 3) * sin(y / 96 * PI);
+      if (v > .3 + bayer(x, y) * .16) { const o = (y * 256 + x) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255; }
+    }
+    c.putImageData(img, 0, 0);
+  }
+  const n = 1 + (D.fog > 2) + (D.fog > 4);
+  for (let i = 0; i < n; i++) {
+    const y = fieldY(.1 + i * .38), o = floor(timeNow * (9 + i * 5) * (i % 2 ? -1 : 1)) % 256;
+    for (let x = ((o % 256) + 256) % 256 - 256; x < W; x += 256) g.drawImage(fogCv, x, y);
+  }
+}
+// ion wind: streaks so the push on the ball is visible
+function windFx(dt) {
+  if (!windX || !chance(dt * 30)) return;
+  const s = sign(windX);
+  part(s > 0 ? -2 : W + 2, rnd(TOPY, H - 60), s * rnd(90, 150), 0, 1.6, '5443', chance(.3) ? 2 : 1, 0, 0);
+}
