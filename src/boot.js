@@ -83,14 +83,23 @@
   window.__have = () => done;
   window.__need = i => new Promise(r => done >= i ? r() : waiters.push([i, r]));
   // N("base64 of raw-deflate(js)") — called by every packed <script> in document order
+  const unpack = async b64 => {
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    return self.DecompressionStream
+      ? await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+      : inflate(bin);
+  };
+  // NL("…") — the translations: plain text, not a chunk (it does not count for __have). Comes right after the first chunk.
+  window.NL = b64 => {
+    const tag = document.currentScript;
+    if (tag) tag.remove();
+    queue = queue.then(async () => { window.__lang = await unpack(b64); if (window.__langReady) window.__langReady(); }).catch(fail);
+  };
   window.N = b64 => {
     const i = ++count, tag = document.currentScript;
     if (tag) tag.remove();
     queue = queue.then(async () => {
-      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-      const js = self.DecompressionStream
-        ? await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
-        : inflate(bin);
+      const js = await unpack(b64);
       const s = document.createElement('script');
       s.textContent = js;
       document.head.appendChild(s);

@@ -186,19 +186,24 @@ function drawMath() {
 let mgHand = store.get('hand', 1), mathBox = null;
 const mathCell = () => clamp(ceil(56 / SCALE), 16, 28);
 // how much of the left edge / right edge the cross takes, for the HUD around it
-const mathColH = by => !mathBox ? 0 : (mgHand == 0 ? by - mathBox.y0 : mathCell() + 4) + 2;
-const mathBallX = () => !mathBox ? W - 6 : mgHand == 1 ? mathBox.x0 - 6 : W - mathCell() - 8;
+const mathColH = by => !mathBox ? 0 : (mgHand == (RTL ? 1 : 0) ? by - mathBox.y0 : mathCell() + 4) + 2;
+const mathBallX = () => !mathBox ? W - 6 : mgHand == (RTL ? 0 : 1) ? (RTL ? W - mathBox.x1 : mathBox.x0) - 6 : W - mathCell() - 8;
 function drawMathHud(by) {
   mathBtns = []; mathBox = null;
   if (!mguns.length) return;
+  // Right-to-left: the cross stays under the hand the player chose, but its horizontal arms swap, minus to the right
+  // and plus to the left, like every other control. Up and down stay. The HUD around it is drawn mirrored; the cross
+  // itself is not, so its cells are where the finger finds them.
+  const wasMir = MIR;
+  mirOff();
   const c = mathCell(), arms = [[], [], [], [], []];
   mguns.forEach((s, i) => { const a = mgArmOf(s.q); arms[a == 4 && arms[4].length ? 1 : a].push([s, i]); });
   for (const a of arms) a.sort((x, y) => abs(x[0].q.n) - abs(y[0].q.n));
-  const L = arms[0].length, R = arms[1].length, U = arms[2].length, Dn = arms[3].length;
+  const L = arms[RTL ? 1 : 0].length, R = arms[RTL ? 0 : 1].length, U = arms[2].length, Dn = arms[3].length;      // cells left and right of the hub
   const cx = mgHand ? W - 2 - R * c - c / 2 : 2 + L * c + c / 2, cy = by - 4 - Dn * c - c / 2;
   mathBox = { x0: cx - c / 2 - L * c, x1: cx + c / 2 + R * c, y0: cy - c / 2 - U * c, y1: cy + c / 2 + Dn * c };
   g.globalAlpha = .88;
-  const dir = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const sx = RTL ? -1 : 1, dir = [[-sx, 0], [sx, 0], [0, -1], [0, 1]];
   for (let a = 0; a < 4; a++) arms[a].forEach(([s, i], k) => mathCellDraw(s, i, cx + dir[a][0] * (k + 1) * c, cy + dir[a][1] * (k + 1) * c, c));
   if (arms[4].length) mathCellDraw(arms[4][0][0], arms[4][0][1], cx, cy, c, true);
   // the other hand: a small faded cross in the opposite corner
@@ -207,6 +212,7 @@ function drawMathHud(by) {
   g.fillStyle = K.u; g.fillRect(round(ox - q * 2.5), round(oy - q / 2), q * 5, q); g.fillRect(round(ox - q / 2), round(oy - q * 2.5), q, q * 5);
   g.globalAlpha = 1;
   mathBtns.push({ x: ox - c / 2 - 2, y: oy - c / 2, w: c + 4, h: c + 4, i: -1, side: 1 - mgHand });
+  if (wasMir) mirOn();
 }
 function mathCellDraw(s, i, x, y, c, hub) {
   const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);

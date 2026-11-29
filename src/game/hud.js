@@ -26,7 +26,7 @@ function drawHud() {
   // boss bar
   if (boss && boss.max) {
     const fr = max(0, boss.hp) / boss.max;
-    text(boss.name, W / 2, 14, K.i, 1);
+    text(T('bs' + boss.id), W / 2, 14, K.i, 1);
     bar(20, 23, W - 40, 3, fr, K[fr > .5 ? 'i' : fr > .25 ? 'm' : 'n'], K.g);
     panel(18, 21, W - 36, 7, K['4']);
   }

@@ -2,6 +2,12 @@
 // logical size of the play field in art pixels: never less than 180 x 300, and it grows in either
 // direction to fill whatever screen it is given (the 960 cap only guards against absurd strips)
 let W = 180, H = 320, SCALE = 3;
+// HR: real pixels per art pixel in the scene canvas. 1 for the pixel font; 2..4 while a language written with the
+// system font is on (or the language list is open), so its letters have the pixels they need. All drawing still
+// happens in art pixels: frame() sets the scale once, and a sprite or a rectangle simply covers HR x HR real pixels.
+let HR = 1, hiRes = () => false;
+// MIR: the layout is mirrored (right-to-left languages). See mirOn().
+let MIR = false;
 const MINW = 180, MINH = 300, MAXW = 960, MAXH = 960;
 const cv = document.getElementById('c');
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -38,16 +44,35 @@ function resize() {
   cv.style.height = round(h * SCALE) + 'px';
   const bw = round(w * SCALE * dpr), bh = round(h * SCALE * dpr);
   if (cv.width != bw || cv.height != bh) { cv.width = bw; cv.height = bh; }
-  if (w != W || h != H || scene.width != w || scene.height != h) {
+  const hr = hiRes() ? clamp(ceil(SCALE * dpr - .3), 2, 4) : 1;
+  if (w != W || h != H || hr != HR || scene.width != w * hr || scene.height != h * hr) {
     const dw = w - W;
-    W = w; H = h;
-    scene.width = glowCv.width = w;
-    scene.height = glowCv.height = h;
+    W = w; H = h; HR = hr;
+    scene.width = w * hr; scene.height = h * hr;
+    glowCv.width = w; glowCv.height = h;
+    g.setTransform(hr, 0, 0, hr, 0, 0);
     if (dw && typeof worldShift == 'function') worldShift(dw / 2);
   }
   g.imageSmoothingEnabled = gg.imageSmoothingEnabled = false;
   if (typeof PFX != 'undefined') PFX.resize();
 }
+
+// Right-to-left languages: the layout is drawn mirrored, so what was on the left is on the right. Between mirOn()
+// and mirOff() every shape, sprite and hit test is flipped about the middle of the screen; text() keeps its letters
+// the right way round and swaps left and right alignment. The game world is never drawn mirrored, and neither is
+// anything mathematical (number lines, graphs, formulas): only menus, the HUD and the order of the controls.
+function mirOn() {
+  if (!RTL || MIR) return;
+  MIR = true;
+  g.save(); g.translate(W, 0); g.scale(-1, 1);
+  gg.save(); gg.translate(W, 0); gg.scale(-1, 1);
+}
+// where a thing at x, w wide, goes on a screen that is not drawn mirrored but should still follow the language
+const mx = (x, w = 0) => RTL ? W - x - w : x;
+function mirOff() { if (MIR) { MIR = false; g.restore(); gg.restore(); } }
+// a canvas for things drawn once and blitted later: as fine as the scene, so system-font text on it stays sharp.
+// Draw it with g.drawImage(c, x, y, w, h).
+function mkCanvasHR(w, h) { const c = mkCanvas(w * HR, h * HR), x = c.getContext('2d'); x.scale(HR, HR); x.imageSmoothingEnabled = false; return c; }
 
 // ---- sprite atlas ----
 const ATLAS = mkCanvas(512, 512), ATLASW = mkCanvas(512, 512);

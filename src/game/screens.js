@@ -39,9 +39,9 @@ SCR.play = {
   enter() { paused = scrName == 'play' && notesArg && notesArg.back == 'play' ? true : false; notesArg = null; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },
   frame(dt) {
     if (pzUp()) { gameSpeed = 1; pzFrame(dt); return; }
-    if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
+    if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13, RTL) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
-    if (!P.dead && typeof fpEnter == 'function' && (tapped(W - 40, 0, 20, 13) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
+    if (!P.dead && typeof fpEnter == 'function' && (tapped(W - 40, 0, 20, 13, RTL) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
     gameSpeed = slowMo * (P.slow > 0 ? .5 : 1) * (D.flux ? 1 + sin(waveT * .9) * .07 * D.flux : 1);
     const tt = P.slow > 0 ? [.72, .9, 1.2] : [1, 1, 1];
     for (let i = 0; i < 3; i++) fxs.tint[i] += (tt[i] - fxs.tint[i]) * min(1, dt * 6);
@@ -63,21 +63,24 @@ SCR.play = {
   update(dt) { if (!paused && !pzUp()) worldStep(dt); },
   draw(dt) {
     drawWorld();
-    drawHud();
+    mirOn(); drawHud(); mirOff();
     popsDraw();
     drawBanner(paused ? 0 : dt);
     if (!paused && !P.dead && balls.length && balls.every(b => b.stuck) && floor(timeNow * 2.5) % 2) textS(T(inp.touch ? 'launch' : 'launchKb'), W / 2, padY() - 24, K.o, 1);
     if (paused) {
       dim();
+      mirOn();
       textS(T('pause'), W / 2, H * .3, K.o, 1, 2);
       const bw = 96, x = (W - bw) / 2, y = round(H * .3) + 30;
       if (button(x, y, bw, 15, T('resume'), K.b, inp.enter)) paused = false;
       if (button(x, y + 20, bw, 15, T('sound') + ' ' + T(muted ? 'off' : 'on'), K.e)) setMute(!muted);
-      if (button(x, y + 40, bw, 15, T('quit'), K.i)) { fxs.tint = [1, 1, 1]; setScreen('title'); }
-      const uy = update ? 20 : 0;
-      if (update && button(x, y + 60, bw, 15, T('update') + ' ' + update.version, K.n)) { showNotes(true, 'play'); return; }
+      if (button(x, y + 40, bw, 15, langOf(LID).name, K.n)) langOpen();      // the language can change in the middle of a run
+      if (button(x, y + 60, bw, 15, T('quit'), K.i)) { fxs.tint = [1, 1, 1]; setScreen('title'); }
+      const uy = update ? 40 : 20;
+      if (update && button(x, y + 80, bw, 15, T('update') + ' ' + update.version, K.n)) { showNotes(true, 'play'); return; }
       text(sector.id + '  ' + T(TYPE_KEY[sector.type]), W / 2, y + 66 + uy, K[TYPE_COL[sector.type]], 1);
       sector.mods.forEach(([mi, t], j) => text(modName(mi, t), W / 2, y + 77 + uy + j * 9, K.u, 1));
+      mirOff();
     }
     if (pzUp()) pzDraw();
   },
@@ -88,30 +91,30 @@ let offers = null, chosen = -1, chooseT = 0;
 // tall card for landscape screens: everything stacked, text wrapped to the card
 function sectorCardTall(o, x, y, cw, ch, col) {
   g.fillStyle = col; g.fillRect(x + 2, y + 2, cw - 4, 11);
-  text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
+  fit(cw - 30); text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
   text(o.id, x + cw - 5, y + 4, K['0'], 2);
   let my = y + 18;
   for (const [mi, t] of o.mods) {
-    for (const ln of wrapText(MODS[mi][2 + LANG], cw - 12)) { text(ln, x + 6, my, K.v); my += 9; }
+    for (const ln of wrapText(Lp(MODS[mi], 2), cw - 12)) { text(ln, x + 6, my, K.v); my += 9; }
     for (let k = 0; k < 5; k++) { g.fillStyle = k < t ? col : K['3']; g.fillRect(x + 6 + k * 5, my, 3, 5); }
     my += 11;
   }
   const fy = y + ch - 11;
   if (my < fy - 34) for (const ln of wrapText(T(['dA', 'dF', 'dX'][o.type]), cw - 12)) { text(ln, x + 6, my + 2, K['4']); my += 9; }
-  text(T('bs' + o.boss), x + cw / 2, fy - 11, K.t, 1);
+  fit(cw - 8); text(T('bs' + o.boss), x + cw / 2, fy - 11, K.t, 1);
   text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
   text('×' + (1 + o.lvl * .12).toFixed(2), x + cw - 6, fy, K.n, 2);
 }
 function sectorCardWide(o, x, y, cw, ch, col) {
   g.fillStyle = col; g.fillRect(x + 2, y + 2, cw - 4, 11);
-  text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
+  fit(cw - 30); text(T(TYPE_KEY[o.type]), x + 5, y + 4, K['0']);
   text(o.id, x + cw - 5, y + 4, K['0'], 2);
   o.mods.forEach(([mi, t], j) => {
     const my = y + 17 + j * 10;
-    text(MODS[mi][2 + LANG], x + 6, my, K.v);
+    fit(cw - 40); text(Lp(MODS[mi], 2), x + 6, my, K.v);
     for (let k = 0; k < 5; k++) { g.fillStyle = k < t ? col : K['3']; g.fillRect(x + cw - 30 + k * 5, my + 1, 3, 5); }
   });
-  if (ch > 60) text(T(['dA', 'dF', 'dX'][o.type]), x + 6, y + ch - 21, K['4']);
+  if (ch > 60) { fit(cw - 12); text(T(['dA', 'dF', 'dX'][o.type]), x + 6, y + ch - 21, K['4']); }
   const fy = y + ch - 11;
   text('☠'.repeat(ceil(o.lvl / 3)), x + 6, fy, K.i);
   text(T('bs' + o.boss), x + cw / 2 + 6, fy, K.t, 1);
@@ -119,6 +122,7 @@ function sectorCardWide(o, x, y, cw, ch, col) {
 }
 SCR.choose = {
   enter() { offers = offerSectors(roundN); chosen = -1; bgWarpT = .2; fxs.tint = [1, 1, 1]; if (typeof musicMode == 'function') musicMode('menu'); },
+  mir: 1,
   draw() {
     bgDraw();
     textS(T('round') + ' ' + roundN, W / 2, 5, K.o, 1, 2);
@@ -159,7 +163,7 @@ SCR.clear = {
     if (typeof musicMode == 'function') musicMode('menu');
   },
   draw() {
-    drawWorld(); dim(.8);
+    drawWorld(); dim(.8); mirOn();
     const c = clearInfo, y = round(H * .2);
     textS(T('clear'), W / 2, y, K.b, 1, 2);
     text(T('round') + ' ' + roundN + '  ' + sector.id, W / 2, y + 20, K[TYPE_COL[sector.type]], 1);
@@ -177,8 +181,9 @@ let overInfo = null;
 const NAME_MAX = 8;
 // on-screen keyboard for the leaderboard name; a physical keyboard types straight in
 function nameEntry() {
-  const o = overInfo, keys = LANG ? 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789-' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  const cols = LANG ? 11 : 9, kw = 15, kh = 14, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2), y0 = 80;
+  const cyr = { ru: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789-', uk: 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ0123456789', be: 'АБВГДЕЁЖЗІЙКЛМНОПРСТУЎФХЦЧШЫЬЭЮЯ0123456789-' }[LID];
+  const o = overInfo, keys = [...cyr || 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'];
+  const cols = cyr ? 11 : 9, kw = 15, kh = 14, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2), y0 = 80;
   textS(T('over'), W / 2, 8, K.i, 1, 2);
   text(T('score') + ' ' + score, W / 2, 28, K.o, 1);
   text(T('place') + ' ' + (o.rank + 1) + '  -  ' + T('yourName'), W / 2, 42, K.n, 1);
@@ -186,7 +191,7 @@ function nameEntry() {
   text(o.name + (floor(scrT * 3) % 2 && o.name.length < NAME_MAX ? '_' : ''), W / 2 - textW(o.name) / 2, 59, K['7']);
   for (const ch of inp.chars) {
     if (ch == '\b') o.name = o.name.slice(0, -1);
-    else { const u = ch.toUpperCase(); if ((GLY[u] || u == ' ') && o.name.length < NAME_MAX) o.name += u; }
+    else { const u = ch.toUpperCase(); if ((glyph(u) || u == ' ') && o.name.length < NAME_MAX) o.name += u; }
   }
   for (let i = 0; i < keys.length; i++) {
     const kx = x0 + (i % cols) * kw, ky = y0 + floor(i / cols) * kh;
@@ -216,6 +221,7 @@ SCR.over = {
   },
   draw() {
     drawWorld(); dim(.82);
+    if (overInfo.mode != 'name') mirOn();      // the name keyboard keeps its alphabet in order
     if (overInfo.mode == 'name') { if (scrT > .6) nameEntry(); else textS(T('over'), W / 2, 8, K.i, 1, 2); return; }
     textS(T('over'), W / 2, 8, K.i, 1, 2);
     text(T('score') + ' ' + score + '   ' + T('round') + ' ' + roundN + (sector ? ' ' + sector.id : ''), W / 2, 28, K.o, 1);
