@@ -77,11 +77,23 @@ const ARCH = {
   }],
   // a black hole with a rock belt and a squadron holding orbit just outside its grip
   hole: [2, 1, 5, 1, () => {
-    const h = mkBody('hole', W / 2, fieldY(.72), 6 + min(2, floor(roundN / 4))), sd = rsign();
-    mkOrbit(h, 30, 9, .5 * sd, { rock: true });
+    // one hole in round 1, a pair from round 2, three from round 4: together with the holes still here from
+    // the earlier waves (they stay all round) never more than HOLES_MAX. Several holes pull on each other.
+    const old = freeHoles(), want = roundN > 3 ? 3 : roundN > 1 ? 2 : 1, n = max(0, min(want, HOLES_MAX - old.length)), sd = rsign();
+    const cx = W / 2, cy = fieldY(.72), R = n > 1 ? 42 : 0, a0 = rnd(TAU), made = [];
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * TAU / n, r = i ? rnd(4.5, 5.5) : 6 + min(2, floor(roundN / 4));
+      const b = mkBody('hole', cx + cos(a) * R, cy + sin(a) * R * .7, r);
+      // roughly circular start, each with its own error: the dance never repeats
+      if (n > 1) { const v = rnd(15, 24); b.vx = -sin(a) * v * sd + rnd(-5, 5); b.vy = cos(a) * v * sd * .7 + rnd(-5, 5); }
+      made.push(b);
+    }
+    const h = made[0] || old[0];
+    if (made[0]) mkOrbit(h, 30, 9, .5 * sd, { rock: true });
+    for (let i = 1; i < made.length; i++) mkOrbit(made[i], 17, 5, rnd(.6, .9) * -sd, { rock: true });
     mkSquad(h, h.r * 6.2 + 8, squadN(5), squadKinds(), -.45 * sd);
     mkFormation(W / 2, 22, max(4, fCols() - 1), mkRows(max(1, fRows() - 2)), { maxY: 40 });
-    if (roundN > 2 && W > 200) { const p = mkBody('planet', W / 2 + sd * (W / 2 - 22), fieldY(.25), rndi(7, 9), { sub: rndi(0, 7) }); pairOrbit(h, p, sd); }
+    if (n == 1 && !old.length && roundN > 2 && W > 200) { const p = mkBody('planet', W / 2 + sd * (W / 2 - 22), fieldY(.25), rndi(7, 9), { sub: rndi(0, 7) }); pairOrbit(h, p, sd); }
   }],
   // two stars circling each other, each with its own escort
   binary: [1, 1, 4, 2, () => {
@@ -105,7 +117,7 @@ const ARCH = {
     mkFormation(W / 2, 22, max(4, fCols() - 1), mkRows(max(1, fRows() - 1)), { maxY: 50 });
   }],
   lens: [1, 3, 4, 2, () => {
-    mkBody('hole', W / 2, fieldY(.95), 6);
+    if (freeHoles().length < HOLES_MAX) mkBody('hole', W / 2, fieldY(.95), 6);
     mkStation(pick(TPL_SIZE[roundN > 4 ? 1 : 0]), W / 2, 24);
     addWeavers(1 + floor(roundN / 3));
   }],
@@ -155,7 +167,7 @@ function buildWave() {
       break;
     }
   }
-  if (D.holes) { const h = mkBody('hole', rnd(30, W - 30), fieldY(.9), 5, { gm: .55 + D.holes * .1 }), v = 12 + D.holes * 2, an = rnd(TAU); h.vx = cos(an) * v; h.vy = sin(an) * v * .6; }      // a rogue hole on the loose
+  if (D.holes && freeHoles().length < HOLES_MAX) { const h = mkBody('hole', rnd(30, W - 30), fieldY(.9), 5, { gm: .55 + D.holes * .1 }), v = 12 + D.holes * 2, an = rnd(TAU); h.vx = cos(an) * v; h.vy = sin(an) * v * .6; }      // a rogue hole on the loose
   if (D.flare && !bodies.some(b => b.kind == 'star')) mkBody('star', pick([22, W - 22]), fieldY(.3), 6, { sub: rndi(0, 2) });
   if (D.pulsar) mkBody('star', pick([18, W - 18]), fieldY(.6), 5, { sub: 3 }).pul = 1;
   reinfLeft = ceil(D.reinf / 2) + (roundN > 1 ? 1 : 0);          // from round 2 every wave gets a second helping
@@ -208,7 +220,7 @@ function waveCleared() {
   for (const e of foes) if (e.noreq && !e.dead) { e.dead = true; boom(e.x, e.y, 1, e.K.ramp, true); if (e.loot) spawnDrop(e.x, e.y, e.loot); }
   for (const p of looseParts) p.lt = min(p.lt, rnd(.1, .5));
   for (const st of stations) st.leaving = true;
-  leaveBodies();
+  leaveBodies(waveN >= WAVES_PER_ROUND);                           // black holes stay until the round is over
 }
 function directorStep(dt) {
   waveT += dt; roundStats.t += dt; runT += dt;

@@ -1,4 +1,7 @@
 [
+  { "v": "0.21.0",
+    "en": ["Black holes are forever: they no longer merge or blow up, they stay all round and lift away when it ends", "Two or three holes pull on each other and dance like a three-body system, never the same twice"],
+    "ru": ["Чёрные дыры вечны: больше не сливаются и не взрываются, остаются на весь раунд и улетают в его конце", "Две-три дыры тянут друг друга и кружат как в задаче трёх тел, каждый раз по-новому"] },
   { "v": "0.20.0",
     "en": ["Longer waves: more numbers, arriving in turns; the wave ends when all are zeroed", "While numbers remain, packs of different invaders keep arriving, each paying less", "Fewer power-ups: a higher threshold and a pause between drops"],
     "ru": ["Волны длиннее: чисел больше, они приходят по очереди, волна кончается, когда все обнулены", "Пока числа не решены, прибывают отряды разных врагов, каждый следующий платит меньше", "Усилений меньше: порог выше и пауза между выпадениями"] },
