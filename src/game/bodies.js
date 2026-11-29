@@ -225,11 +225,19 @@ function accrete(h, b, d) {
     popup(h.bx, h.by - 18, T('devoured'), K.n, 1);
     return;
   }
-  const rate = (1 - d / reach) * 1.3 * PDT, nx = (h.bx - b.bx) / d, ny = (h.by - b.by) / d;
+  const rate = (1 - d / reach) * 2.6 * PDT, nx = (h.bx - b.bx) / d, ny = (h.by - b.by) / d;
   b.r -= rate; h.r = min(13, h.r + rate * .1);
-  if (chance(PDT * 45)) {
-    const t = rsign();
-    part(b.bx + nx * b.r + rnd(-2, 2), b.by + ny * b.r + rnd(-2, 2), nx * 30 - ny * 26 * t + b.vx, ny * 30 + nx * 26 * t + b.vy, rnd(.5, 1), b.kind == 'star' ? '7onmlk' : 'vutlk3', chance(.3) ? 2 : 1, 1.6, 0);
+  // caught: instead of dropping straight in, the body winds round the hole in a slowly tightening spiral
+  const hvx = h.free ? h.vx : 0, hvy = h.free ? h.vy : 0, rvx = b.vx - hvx, rvy = b.vy - hvy;
+  let vr = -(rvx * nx + rvy * ny), vt = -rvx * ny + rvy * nx;                 // vr > 0 = moving away from the hole
+  if (abs(vt) < 2) vt = sign(b.spin) * 2;
+  const vt0 = d < h.r + b.r * .9 ? .6 : -2.5;                                // graze the horizon, then get eaten from the edge inwards
+  vr = max(vt0 - 1, vr + (vt0 - vr) * min(1, PDT * 14));                    // held hard: left alone it would just fall in
+  vt += (sign(vt) * 24 - vt) * min(1, PDT * 3);
+  b.vx = hvx - nx * vr - ny * vt; b.vy = hvy - ny * vr + nx * vt;
+  if (chance(PDT * 90)) {                                                     // the stream: glowing matter peeled off the near limb, swirling in
+    const t = sign(vt), a = atan2(ny, nx) + rnd(-.9, .9), sx = b.bx + cos(a) * b.r, sy = b.by + sin(a) * b.r;
+    part(sx, sy, nx * 12 - ny * 58 * t + h.vx, ny * 12 + nx * 58 * t + h.vy, rnd(.5, 1.1), b.kind == 'star' ? '77onmlk' : '7fonmlk', chance(.35) ? 2 : 1, 1.2, 0);
   }
   if ((b.acT -= PDT) <= 0) { b.acT = .8; sfx('suck', .5, .35); if (b.kind == 'planet') fragment(b.bx + nx * b.r, b.by + ny * b.r, nx * 20 - ny * 30, ny * 20 + nx * 30, false); }
   if (b.r < 5.5) { destroyBody(b, true); boom(b.bx, b.by, 2.5, '7onmlk'); h.r = min(13, h.r + .6); shock(h.bx, h.by, .7, 150); } else bodyMass(b);
