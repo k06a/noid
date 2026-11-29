@@ -273,6 +273,7 @@ Object.assign(window.NOID, {
   clock(v = 5) { return mkClock(v, W / 2, fieldY(.3)).v; },
   ring(ps = [3, 4], v = 1) { return mkRing(ps, v, W / 2, fieldY(.3)); },
   frac(v = 6, d = 8) { const e = mkFrac(v, d, W / 2, fieldY(.3)); return mgFrS(e.v, e.dn); },
+  ineq(v = 24, lo = 5, hi = 9, ls = true, hs = true) { return mkIneq({ iq: { lo, hi, ls, hs }, v }, W / 2, fieldY(.3)); },
   press(i) { mathPress(i); },
   nums() { return foes.filter(e => e.num && !e.dead).map(e => e.dn ? mgFrS(e.v, e.dn) : e.v); },
   link(...vs) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(vs.map(v => v), fieldY(.3), 1).map(e => e.v); },

@@ -32,8 +32,8 @@ function mkFrac(v, d, x, cy) {
   return e;
 }
 // what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
-// or { r: [parts of each ring], v } for a ringed number
-const numMake = (it, x, cy) => it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+// { r: [parts of each ring], v } for a ringed number or { iq: band, v } for an inequality (ineq.js)
+const numMake = (it, x, cy) => it.iq ? mkIneq(it, x, cy) : it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
 function numSize(e) {
   if (e.mod) { e.hw = 10; e.hh = 10; return; }
   const tr = numTier(e.v);
@@ -67,10 +67,11 @@ function spawnNums() {
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
   // Plain numbers and clocks come as a linked group, each next one a little bigger; a linked group clears in fewer
-  // rounds than its numbers apart, so it is built a notch larger. Rings and fractions fly on their own.
+  // rounds than its numbers apart, so it is built a notch larger. Inequalities, rings and fractions fly on their own.
   for (let i = 0, k = NUM_FIELD(); i < n;) {
     const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids), m = min(k, n - i);
-    if (ringsOn() && chance(RING_SHARE)) { numQueue.push([ringItem(ids)]); i++; }
+    if (iqOn() && chance(.22)) { numQueue.push([iqMake(l, ids)]); i++; }
+    else if (ringsOn() && chance(RING_SHARE)) { numQueue.push([ringItem(ids)]); i++; }
     else if (fr) { numQueue.push([{ f: fr }]); i++; }
     else { numQueue.push(m > 1 ? mgGroup(l * 1.3 + 1, m, ids, mgClocksOn() && chance(.45)).items : [mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids)]); i += m; }
   }
@@ -108,6 +109,7 @@ function numMove(e, dt) {
   e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
   if (e.lkT > 0) e.lkT -= dt;
+  if (e.iq) iqTick(e, dt);
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
@@ -261,6 +263,7 @@ function mathStep(dt) {
 // A round lands. On a linked group it is put to every member at once: if one of them refuses, nobody takes it
 // (the ones in the way show the cross and their sum), otherwise all of them change together.
 function numStruck(e, m) {
+  if (e.iq) return iqStruck(e, m);                    // a band to enter, not a zero to reach (ineq.js)
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
   const q = m.q, grp = numLinked(e), bad = grp.filter(o => !mgFormula(o.v, q, o.mod, o.dn || 1).ok);
   if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
