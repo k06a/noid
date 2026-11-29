@@ -57,7 +57,17 @@ function fbm3(x, y, z, s, o = 3) {
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 
+// ---- storage ----
+// Three keys make up a player's profile (what the hangar holds, the best score, the pilot's name) and exist once per
+// save slot. Everything else (sound, language, where the cross sits, the top ten) belongs to the device.
+// Slot 0 keeps the plain key names the game has always used, so a profile saved before slots existed IS slot 0:
+// nothing is ever moved or copied, and there is no migration that could be interrupted half way.
+const SLOTS = 3, SLOT_KEYS = ['meta', 'best', 'name'];
+let slot = 0;
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('noid_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('noid_' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+  key(k, s = slot) { return 'noid_' + (s && SLOT_KEYS.includes(k) ? 's' + s + '_' : '') + k; },
+  get(k, d, s) { try { const v = localStorage.getItem(store.key(k, s)); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v, s) { try { localStorage.setItem(store.key(k, s), JSON.stringify(v)); } catch (e) { /* private mode */ } },
+  del(k, s) { try { localStorage.removeItem(store.key(k, s)); } catch (e) { /* private mode */ } },
 };
+slot = clamp(store.get('slot', 0) | 0, 0, SLOTS - 1);

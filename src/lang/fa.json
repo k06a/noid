@@ -133,7 +133,6 @@
  "HELIARCH": "هلیارک",
  "STAR WYRM": "اژدهای ستاره‌ای",
  "EQUATION": "معادله",
- "PEEL IT FROM THE OUTSIDE IN": "از بیرون به درون پوست بکنید",
  "FREED": "آزاد شد",
  "NEW LAYER": "لایه جدید",
  "RAPID FIRE": "شلیک سریع",
@@ -305,5 +304,14 @@
  "WHERE DOES IT LAND?": "کجا فرود می‌آید؟",
  "FIND THE SIDE": "ضلع را پیدا کن",
  "Y WHEN X = #?": "وقتی X = # باشد Y چند است؟",
- "ANGLE BETWEEN THE HANDS?": "زاویه بین عقربه‌ها؟"
+ "ANGLE BETWEEN THE HANDS?": "زاویه بین عقربه‌ها؟",
+ "NEW GAME": "بازی جدید",
+ "EMPTY SLOT": "جایگاه خالی",
+ "NO FREE SLOT: DELETE ONE WITH ×": "جای خالی نیست: یکی را با × حذف کن",
+ "DELETE THIS SAVE?": "این ذخیره حذف شود؟",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "پیشرفت آن برای همیشه از بین می‌رود",
+ "DELETE": "حذف",
+ "CANCEL": "لغو",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "وقتی همه پنجره‌ها رو به تو هستند شلیک کن",
+ "EVERY SHOT REWRITES IT": "هر شلیک آن را بازنویسی می‌کند"
 }

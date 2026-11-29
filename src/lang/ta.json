@@ -134,7 +134,6 @@
  "HELIARCH": "ஹீலியார்க்",
  "STAR WYRM": "விண்மீன் நாகம்",
  "EQUATION": "சமன்பாடு",
- "PEEL IT FROM THE OUTSIDE IN": "வெளியிலிருந்து உள்ளே உரிக்கவும்",
  "FREED": "விடுவிக்கப்பட்டது",
  "NEW LAYER": "புதிய அடுக்கு",
  "RAPID FIRE": "விரைவுச் சூடு",
@@ -306,5 +305,14 @@
  "WHERE DOES IT LAND?": "அது எங்கே விழும்?",
  "FIND THE SIDE": "பக்கத்தைக் கண்டுபிடி",
  "Y WHEN X = #?": "X = # எனில் Y?",
- "ANGLE BETWEEN THE HANDS?": "முள்களுக்கு இடையே கோணம்?"
+ "ANGLE BETWEEN THE HANDS?": "முள்களுக்கு இடையே கோணம்?",
+ "NEW GAME": "புதிய ஆட்டம்",
+ "EMPTY SLOT": "காலி இடம்",
+ "NO FREE SLOT: DELETE ONE WITH ×": "காலி இடம் இல்லை: × கொண்டு ஒன்றை நீக்கு",
+ "DELETE THIS SAVE?": "இந்தச் சேமிப்பை நீக்கவா?",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "இதன் முன்னேற்றம் நிரந்தரமாக அழியும்",
+ "DELETE": "நீக்கு",
+ "CANCEL": "ரத்து",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "எல்லா சாளரங்களும் உங்களை நோக்கும்போது சுடுங்கள்",
+ "EVERY SHOT REWRITES IT": "ஒவ்வொரு சூடும் அதை மாற்றி எழுதும்"
 }

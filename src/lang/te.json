@@ -134,7 +134,6 @@
  "HELIARCH": "హీలియార్క్",
  "STAR WYRM": "నక్షత్ర సర్పం",
  "EQUATION": "సమీకరణం",
- "PEEL IT FROM THE OUTSIDE IN": "బయటి నుండి లోపలికి ఒలవండి",
  "FREED": "విడుదలైంది",
  "NEW LAYER": "కొత్త పొర",
  "RAPID FIRE": "వేగవంతమైన కాల్పులు",
@@ -306,5 +305,14 @@
  "WHERE DOES IT LAND?": "అది ఎక్కడ పడుతుంది?",
  "FIND THE SIDE": "భుజాన్ని కనుగొను",
  "Y WHEN X = #?": "X = # అయితే Y?",
- "ANGLE BETWEEN THE HANDS?": "ముళ్ల మధ్య కోణం?"
+ "ANGLE BETWEEN THE HANDS?": "ముళ్ల మధ్య కోణం?",
+ "NEW GAME": "కొత్త ఆట",
+ "EMPTY SLOT": "ఖాళీ స్లాట్",
+ "NO FREE SLOT: DELETE ONE WITH ×": "ఖాళీ స్లాట్ లేదు: × తో ఒకటి తొలగించండి",
+ "DELETE THIS SAVE?": "ఈ సేవ్ తొలగించాలా?",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "దీని పురోగతి శాశ్వతంగా పోతుంది",
+ "DELETE": "తొలగించు",
+ "CANCEL": "రద్దు",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "అన్ని కిటికీలు మీ వైపు ఉన్నప్పుడు కాల్చండి",
+ "EVERY SHOT REWRITES IT": "ప్రతి కాల్పు దాన్ని తిరగరాస్తుంది"
 }

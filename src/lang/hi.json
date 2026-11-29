@@ -134,7 +134,6 @@
  "HELIARCH": "हेलियार्क",
  "STAR WYRM": "तारा नाग",
  "EQUATION": "समीकरण",
- "PEEL IT FROM THE OUTSIDE IN": "बाहर से अंदर की ओर छीलें",
  "FREED": "आज़ाद",
  "NEW LAYER": "नई परत",
  "RAPID FIRE": "तेज़ फ़ायर",
@@ -306,5 +305,14 @@
  "WHERE DOES IT LAND?": "यह कहाँ गिरेगा?",
  "FIND THE SIDE": "भुजा ज्ञात करो",
  "Y WHEN X = #?": "जब X = # हो तो Y क्या है?",
- "ANGLE BETWEEN THE HANDS?": "सुइयों के बीच का कोण?"
+ "ANGLE BETWEEN THE HANDS?": "सुइयों के बीच का कोण?",
+ "NEW GAME": "नया खेल",
+ "EMPTY SLOT": "खाली स्लॉट",
+ "NO FREE SLOT: DELETE ONE WITH ×": "कोई खाली स्लॉट नहीं: × से एक हटाएँ",
+ "DELETE THIS SAVE?": "यह सेव हटाएँ?",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "इसकी प्रगति हमेशा के लिए मिट जाएगी",
+ "DELETE": "हटाएँ",
+ "CANCEL": "रद्द करें",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "जब सारी खिड़कियाँ आपकी ओर हों तब दागें",
+ "EVERY SHOT REWRITES IT": "हर वार इसे बदल देता है"
 }

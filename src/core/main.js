@@ -131,13 +131,64 @@ function drawGrid(y0, t) {
   for (let i = -16; i <= 16; i++) line(W / 2 + i * 5, y0, W / 2 + i * 34, H, K[abs(i) < 5 ? '4' : '3']);
 }
 
-let wantStart = false;
+// ---- save slots: several profiles on one device. Storage layout and the reasons for it are in util.js ----
+// what a slot holds, read straight from storage (the title is drawn before the game chunk and its `meta` exist)
+function slotInfo(s) {
+  const m = store.get('meta', null, s), b = store.get('best', null, s), n = store.get('name', null, s);
+  if (m === null && b === null && n === null) return null;
+  const o = m && typeof m == 'object' ? m : {};
+  return { ship: o.ship | 0, cleared: o.cleared | 0, coins: o.coins | 0, best: b | 0, name: n ? ('' + n).slice(0, 8) : '' };
+}
+// make a slot the active one; the profile in memory always follows the slot
+function slotUse(s) { slot = s; store.set('slot', s); if (typeof loadMeta == 'function') loadMeta(); }
+function slotWipe(s) { for (const k of SLOT_KEYS) store.del(k, s); }
+function slotNew(s) { slotWipe(s); store.set('meta', {}, s); slotUse(s); }
+function slotDelete(s) {
+  slotWipe(s);
+  if (s != slot) return;
+  let n = 0;
+  while (n < SLOTS && !slotInfo(n)) n++;
+  slotUse(n < SLOTS ? n : 0);          // also drops the deleted profile from memory, so nothing can write it back
+}
+const SLOT_H = 19, SLOT_W = 172, SLOTS_H = SLOTS * (SLOT_H + 2) + 1 + 13;      // the cards and the NEW GAME button under them
+function slotCard(s, q, x, y, on) {
+  const w = SLOT_W, h = SLOT_H;
+  panel(x, y, w, h, on ? K['7'] : q ? K['4'] : K['3'], on ? K['2'] : K['1']);
+  if (!q) { text(s + 1, x + 6, y + 6, K['3']); text(T('slotEmpty'), x + w / 2, y + 6, K['4'], 1); return; }
+  let col = K.b;
+  if (typeof SHIPS != 'undefined' && SHIPS[q.ship] && SP.padC) {      // the pilot's ship, once the game chunk is in
+    const sh = SHIPS[q.ship], sx = q.ship || '', hw = round(min(18, 14 * sh.wide)), cx = x + 23, py = y + 6;
+    const c = SP['padCap' + sx], m = SP['padM' + sx], pc = SP['padC' + sx];
+    col = K[sh.c];
+    g.drawImage(ATLAS, m.x, m.y, 1, 7, cx - hw + 6, py, 2 * hw - 12, 7);
+    g.drawImage(ATLAS, c.x, c.y, 6, 7, cx - hw, py, 6, 7);
+    g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
+    g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
+    if (on) glow(cx, py + 3, hw, col, .3);
+  } else text(s + 1, x + 6, y + 6, K['5']);
+  if (on) { g.fillStyle = col; g.fillRect(x + 2, y + 2, 2, h - 4); }
+  text(q.name || T('pilot') + ' ' + (s + 1), x + 46, y + 2, col);
+  if (q.best) text(q.best, x + w - 17, y + 2, K.n, 2);
+  text(T('round') + ' ' + q.cleared, x + 46, y + 10, on ? K.v : K.u);
+  text(q.coins + ' ¤', x + w - 17, y + 10, K.o, 2);
+  text('×', x + w - 10, y + 6, K['5']);
+}
+
+let wantStart = false, ttl = null;
 SCR.title = {
-  enter() { wantStart = false; bgWarpT = 0; if (!nebCv) bgNebula(7); if (typeof musicMode == 'function') musicMode('menu'); },
+  enter() {
+    wantStart = false; bgWarpT = 0; if (!nebCv) bgNebula(7); if (typeof musicMode == 'function') musicMode('menu');
+    ttl = { del: -1, msg: 0, ui: null };
+    if (!slotInfo(slot)) { let n = 0; while (n < SLOTS && !slotInfo(n)) n++; if (n < SLOTS) slotUse(n); }      // never sit on an empty slot while another one holds a profile
+  },
+  frame(dt) { if (ttl.msg > 0) ttl.msg -= dt; },
   draw() {
-    const t = scrT;
+    const t = scrT, modal = ttl.del >= 0, tap0 = inp.tap;
+    if (modal) inp.tap = null;                  // the question on top takes every tap
     bgDraw();
-    const sy = round(H * .36), y0 = round(H * .6);
+    // the slots sit above the bottom row; on a short screen the horizon and the sun move up to make room
+    const bot = H - 50, y0 = min(round(H * .6), bot - SLOTS_H - 7), sy = min(round(H * .36), y0 - 72);
+    const free = bot - y0 - SLOTS_H, head = free >= 52 ? 44 : free >= 22 ? 20 : 0, by0 = y0 + head + round((free - head) / 2);      // head: room for the start line, and for the controls on a tall screen
     drawSun(W / 2, sy, 38, t);
     drawGrid(y0, t);
     if (!logoCv) logoCv = makeLogo();
@@ -151,12 +202,34 @@ SCR.title = {
     if (hi) textS(T('best') + ' ' + hi, W / 2, 6, K.n, 1);
     const ready = __have() >= 2;
     if (wantStart && ready) { wantStart = false; setScreen('hangar'); return; }
-    const kb = !inp.touch;
-    if (wantStart) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, y0 + 22, K.u, 1);
-    else if (floor(t * 2.2) % 2 == 0) textS(T(kb ? 'startKb' : 'start'), W / 2, y0 + 22, K.o, 1);
-    text(T(kb ? 'h1k' : 'h1'), W / 2, y0 + 44, K['6'], 1);
-    text(T(kb ? 'h2k' : 'h2'), W / 2, y0 + 54, K['6'], 1);
-    text(T('h3'), W / 2, y0 + 64, K['5'], 1);
+    const kb = !inp.touch, go = () => { wantStart = true; sfx('select'); inp.tap = null; };
+    if (head) {
+      if (wantStart) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, y0 + 9, K.u, 1);
+      else if (floor(t * 2.2) % 2 == 0) textS(T(kb ? 'startKb' : 'start'), W / 2, y0 + 9, K.o, 1);
+    }
+    // ---- save slots: tap a profile to fly as that pilot, × deletes it (after a question) ----
+    const ox = round((W - SLOT_W) / 2), info = [], ui = ttl.ui = { slots: [], del: [], x: ox, y: by0 };
+    let freeSlot = -1;
+    for (let s = 0; s < SLOTS; s++) { info[s] = slotInfo(s); if (!info[s] && freeSlot < 0) freeSlot = s; }
+    if (!modal && !wantStart && inp.num >= 1 && inp.num <= SLOTS && info[inp.num - 1]) { slotUse(inp.num - 1); sfx('tick'); }
+    for (let s = 0; s < SLOTS; s++) {
+      const q = info[s], y = by0 + s * (SLOT_H + 2);
+      ui.slots.push([ox + 60, y + 9]); ui.del.push([ox + SLOT_W - 8, y + 9]);
+      slotCard(s, q, ox, y, !!q && s == slot);
+      if (wantStart) continue;
+      if (q && tapped(ox + SLOT_W - 16, y, 16, SLOT_H)) { ttl.del = s; sfx('tick'); }
+      else if (tapped(ox, y, SLOT_W, SLOT_H)) { if (q) slotUse(s); else slotNew(s); go(); }
+    }
+    {
+      const y = by0 + SLOTS * (SLOT_H + 2) + 1, can = freeSlot >= 0, warn = ttl.msg > 0;
+      ui.newGame = [W / 2, y + 6];
+      if (wantStart && !head) text(T('loading') + '.'.repeat(1 + floor(t * 3) % 3), W / 2, y + 3, K.u, 1);
+      else if (warn) { panel(ox, y, SLOT_W, 13, K.i, K['1']); text(T('slotsFull'), W / 2, y + 3, K.i, 1); tapped(ox, y, SLOT_W, 13); }
+      else if (button(ox, y, SLOT_W, 13, '+ ' + T('newGame'), can ? K.r : K['4']) && !wantStart) {
+        if (can) { slotNew(freeSlot); go(); } else { ttl.msg = 2.2; sfx('bad', 1.3, .5); }
+      }
+    }
+    if (head > 20) { text(T(kb ? 'h1k' : 'h1'), W / 2, y0 + 24, K['6'], 1); text(T(kb ? 'h2k' : 'h2'), W / 2, y0 + 34, K['6'], 1); }
     // settings
     const by = H - 27;
     if (button(mx(6, 30), by, 30, 13, LID, K.e)) { langOpen(); inp.tap = null; }
@@ -171,7 +244,20 @@ SCR.title = {
     if (seenVer != VERSION) { if (seenVer && semver(seenVer) < semver(VERSION)) { showNotes(false, 'title'); return; } store.set('seenVer', VERSION); }      // first start after an update
     if (button(mx(W - 60, 54), by, 54, 13, T('sound') + ' ' + T(muted ? 'off' : 'on'), muted ? K.t : K.e)) setMute(!muted);
     text(VERSION, W / 2, H - 10, K['4'], 1);
-    if (inp.tap || inp.enter) { wantStart = true; sfx('select'); inp.tap = null; }
+    if (!modal) { if (inp.tap || inp.enter) go(); return; }      // anywhere else: carry on with the active slot
+    // ---- deleting a save is the one thing here that cannot be taken back: ask first, and Enter never says yes ----
+    inp.tap = tap0;
+    dim2(.72);
+    const s = ttl.del, mw = SLOT_W + 6, mh = 90, px = round((W - mw) / 2), my = round((H - mh) / 2);
+    panel(px, my, mw, mh, K.i, K['0']);
+    textS(T('slotDel'), W / 2, my + 7, K.i, 1);
+    slotCard(s, info[s], ox, my + 21, false);
+    rect(ox + SLOT_W - 14, my + 23, 12, SLOT_H - 4, K['1']);      // the card is shown without its own ×
+    wrapText(T('slotGone'), mw - 12).forEach((ln, i) => text(ln, W / 2, my + 46 + i * 9, K.u, 1));
+    ui.cancel = [px + 4 + 50, my + mh - 11]; ui.ok = [px + mw - 4 - 30, my + mh - 11];
+    if (button(px + 4, my + mh - 19, 100, 15, T('cancel'), K.b, inp.pause)) ttl.del = -1;
+    else if (button(px + mw - 64, my + mh - 19, 60, 15, T('del'), K.i)) { slotDelete(s); ttl.del = -1; sfx('brk'); }
+    inp.tap = null;
   },
 };
 
@@ -286,7 +372,7 @@ function langDraw() {
 function dim2(a) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
 
 // debug / test hook (kept tiny on purpose)
-window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; }, get lang() { return LID; }, set lang(id) { setLang(id, 1); }, langs: LANGS, langOpen };
+window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; }, get lang() { return LID; }, set lang(id) { setLang(id, 1); }, langs: LANGS, langOpen, get slots() { return { slot, used: [...Array(SLOTS)].map((_, s) => !!slotInfo(s)), del: ttl ? ttl.del : -1, ui: ttl && ttl.ui }; } };
 
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updCheckT = min(updCheckT, 2); });

@@ -134,7 +134,6 @@
  "HELIARCH": "ہیلیارک",
  "STAR WYRM": "ستاروں کا اژدہا",
  "EQUATION": "مساوات",
- "PEEL IT FROM THE OUTSIDE IN": "باہر سے اندر کی طرف چھیلیں",
  "FREED": "آزاد",
  "NEW LAYER": "نئی تہہ",
  "RAPID FIRE": "تیز فائر",
@@ -306,5 +305,14 @@
  "WHERE DOES IT LAND?": "یہ کہاں گرے گا؟",
  "FIND THE SIDE": "ضلع معلوم کریں",
  "Y WHEN X = #?": "جب X = # ہو تو Y کیا ہے؟",
- "ANGLE BETWEEN THE HANDS?": "سوئیوں کے درمیان زاویہ؟"
+ "ANGLE BETWEEN THE HANDS?": "سوئیوں کے درمیان زاویہ؟",
+ "NEW GAME": "نیا کھیل",
+ "EMPTY SLOT": "خالی سلاٹ",
+ "NO FREE SLOT: DELETE ONE WITH ×": "کوئی خالی سلاٹ نہیں: × سے ایک حذف کریں",
+ "DELETE THIS SAVE?": "یہ محفوظ کھیل حذف کریں؟",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "اس کی پیش رفت ہمیشہ کے لیے ختم ہو جائے گی",
+ "DELETE": "حذف کریں",
+ "CANCEL": "منسوخ",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "جب سب کھڑکیاں آپ کی طرف ہوں تب فائر کریں",
+ "EVERY SHOT REWRITES IT": "ہر فائر اسے بدل دیتا ہے"
 }

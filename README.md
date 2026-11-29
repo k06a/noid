@@ -34,7 +34,7 @@
   <img src="https://img.shields.io/badge/art-pixel%20%C2%B7%2033%20colours-ff2e7a?labelColor=1b1436" alt="pixel art">
   <img src="https://img.shields.io/badge/plays%20on-iPhone%20%7C%20iPad%20%7C%20desktop-49b6ff?labelColor=1b1436" alt="platforms">
   <img src="https://img.shields.io/badge/controls-touch%20%7C%20mouse%20%7C%20keys-49b6ff?labelColor=1b1436" alt="controls">
-  <img src="https://img.shields.io/badge/language-EN%20%7C%20RU-49b6ff?labelColor=1b1436" alt="languages">
+  <img src="https://img.shields.io/badge/languages-27-49b6ff?labelColor=1b1436" alt="languages">
 </p>
 
 ## Screenshots
@@ -93,12 +93,32 @@
 - **Number enemies.** Some invaders carry a number and ignore bullets, the ball and blasts: only arithmetic beats
   them, and each has to be brought to exactly 0. The math guns form a cross above the console, a joystick made of
   operations: minus to the left and plus to the right, multiplying up and dividing down, `× -1` in the centre; a
-  press fires at once and a faded mark in the other corner moves the cross to the other hand. Division works only
+  press fires at once, and a press that travels drags the whole cross to wherever your thumb is. Division works only
   when exact (4 ÷ 3 does nothing), adding and subtracting never jump across zero (2 - 4 does nothing), and `× -1`
   flips the sign, so a negative number is finished with plus. Every hit shows its formula, a miss shows a red cross.
   Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
   pay, and six guns (`-1` and `× -1` always among them) are picked in the hangar. The numbers grow with the round,
   and so does how frightening their carriers look.
+- **Clocks.** After a few zeroed numbers, alarm clocks join in: a number on a circle of twelve, beaten at twelve
+  o'clock (0). The same guns work, but nothing is refused except an inexact division: the result is carried round
+  the face, the hand sweeps past twelve and the bells ring (3 - 4 + 12 = 11, 11 + 2 - 12 = 1, 4 × 3 - 12 = 0, and
+  `× -1` mirrors the face). So a gun can jump over zero for ever: `-3` from 1 only ever sees 10, 7, 4, 1, `-4` and
+  `-8` stay on every fourth hour, while `-5` shares no factor with 12 and lands on 0 from anywhere.
+- **Fractions.** Carry a multiplier (`×2` or `×3`) and some numbers arrive as fractions, numerator over
+  denominator. The goal is still 0, so the denominator has to go first: 6/8 is reduced with `÷2` to 3/4, `×2`
+  twice takes it to 3/2 and then 3, and 3 is finished like any number. The guns do true arithmetic on the value: a
+  divisor that goes into both parts reduces (written 6/8 = 3/4), otherwise it divides the numerator (3/4 ÷ 3 = 1/4);
+  a multiplier cancels into the denominator when it can and otherwise grows the numerator (3/4 × 3 = 9/4); plus and
+  minus move by whole units and never across zero (7/4 - 1 = 3/4, 3/4 - 1 does nothing). Denominators are built
+  from the multipliers on board, and the part a shot changed lights up.
+- **Rings.** The least common multiple as something to watch: a small number inside two or three rings of shield
+  plates. A ring of 3 is a circle cut into 3 parts, two plates and a window, and every ring turns one part per beat,
+  so its window faces the ship every 3 beats; a ring of 7, every 7. A round gets in only through all the windows at
+  once: every 21 beats for 3 and 7, but every 12 and not 24 for 4 and 6. Each ring prints its count (`2/3`, `5/7`)
+  and the enemy prints the beat under the gate. One ring at first, then pairs, pairs that share a factor, three rings.
+- **Save slots.** Three profiles on one device, picked on the title screen: each pilot has their own hangar,
+  artifacts, coins, math guns, puzzle level and best score. NEW GAME takes a free slot; deleting one asks first.
+  A save made before slots existed simply is slot 1 (its storage keys never move).
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
@@ -109,7 +129,7 @@
 - **Hangar.** One scrolling list: four ships with different hulls, guns and numbers of slots, and under them every
   artifact found so far — kept between runs. All rows share the same stat columns (fire rate, damage, blast radius,
   hull, luck, barrels), so comparing is a glance down a column; tap an artifact to fit it or take it off.
-- **Cockpit view.** The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
+- **Cockpit view** (its button is parked for now: `FP3D_ENTRY` in `src/game/screens.js`). The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
   the formations, planets, stars, black holes and stations you were fighting are lifted into a voxel world and keep
   moving, and enemy fire is re-aimed at your ship. Five guns of its own (pulse, scatter, plasma, homing missiles,
   railgun), a heading tape that works as a compass to every target, and a soft force field that turns you back
@@ -161,6 +181,7 @@ npm run build              # dist/index.html — the packed game (+ icons, previ
 npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
+node tools/slottest.mjs     # save slots: an old save is slot 1, new game / switch / delete never touch another slot (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
@@ -185,3 +206,14 @@ game polls `build.json`, shows an **Update** button when a newer version is out,
 Форсаж вырывает из любого притяжения, а чёрные дыры гнут свет: кольцо Эйнштейна, растущая тень и небо, свёрнутое в диск.
 
 **Играть:** https://k06a.github.io/noid/
+
+## Languages
+
+27 interface languages: en zh hi es ar fr bn pt ru uk be id ur de ja mr te tr ta vi ko fa it sw pa th fil. Arabic, Urdu and Persian are right to left.
+
+- Every string in the sources is an `['ENGLISH', 'РУССКИЙ']` pair, as before. Read it with `T(key)`, `L(en, ru)` or `Lp(pair)`, never with `pair[LANG]`.
+- The other 25 languages live in `src/lang/<id>.json`, keyed by the English text. A string with no translation is shown in English, so a new string can ship before it is translated.
+- A string built around numbers is keyed with `#` for each number: `'TIME IN # MIN?'`.
+- `npm run i18n` lists what each language still lacks; `npm run i18n -- --keys` prints the English keys.
+- Right to left: a screen with `mir: 1` is drawn mirrored (text stays readable, taps are mirrored too). The play field, the puzzles' pictures, digits and formulas are never mirrored.
+- The translations are machine made and need a native reader.

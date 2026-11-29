@@ -133,7 +133,6 @@
  "HELIARCH": "هيليارك",
  "STAR WYRM": "تنين النجوم",
  "EQUATION": "المعادلة",
- "PEEL IT FROM THE OUTSIDE IN": "قشّرها من الخارج إلى الداخل",
  "FREED": "تحرر",
  "NEW LAYER": "طبقة جديدة",
  "RAPID FIRE": "إطلاق سريع",
@@ -305,5 +304,14 @@
  "WHERE DOES IT LAND?": "أين يسقط؟",
  "FIND THE SIDE": "جد الضلع",
  "Y WHEN X = #?": "ما قيمة Y عندما X = #؟",
- "ANGLE BETWEEN THE HANDS?": "الزاوية بين العقربين؟"
+ "ANGLE BETWEEN THE HANDS?": "الزاوية بين العقربين؟",
+ "NEW GAME": "لعبة جديدة",
+ "EMPTY SLOT": "خانة فارغة",
+ "NO FREE SLOT: DELETE ONE WITH ×": "لا توجد خانة فارغة: احذف واحدة بـ ×",
+ "DELETE THIS SAVE?": "حذف هذا الحفظ؟",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "سيضيع تقدمه نهائيًا",
+ "DELETE": "حذف",
+ "CANCEL": "إلغاء",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "أطلق عندما تواجهك كل النوافذ",
+ "EVERY SHOT REWRITES IT": "كل طلقة تعيد كتابتها"
 }

@@ -133,7 +133,6 @@
  "HELIARCH": "เฮลิอาร์ก",
  "STAR WYRM": "มังกรดารา",
  "EQUATION": "สมการ",
- "PEEL IT FROM THE OUTSIDE IN": "ลอกจากข้างนอกเข้าข้างใน",
  "FREED": "เป็นอิสระ",
  "NEW LAYER": "ชั้นใหม่",
  "RAPID FIRE": "ยิงรัว",
@@ -305,5 +304,14 @@
  "WHERE DOES IT LAND?": "มันจะตกที่ไหน?",
  "FIND THE SIDE": "หาความยาวด้าน",
  "Y WHEN X = #?": "เมื่อ X = # แล้ว Y เท่ากับ?",
- "ANGLE BETWEEN THE HANDS?": "มุมระหว่างเข็มนาฬิกา?"
+ "ANGLE BETWEEN THE HANDS?": "มุมระหว่างเข็มนาฬิกา?",
+ "NEW GAME": "เกมใหม่",
+ "EMPTY SLOT": "ช่องว่าง",
+ "NO FREE SLOT: DELETE ONE WITH ×": "ไม่มีช่องว่าง: ลบหนึ่งช่องด้วย ×",
+ "DELETE THIS SAVE?": "ลบเซฟนี้หรือไม่?",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "ความคืบหน้าจะหายไปถาวร",
+ "DELETE": "ลบ",
+ "CANCEL": "ยกเลิก",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "ยิงเมื่อหน้าต่างทุกบานหันมาหาคุณ",
+ "EVERY SHOT REWRITES IT": "ทุกนัดจะเขียนมันใหม่"
 }

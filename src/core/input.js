@@ -1,7 +1,7 @@
 // ---------- input: swipe to move, fire buttons, mouse, keyboard ----------
 // Touch:  drag anywhere = move the ship, in both directions (relative, the finger never has to cover it).
 //         Fire is always automatic; the cells of the math-gun cross fire their operation at once.
-// Mouse:  ship follows the cursor.   Keys: arrows/WASD, 1-6 (math guns), P, M.
+// Mouse:  ship follows the cursor.   Keys: arrows/WASD, 1-6 (math guns), P, M. A press on the cross that travels drags it.
 const SENS = 1.3;
 const inp = {
   dx: 0, dy: 0,   // relative movement accumulated this frame (logical px)
@@ -33,25 +33,32 @@ addEventListener('pointerdown', e => {
   const p = toLogical(e), m = e.pointerType == 'mouse';
   if (!m) inp.touch = true; else { inp.mx = p.x; inp.my = p.y; }
   const mb = mathBtns.find(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
-  if (mb) mathPress(mb.i, mb.side);
+  if (mb) mathPress(mb.i);
   const btn = !mb && onFireBtn(p);
-  ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, btn, mb: !!mb, fire: mb ? false : m ? e.button == 0 : btn });
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, x0: p.x, y0: p.y, t: performance.now(), mv: 0, m, btn, mb: !!mb, fire: mb ? false : m ? e.button == 0 : btn });
   inp.any = true;
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
 addEventListener('pointermove', e => {
   const p = toLogical(e), r = ptrs.get(e.pointerId);
-  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { inp.sy += p.y - r.y; r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
+  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { inp.sy += p.y - r.y; if (r.mb) crossDrag(r, p); r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
   if (!r) return;
+  if (r.mb) { crossDrag(r, p); r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; return; }      // a finger on the cross never steers
   inp.dx += (p.x - r.x) * SENS; inp.dy += (p.y - r.y) * SENS; inp.sy += p.y - r.y;
   inp.mx = null;
   r.mv += abs(p.x - r.x) + abs(p.y - r.y);
   r.x = p.x; r.y = p.y;
 }, { passive: false });
+// a press on the math-gun cross that travels turns into dragging the cross itself
+function crossDrag(r, p) {
+  if (!r.drag && hypot(p.x - r.x0, p.y - r.y0) > MATH_GRAB) r.drag = true;
+  if (r.drag) mathDrag(p.x - r.x, p.y - r.y);
+}
 function pointerUp(e) {
   audioUnlock();
   const r = ptrs.get(e.pointerId);
   if (!r) return;
+  if (r.drag) mathDrop();
   ptrs.delete(e.pointerId);
   if (performance.now() - r.t < 400 && r.mv < 9) {
     const p = toLogical(e);

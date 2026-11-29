@@ -75,6 +75,8 @@ const STR = {
   best: ['BEST', 'РЕКОРД'], top: ['TOP 10', 'ТОП 10'], yourName: ['ENTER YOUR NAME', 'ВВЕДИ ИМЯ'], back: ['BACK', 'НАЗАД'],
   empty: ['NO SCORES YET', 'ПОКА ПУСТО'], pilot: ['PILOT', 'ПИЛОТ'], place: ['PLACE', 'МЕСТО'],
   sound: ['SOUND', 'ЗВУК'], lang: ['LANGUAGE', 'ЯЗЫК'],
+  newGame: ['NEW GAME', 'НОВАЯ ИГРА'], slotEmpty: ['EMPTY SLOT', 'ПУСТОЙ СЛОТ'], slotsFull: ['NO FREE SLOT: DELETE ONE WITH ×', 'НЕТ МЕСТА: УДАЛИ СЛОТ КРЕСТИКОМ ×'],
+  slotDel: ['DELETE THIS SAVE?', 'УДАЛИТЬ СОХРАНЕНИЕ?'], slotGone: ['ITS PROGRESS WILL BE LOST FOR GOOD', 'ЕГО ПРОГРЕСС ПРОПАДЁТ НАВСЕГДА'], del: ['DELETE', 'УДАЛИТЬ'], cancel: ['CANCEL', 'ОТМЕНА'],
   on: ['ON', 'ВКЛ'], off: ['OFF', 'ВЫКЛ'],
   h1: ['SWIPE ANYWHERE - FLY', 'СВАЙП ГДЕ УГОДНО - ПОЛЁТ'],
   h2: ['FIRE IS AUTOMATIC', 'ОГОНЬ - АВТОМАТИЧЕСКИЙ'],
@@ -117,7 +119,8 @@ const STR = {
   c_shrink: ['SHRINK!', 'СЖАТИЕ!'], c_fast: ['OVERDRIVE!', 'РАЗГОН!'], c_drain: ['LEAK!', 'УТЕЧКА!'], c_jam: ['JAMMED!', 'ЗАКЛИНИЛО!'],
   // bosses
   bs0: ['OVERSEER', 'НАДЗИРАТЕЛЬ'], bs1: ['CITADEL', 'ЦИТАДЕЛЬ'], bs2: ['THE MAW', 'ПАСТЬ'], bs3: ['HELIARCH', 'ГЕЛИАРХ'], bs4: ['STAR WYRM', 'ЗВЁЗДНЫЙ ЗМЕЙ'], bs5: ['EQUATION', 'УРАВНЕНИЕ'],
-  eqHint: ['PEEL IT FROM THE OUTSIDE IN', 'СНИМАЙ СЛОИ СНАРУЖИ ВНУТРЬ'], eqFree: ['FREED', 'СВОБОДЕН'], eqWrap: ['NEW LAYER', 'НОВЫЙ СЛОЙ'],
+  ringHint: ['SHOOT WHEN ALL THE WINDOWS FACE YOU', 'СТРЕЛЯЙ, КОГДА ВСЕ ОКНА СМОТРЯТ НА ТЕБЯ'],
+  eqHint: ['EVERY SHOT REWRITES IT', 'КАЖДЫЙ ВЫСТРЕЛ МЕНЯЕТ ЕГО'], eqFree: ['FREED', 'СВОБОДЕН'], eqWrap: ['NEW LAYER', 'НОВЫЙ СЛОЙ'],
 };
 function T(k) { const s = STR[k]; return s ? L(s[0], s[1]) : k; }
 setLang(langDefault());

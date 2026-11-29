@@ -133,7 +133,6 @@
  "HELIARCH": "ГЕЛІЯРХ",
  "STAR WYRM": "ЗОРНЫ ЗМЕЙ",
  "EQUATION": "РАЎНАННЕ",
- "PEEL IT FROM THE OUTSIDE IN": "ЗДЫМАЙ СЛАІ ЗВОНКУ ЎНУТР",
  "FREED": "ВОЛЬНЫ",
  "NEW LAYER": "НОВЫ СЛОЙ",
  "RAPID FIRE": "ХУТКІ АГОНЬ",
@@ -305,5 +304,14 @@
  "WHERE DOES IT LAND?": "КУДЫ ЎПАДЗЕ?",
  "FIND THE SIDE": "ЗНАЙДЗІ БОК",
  "Y WHEN X = #?": "Y ПРЫ X = #?",
- "ANGLE BETWEEN THE HANDS?": "ВУГАЛ ПАМІЖ СТРЭЛКАМІ?"
+ "ANGLE BETWEEN THE HANDS?": "ВУГАЛ ПАМІЖ СТРЭЛКАМІ?",
+ "NEW GAME": "НОВАЯ ГУЛЬНЯ",
+ "EMPTY SLOT": "ПУСТЫ СЛОТ",
+ "NO FREE SLOT: DELETE ONE WITH ×": "НЯМА МЕСЦА: ВЫДАЛІ СЛОТ КРЫЖЫКАМ ×",
+ "DELETE THIS SAVE?": "ВЫДАЛІЦЬ ЗАХАВАННЕ?",
+ "ITS PROGRESS WILL BE LOST FOR GOOD": "ЯГО ПРАГРЭС ЗНІКНЕ НАЗАЎСЁДЫ",
+ "DELETE": "ВЫДАЛІЦЬ",
+ "CANCEL": "АДМЕНА",
+ "SHOOT WHEN ALL THE WINDOWS FACE YOU": "СТРАЛЯЙ, КАЛІ ЎСЕ ВОКНЫ ГЛЯДЗЯЦЬ НА ЦЯБЕ",
+ "EVERY SHOT REWRITES IT": "КОЖНЫ СТРЭЛ МЯНЯЕ ЯГО"
 }
