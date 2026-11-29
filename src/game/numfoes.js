@@ -12,7 +12,7 @@ const numBtnCol = q => K[q.c];
 function mkNum(v, x, cy) {
   const e = mkFoe('num', x, -16, { cy });
   e.elite = false; e.sh = 0; e.spr = 'eGrunt';
-  e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.nope = 0; e.ok = 0; e.okc = K['7'];
+  e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.lk = 0; e.lkT = 0; e.nope = 0; e.ok = 0; e.okc = K['7'];
   e.cx = x; e.amp = rnd(14, max(16, W / 2 - 24)); e.ey = 110 + rnd(40); e.cd = rnd(2.5, 5);
   numSize(e);
   return e;
@@ -30,21 +30,41 @@ function numSize(e) { if (e.mod) { e.hw = 10; e.hh = 10; return; } const tr = nu
 // The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
 // a few on the field, the rest queued and arriving as the field empties. While any task is open, packs of ordinary
 // invaders of changing kinds keep arriving; each later pack pays less score and drops less, so stalling earns nothing.
-let numQueue = [], numT = 0, packT = 0, packN = 0;
-const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once
+// The numbers on the field are linked: they arrive as a group of two (three from round 4), a round that lands on one
+// lands on all of them, and it goes through only when the operation applies to every one. The next group comes when
+// the whole group is zeroed. Groups are built around divisors the numbers share (mgGroup), so the link is a shortcut.
+let numQueue = [], numT = 0, packT = 0, packN = 0, lkSeq = 0;      // the queue holds groups: arrays of items
+const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once: the size of a group
+const numLinked = e => e.lk ? foes.filter(o => o.num && !o.dead && o.lk == e.lk) : [e];
+// put a group on the field side by side; its members sway together, so the chain between them never tangles
+function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0) {
+  const k = items.length, lk = k > 1 ? ++lkSeq : 0, ph = rnd(TAU), made = [];
+  items.forEach((it, i) => {
+    const e = numMake(it, W * (i + 1) / (k + 1), y + (k == 2 ? (i ? 9 : -5) : 0));      // three stand level, so their sums stack above them
+    if (lk) { e.lk = lk; e.ph = ph; e.t = 0; e.amp = max(6, W / (k + 1) - 18); }
+    if (drop) e.ey = drop;
+    made.push(e);
+  });
+  if (lk && meta.lk < 3 && scrName == 'play') { meta.lk++; saveMeta(); popup(W / 2, y + 44, T('linkHint'), K.o, 1); }
+  return made;
+}
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
   const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
-  for (let i = 0; i < n; i++) numQueue.push(mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
-  for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
-  numT = 2; packT = 12; packN = 0;
+  // each next group a little bigger; a linked group clears in fewer rounds than its numbers apart, so it is built a notch larger
+  for (let i = 0, k = NUM_FIELD(); i < n; i += k) {
+    const m = min(k, n - i), l = lvl + i * .35 + (chance(D.elite) ? 2 : 0);
+    numQueue.push(m > 1 ? mgGroup(l * 1.3 + 1, m, ids, mgClocksOn() && chance(.45)).items : [mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids)]);
+  }
+  numGroup(numQueue.shift());
+  numT = 1.2; packT = 12; packN = 0;
 }
 const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.dead) n++; return n; };
-const numsLeft = () => numQueue.length + numsAlive();
+const numsLeft = () => numQueue.reduce((s, q) => s + q.length, 0) + numsAlive();
 function numDirector(dt) {
-  if (numQueue.length && numsAlive() < NUM_FIELD() && (numT -= dt) <= 0) { numT = 2; numMake(numQueue.shift(), rnd(24, W - 24), fieldY(.25 + .45 * random())); sfx('spawn', .8); }
+  if (numQueue.length && !numsAlive() && (numT -= dt) <= 0) { numT = 1.2; numGroup(numQueue.shift()); sfx('spawn', .8); }
   if (!numsLeft() || (packT -= dt) > 0) return;
   let crowd = 0;
   for (const e of foes) if (!e.dead && !e.num && !e.noreq) crowd++;
@@ -68,6 +88,7 @@ function numMove(e, dt) {
   if (e.mod) clockTurn(e, dt);
   e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, e.hw + 2, W - e.hw - 2);
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  if (e.lkT > 0) e.lkT -= dt;
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
@@ -177,6 +198,7 @@ function drawClock(e) {
 function mathArm() { mguns = mgArm(); mshots = []; }
 function mathPress(i) {
   const s = mguns[i];
+  if (smUp()) return smPress(i);
   if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
@@ -206,25 +228,57 @@ function mathStep(dt) {
   }
   prune(mshots);
 }
+// A round lands. On a linked group it is put to every member at once: if one of them refuses, nobody takes it
+// (the ones in the way show the cross and their sum), otherwise all of them change together.
 function numStruck(e, m) {
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod), up = e.mod ? 21 : 12;      // the words go above the bells
-  if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
-    e.nope = .5;
-    popup(e.x, e.y - up, f.txt + ' ×', K.i);
+  const q = m.q, grp = numLinked(e), bad = grp.filter(o => mgApply(o.v, q, o.mod) === null);
+  if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
+  if (bad.length) {                                   // 4 ÷ 3, 2 - 4: nothing happens, and it shows
+    for (const o of bad) { o.nope = .5; popup(o.x, o.y - (o.mod ? 21 : 12), mgFormula(o.v, q, o.mod).txt + ' ×', K.i); }
     for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
     sfx('bad', 1.5, .6);
-    return;
-  }
+  } else for (const o of grp) numTake(o, q);
+  if (smUp()) smShot();
+}
+function numTake(e, q) {
+  const calm = smUp(), up = e.mod ? 21 : 12;          // the words go above the bells
+  const f = calm ? mgFormula(e.v, q, e.mod) : mgHit(e.v0, e.v, q, e.mod);      // the smart round pays at the end, not per number
   popup(e.x, e.y - up, f.txt, numBtnCol(q));
   if (e.mod) clockSet(e, e.v, f.r, q);
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
-  if (f.zero) {
-    e.hp = 0; e.dead = true; NUM_T.kill(e);
-    popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
-    for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  if (f.r !== 0) return;
+  e.hp = 0; e.dead = true;
+  if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
+  NUM_T.kill(e);
+  popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
+  for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+}
+const smUp = () => scrName == 'smart';                // the smart round (late/smart.js) is on: calm rules
+// the chain between linked numbers: beads of light running from one to the next; it flares in the gun's colour when
+// a round goes through all of them and in red when one of them refuses
+function drawLinks() {
+  const seen = {};
+  for (const e of foes) {
+    if (!e.lk || e.dead || seen[e.lk]) continue;
+    seen[e.lk] = 1;
+    const grp = numLinked(e).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < grp.length; i++) {
+      const a = grp[i - 1], b = grp[i], hot = a.lkT > 0, col = hot ? a.lkC : K.o;
+      const dx = b.x - a.x, dy = b.y - a.y, d = hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const x0 = a.x + ux * (a.hw + 2), y0 = a.y + uy * (a.hw + 2), len = d - a.hw - b.hw - 4;
+      if (len < 2) continue;
+      if (hot) { zap(x0, y0, x0 + ux * len, y0 + uy * len, col); continue; }
+      const run = (timeNow * 14) % 6;
+      for (let p = 0; p < len; p += 2) {
+        const lit = ((p - run) % 6 + 6) % 6 < 2, x = round(x0 + ux * p), y = round(y0 + uy * p + sin(p * .35 + timeNow * 3) * 1.2);
+        g.fillStyle = lit ? K['7'] : K.n; g.fillRect(x, y, 1, 1);
+        if (lit) { gg.fillStyle = col; gg.fillRect(x - 1, y - 1, 3, 3); }
+      }
+      for (const [o, sx] of [[a, 1], [b, -1]]) { const cx = round(o.x + sx * ux * (o.hw + 1)), cy = round(o.y + sx * uy * (o.hw + 1)); g.fillStyle = K.o; g.fillRect(cx - 1, cy - 1, 2, 3); glow(cx, cy, 3, K.o, .6); }
+    }
   }
 }
 function drawMath() {
