@@ -19,6 +19,8 @@ const scenes = {
   pause: ["NOID.start(2,9,9);NOID.wave('belt');setTimeout(()=>{paused=true},2500)", 3.2],
   guns: ["NOID.start(0,4,5);NOID.god();NOID.wave('pincer');P.barrels=4;P.bmul=3;P.bmulT=99;P.rmul=3;P.rmulT=99;['bx3','bp2','rx5','arrow','rico','cluster'].forEach((d,i)=>spawnDrop(30+i*24,60,d))", 2.2],
   rico: ["NOID.start(1,4,5);NOID.god();NOID.wave('station');giveWeapon('rico');P.barrels=6", 3.5],
+  clash: ["NOID.start(2,3,5);NOID.god();NOID.wave('clash')", 9],
+  squad: ["NOID.start(2,3,5);NOID.god();window.__nofire=1;NOID.wave('planet')", 5],
   nova: ["NOID.start(0,5,6);NOID.god();NOID.wave('pincer');giveWeapon('nova')", 4.2],
 };
 const t = await open('dist/dev.html', { touch: false, lang, w: +(process.env.VW || 360), h: +(process.env.VH || 640), dsf: +(process.env.DSF || 2) });

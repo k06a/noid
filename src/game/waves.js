@@ -33,11 +33,17 @@ function addWeavers(n) {
 }
 function showBanner(txt, sub, col = K.o, dur = 1.8) { banner = { txt, sub, col, t: 0, dur }; }
 
+// enemies fit to circle a body (no two-slot carriers, no formation-only snipers)
+const squadKinds = () => enemyPool().filter(k => k != 'carrier' && k != 'sniper' && k != 'grav');
+const squadN = n => max(3, round(n * sqrt(D.count) * (1 + roundN * .05)));
 const ARCH = {
   // name: [weight assault, fortress, anomaly, min round, build]
   inv: [6, 1, 2, 1, () => {
     mkFormation(W / 2, 22, fCols(), mkRows(fRows()));
-    if (sector.type == 2 || chance(.4)) mkBody('planet', pick([32, W - 32]), fieldY(.95), rndi(9, 12), { sub: rndi(0, 7) });
+    if (sector.type == 2 || chance(.4)) {
+      const p = mkBody('planet', pick([32, W - 32]), fieldY(.95), rndi(9, 12), { sub: rndi(0, 7) });
+      if (roundN > 1) mkSquad(p, p.r + 12, squadN(3), squadKinds(), rsign() * .9);
+    }
     addWeavers(floor(roundN / 3));
   }],
   pincer: [4, 1, 1, 2, () => {
@@ -67,24 +73,34 @@ const ARCH = {
     mkDyson(W / 2, 44 + 21 + (n - 1) * 12, n);
     addWeavers(1 + floor(roundN / 3) + (W > 260 ? 2 : 0));
   }],
+  // a black hole with a rock belt and a squadron holding orbit just outside its grip
   hole: [2, 1, 5, 1, () => {
-    const h = mkBody('hole', W / 2, fieldY(.72), 6 + min(2, floor(roundN / 4)));
-    mkOrbit(h, 30, 9, .5, { rock: true, flat: .8 });
-    mkFormation(W / 2, 22, fCols(), mkRows(max(2, fRows() - 1)), { maxY: 50 });
+    const h = mkBody('hole', W / 2, fieldY(.72), 6 + min(2, floor(roundN / 4))), sd = rsign();
+    mkOrbit(h, 30, 9, .5 * sd, { rock: true });
+    mkSquad(h, h.r * 6.2 + 8, squadN(5), squadKinds(), -.45 * sd);
+    mkFormation(W / 2, 22, max(4, fCols() - 1), mkRows(max(1, fRows() - 2)), { maxY: 40 });
+    if (roundN > 2 && W > 200) { const p = mkBody('planet', W / 2 + sd * (W / 2 - 22), fieldY(.25), rndi(7, 9), { sub: rndi(0, 7) }); pairOrbit(h, p, sd); }
   }],
+  // two stars circling each other, each with its own escort
   binary: [1, 1, 4, 2, () => {
-    const c = { bx: W / 2, by: fieldY(.62) };
-    const a = mkBody('star', 0, 0, 7, { sub: rndi(0, 3), orb: { c, R: 25, a: 0, w: .5 } });
-    mkBody('star', 0, 0, 6, { sub: rndi(0, 3), orb: { c, R: 25, a: PI, w: .5 } });
-    mkOrbit(a, 15, 5, 1.3, { rock: true });
+    const y = fieldY(.62), a = mkBody('star', W / 2 - 24, y, 7, { sub: rndi(0, 3) }), b = mkBody('star', W / 2 + 24, y, 6, { sub: rndi(0, 3) });
+    pairOrbit(a, b);
+    mkOrbit(a, 15, 5, 1.3 * rsign(), { rock: true });
+    mkSquad(b, 16, squadN(3), squadKinds(), rsign());
     mkFormation(W / 2, 22, fCols(), mkRows(2), { maxY: 40 });
-    addWeavers(2);
+    addWeavers(1);
   }],
+  // a big planet with a belt, a moon on a real orbit and a squadron
   planet: [2, 1, 5, 1, () => {
     const side = rsign(), r = rndi(15, 19);
-    const p = mkBody('planet', W / 2 + side * 36, fieldY(.7), r, { sub: rndi(0, 7), ring: chance(.5) });
-    mkOrbit(p, r + 13, 7 + floor(r / 3), .55 * side, { rock: true });
-    mkFormation(W / 2, 22, max(4, fCols() - 1), mkRows(fRows()), { maxY: 60 });
+    const p = mkBody('planet', W / 2 + side * 30, fieldY(.7), r, { sub: rndi(0, 7), ring: chance(.5) });
+    mkOrbit(p, r + 12, 6 + floor(r / 3), .55 * side, { rock: true });
+    if (roundN > 1) {
+      const m = mkBody('planet', p.bx - side * (r + 30), p.by - 8, rndi(5, 7) + 1, { sub: 7 });
+      pairOrbit(p, m, -side);
+      mkSquad(p, r + 23, squadN(4), squadKinds(), -.5 * side);
+    }
+    mkFormation(W / 2, 22, max(4, fCols() - 1), mkRows(max(1, fRows() - 1)), { maxY: 50 });
   }],
   lens: [1, 3, 4, 2, () => {
     mkBody('hole', W / 2, fieldY(.95), 6);
@@ -92,10 +108,20 @@ const ARCH = {
     addWeavers(1 + floor(roundN / 3));
   }],
   belt: [1, 1, 3, 1, () => {
-    const p = mkBody('planet', W / 2, fieldY(.7), rndi(11, 14), { sub: rndi(0, 7), ring: true });
-    mkOrbit(p, 26, 10, .5, { rock: true });
-    mkOrbit(p, 40, 14, -.35, { rock: true });
+    const p = mkBody('planet', W / 2, fieldY(.7), rndi(11, 14), { sub: rndi(0, 7), ring: true }), sd = rsign();
+    mkOrbit(p, 26, 10, .5 * sd, { rock: true });
+    if (roundN > 1) mkSquad(p, 39, squadN(5), squadKinds(), -.4 * sd); else mkOrbit(p, 40, 14, -.35 * sd, { rock: true });
     mkFormation(W / 2, 22, fCols(), mkRows(2), { maxY: 34 });
+  }],
+  // three worlds thrown at each other: something is going to break
+  clash: [1, 1, 4, 3, () => {
+    const y = fieldY(.6), n = W > 240 ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + rnd(.5), d = min(W / 2 - 26, 46), b = mkBody(chance(.25) ? 'star' : 'planet', W / 2 + cos(a) * d, y + sin(a) * 30, rndi(8, 12), { sub: rndi(0, 3) });
+      b.vx = -cos(a) * rnd(12, 22) - sin(a) * 9; b.vy = -sin(a) * rnd(10, 16) + cos(a) * 9;
+    }
+    mkFormation(W / 2, 22, fCols(), mkRows(max(2, fRows() - 1)), { maxY: 40 });
+    addWeavers(2);
   }],
 };
 function buildWave() {
@@ -120,10 +146,9 @@ function buildWave() {
       break;
     }
   }
-  if (D.holes) { const y = fieldY(.9); mkBody('hole', W / 2, y, 5, { gm: .55 + D.holes * .1, wander: { x: W / 2, y, ax: W / 2 - 30, ay: 16, fx: .23, fy: .37, p: rnd(TAU) } }); }
+  if (D.holes) { const h = mkBody('hole', rnd(30, W - 30), fieldY(.9), 5, { gm: .55 + D.holes * .1 }), v = 12 + D.holes * 2, an = rnd(TAU); h.vx = cos(an) * v; h.vy = sin(an) * v * .6; }      // a rogue hole on the loose
   if (D.flare && !bodies.some(b => b.kind == 'star')) mkBody('star', pick([22, W - 22]), fieldY(.3), 6, { sub: rndi(0, 2) });
   if (D.pulsar) mkBody('star', pick([18, W - 18]), fieldY(.6), 5, { sub: 3 }).pul = 1;
-  if (D.drift) for (const b of bodies) if (!b.orb && !b.wander && b.kind != 'well' && !b.dyson) b.wander = { x: b.bx, y: b.by, ax: 5 * D.drift, ay: 2.5 * D.drift, fx: .31, fy: .47, p: rnd(TAU) };
   reinfLeft = ceil(D.reinf / 2);
   meteorT = 3;
 }

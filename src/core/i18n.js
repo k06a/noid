@@ -30,6 +30,7 @@ const STR = {
   fire: ['FIRE', 'ОГОНЬ'], auto: ['AUTO', 'АВТО'],
   collapse: ['COLLAPSE', 'КОЛЛАПС'], ringDown: ['RING DOWN', 'КОЛЬЦО СБИТО'], ignite: ['IGNITED', 'ПОДЖОГ'],
   reinf: ['REINFORCEMENTS', 'ПОДКРЕПЛЕНИЕ'],
+  snova: ['SUPERNOVA', 'СВЕРХНОВАЯ'], shatter: ['SHATTERED', 'РАЗРУШЕНА'], devoured: ['DEVOURED', 'ПОГЛОЩЕНА'], merger: ['MERGER', 'СЛИЯНИЕ'],
   // weapons
   w_pulse: ['PULSE', 'ИМПУЛЬС'], w_arrow: ['ARROWS', 'СТРЕЛЫ'], w_rocket: ['ROCKETS', 'РАКЕТЫ'], w_swarm: ['SWARM', 'РОЙ РАКЕТ'], w_cluster: ['CLUSTER', 'КАССЕТА'], w_rico: ['RICOCHET', 'РИКОШЕТ'], w_laser: ['LASER', 'ЛАЗЕР'],
   g_bx: ['BARRELS ×', 'СТВОЛЫ ×'], g_bp: ['BARRELS +', 'СТВОЛЫ +'], g_rx: ['FIRE RATE ×', 'ТЕМП ×'], lostBarrel: ['-1 BARREL', '-1 СТВОЛ'],

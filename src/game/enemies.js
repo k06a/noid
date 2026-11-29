@@ -50,7 +50,7 @@ function mkFoe(kind, x, y, o = {}) {
   const e = {
     k: kind, K: k, T: FOE_T, x, y, hw: k.hw, hh: k.hh, r: k.r || 0, hp, max: hp, flash: 0, st: k.free ? 3 : 0, t: rnd(6), ph: rnd(TAU),
     cd: rnd(1.5, 4), cd2: rnd(3, 6.5), form: o.form || null, fx: o.fx || 0, fy: o.fy || 0, vx: 0, vy: 0, sh: 0, elite: false,
-    ghost: false, dead: false, spr: k.s, noreq: !!(k.noreq || o.noreq), aim: 0, beam: 0, bx: 0, ey: 0, cy: o.cy || 60,
+    ghost: false, dead: false, spr: k.s, noreq: !!(k.noreq || o.noreq), aim: 0, beam: 0, bx: 0, ey: 0, cy: o.cy || 60, ob: null, oR: 0, oa: 0, ow: 0, tx: x, ty: y, tt: 0,
   };
   if (!k.noreq && kind != 'mini' && (o.elite === undefined ? chance(D.elite) : o.elite)) {
     e.elite = true; e.sh = 2; e.hp = e.max = ceil(hp * 1.5);
@@ -68,13 +68,21 @@ function mkFormation(cx, y, cols, rows, o = {}) {
   const f = { x: cx, y: y - 300, by: y, ey: 300, lv: 0, dir: rsign(), spd: (o.spd || 11) * D.espd * pow(wideK(), .5), n: 0, total: 0, maxY: o.maxY || H - 150, fireT: rnd(1.5, 3), diveT: rnd(3, 6), members: [], dead: false };
   for (let r = 0; r < rows.length; r++) for (let c = 0; c < cols; c++) {
     if (o.mask && !o.mask(c, r)) continue;
-    const kind = rows[r], w = kind == 'carrier' ? 2 : 1;
+    const kind = rows[r] == 'grav' && c % 4 != 1 ? 'aimer' : rows[r], w = kind == 'carrier' ? 2 : 1;      // a repulsor every fourth slot is plenty
     if (w == 2 && c % 2) continue;
     f.members.push(mkFoe(kind, cx, -40, { form: f, fx: (c - (cols - 1) / 2 + (w - 1) / 2) * sx, fy: r * sy }));
   }
   f.total = f.n = f.members.length;
   formations.push(f);
   return f;
+}
+// a squad circling a planet, a star or a black hole; it travels with its host
+function mkSquad(body, R, n, kinds, w) {
+  for (let i = 0; i < n; i++) {
+    const e = mkFoe(pick(kinds), body.x, body.y - 400);
+    e.st = 4; e.ob = body; e.oR = R; e.oa = i * TAU / n; e.ow = w; e.cd = rnd(2, 6);
+  }
+  body.ext = max(body.ext, R + 6);
 }
 function formStep(f, dt) {
   if (f.ey > 0) f.ey = max(0, f.ey - dt * (50 + f.ey * 2.4));
@@ -133,7 +141,20 @@ function foeStep(e, dt) {
     e.x += (e.vx + sin(e.t * 7) * 22) * dt; e.y += e.vy * dt;
     if ((e.cd -= dt) <= 0 && e.y < H - 100) { e.cd = 1.2 / D.fire; aimShot(e.x, e.y + 4, 80, .08); }
     if (!P.dead && abs(e.x - P.x) < P.w / 2 + e.hw && abs(e.y - py) < 4 + e.hh) { hurtPlayer(15, e.x); e.hp = 0; e.dead = true; FOE_T.kill(e); return; }
-    if (e.y > H - 16) { e.y = -12; e.x = clamp(e.x, 10, W - 10); e.st = 2; }
+    if (e.y > H - 16) { e.y = -12; e.x = clamp(e.x, 10, W - 10); e.st = f ? 2 : 5; e.tt = 0; }
+  } else if (e.st == 4) {                                // circling a celestial body
+    const c = e.ob;
+    if (c.dead || c.leaving) { e.st = chance(.5) ? 1 : 5; e.tt = 0; e.vx = 0; e.vy = -30; e.cd = .8; }
+    else {
+      e.oa += e.ow * dt;
+      e.x = c.x + cos(e.oa) * e.oR; e.y = c.y + sin(e.oa) * e.oR;
+      if ((e.cd -= dt) <= 0 && c.ey <= 0 && e.y > TOPY + 4) { e.cd = rnd(3, 6.5) / D.fire; foeFire(e); }
+    }
+  } else if (e.st == 5) {                                // lost its host or its pack: roam and snipe
+    if ((e.tt -= dt) <= 0) { e.tt = rnd(1.5, 3); e.tx = rnd(14, W - 14); e.ty = rnd(TOPY + 12, fieldY(.8)); }
+    const dx = e.tx - e.x, dy = e.ty - e.y, d = hypot(dx, dy);
+    if (d > 2) { const s = min(d, 46 * D.espd * dt); e.x += dx / d * s; e.y += dy / d * s; }
+    if ((e.cd -= dt) <= 0) { e.cd = rnd(2.2, 4) / D.fire; foeFire(e); }
   } else if (e.st == 2) {                                // fly back to the slot
     const tx = f.x + e.fx, ty = f.y + e.fy, dx = tx - e.x, dy = ty - e.y, d = hypot(dx, dy);
     if (d < 3) e.st = 0; else { const s = min(d, 115 * dt); e.x += dx / d * s; e.y += dy / d * s; }
@@ -155,7 +176,7 @@ function foeStep(e, dt) {
     e.vx += GX * dt * .5; e.vy += GY * dt * .5;
     if (k == 'bomb') e.vy = min(e.vy + 30 * dt, 34);
     e.x += e.vx * dt; e.y += e.vy * dt;
-    if (e.x < -8 || e.x > W + 8) { e.dead = true; return; }
+    if (e.x < -8 || e.x > W + 8 || e.y < TOPY - 40) { e.dead = true; return; }
     if (e.y > py - 5) {
       e.dead = true;
       if (k == 'bomb') bombBlast(e, true);

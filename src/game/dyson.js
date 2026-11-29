@@ -32,6 +32,7 @@ function mkOrbit(c, R, n, w, o = {}) {
     ob.items.push(p); solids.push(p);
   }
   ob.total = ob.alive = ob.items.length;
+  if (c.body) c.ext = max(c.ext, R + 6);              // the system must stay on screen as a whole
   orbits.push(ob);
   return ob;
 }
@@ -55,7 +56,7 @@ function orbitsUnder() {
 
 // a Dyson sphere: a star wrapped in counter-rotating shells of collector panels
 function mkDyson(x, y, nRings, o = {}) {
-  const star = mkBody('star', x, y, o.r || 8, { sub: o.sub === undefined ? rndi(0, 3) : o.sub, ey: o.ey });
+  const star = mkBody('star', x, y, o.r || 8, { sub: o.sub === undefined ? rndi(0, 3) : o.sub, ey: o.ey, free: o.free });
   const grp = { star, orbits: [], total: 0, collapsed: false };
   const sprs = ['panelA', 'panel', 'panelP'];
   for (let i = 0; i < nRings; i++) {

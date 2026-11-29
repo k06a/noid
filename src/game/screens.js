@@ -4,6 +4,7 @@ let paused = false, slowMo = 1, shotTick = 0;
 function worldStep(dt) {
   runTimers(dt);
   directorStep(dt);
+  bodiesPhysics(dt);
   for (const b of bodies) bodyStep(b, dt);
   for (const st of stations) stationStep(st, dt);
   for (const ob of orbits) orbitStep(ob, dt);

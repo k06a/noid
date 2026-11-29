@@ -282,7 +282,7 @@ function bossMaw() {
 // ---- 3: HELIARCH — a caged star: regrowing Dyson shells, flares and aimed solar lances ----
 function bossHeliarch() {
   const hp = bossBaseHp(), n = 3;
-  const grp = mkDyson(W / 2, 44 + 23 + (n - 1) * 12, n, { r: 10, sub: 0 });
+  const grp = mkDyson(W / 2, 44 + 23 + (n - 1) * 12, n, { r: 10, sub: 0, free: false });
   grp.collapsed = true;                                   // these shells never give up on their own
   const star = grp.star;
   star.ghost = true;

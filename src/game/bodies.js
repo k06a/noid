@@ -72,32 +72,186 @@ function renderStar(r, seed, ramp) {
 }
 
 const BODY_T = { kill() { }, draw: drawBody };
+const GBODY = .04;                    // body-to-body gravity
+let PDT = 0;
+
+// radius is the one source of truth: pull, reach and softening follow from it
+function bodyMass(b) {
+  const r = b.r;
+  if (b.kind == 'planet') { b.gm = 1500 * r * r + 1e5; b.range = 52 + r * 2.4; b.soft = r * r * .6; }
+  else if (b.kind == 'star') { b.gm = 2200 * r * r + 15e4; b.range = 62 + r * 2.6; b.soft = r * r * .6; }
+  else if (b.kind == 'hole') { b.gm = 11e4 * r + 2e5; b.range = 70 + r * 6; b.soft = r * r * 2.4; }
+  b.gm *= b.gmK;
+  if (b.noG) b.gm = 0;
+}
 // kind: 'planet' | 'star' | 'hole' | 'nova' (temporary singularity from the weapon)
+// Free bodies (the default) drift, pull on each other, collide, chip into fragments and get eaten by holes.
 function mkBody(kind, x, y, r, o = {}) {
   const b = {
-    kind, x, y: y - 300, bx: x, by: y, r, inv: true, T: BODY_T, body: true,
-    ey: o.ey === undefined ? 300 : o.ey, lv: 0, t: rnd(20), gk: 0, gm: 0, range: 0, soft: 0,
+    kind, x, y: y - 300, bx: x, by: y, r, r0: r, inv: true, T: BODY_T, body: true,
+    ey: o.ey === undefined ? 300 : o.ey, lv: 0, t: rnd(20), gk: 0, gm: 0, range: 0, soft: 0, gmK: o.gm || 1,
     seed: o.seed || rndi(1, 1e6), sub: o.sub || 0, ring: !!o.ring, rt: rnd(-.5, .5),
     orb: o.orb || null, wander: o.wander || null, fl: rnd(4, 8), leaving: false, dead: false, noG: !!o.noG,
+    free: o.free !== false && !o.orb && !o.wander && kind != 'nova',
+    vx: 0, vy: 0, ext: r, spin: rnd(2.2, 5.5) * rsign(), cool: 0, cr: rnd(.2), acT: 0, scars: [],
   };
-  if (kind == 'planet') {
-    b.gm = 1500 * r * r + 1e5; b.range = 52 + r * 2.4; b.soft = r * r * .6;
-    b.img = renderPlanet(r, b.seed, b.sub);
-  } else if (kind == 'star') {
-    b.gm = 2200 * r * r + 15e4; b.range = 62 + r * 2.6; b.soft = r * r * .6;
-    b.img = renderStar(r, b.seed, STAR_TYPES[b.sub]);
-  } else if (kind == 'hole') {
-    b.gm = 11e4 * r + 2e5; b.range = 70 + r * 6; b.soft = r * r * 2.4;
+  const v = rnd(4, 9) * (1 + D.drift * .5), va = rnd(TAU);
+  b.vx = cos(va) * v; b.vy = sin(va) * v * .6;
+  if (kind == 'planet') b.img = renderPlanet(r, b.seed, b.sub);
+  else if (kind == 'star') b.img = renderStar(r, b.seed, STAR_TYPES[b.sub]);
+  else if (kind == 'hole') {
     b.disk = [];
-    for (let i = 0; i < 46; i++) { const R = r * rnd(1.7, 3.4); b.disk.push({ a: rnd(TAU), R, w: 9 / pow(R / r, 1.5) * (.8 + rnd(.4)), c: R < r * 2.1 ? 'o' : R < r * 2.6 ? 'n' : R < r * 3 ? 'm' : 'h' }); }
-  } else {
-    b.gm = 6e5; b.range = 78; b.soft = 60; b.ey = 0; b.y = y;
-  }
-  if (o.gm) b.gm *= o.gm;
-  if (b.noG) b.gm = 0;
+    for (let i = 0; i < 46; i++) { const R = r * rnd(1.7, 3.4); b.disk.push({ a: rnd(TAU), R, w: 9 / pow(R / r, 1.5) * (.8 + rnd(.4)) * sign(b.spin), c: R < r * 2.1 ? 'o' : R < r * 2.6 ? 'n' : R < r * 3 ? 'm' : 'h' }); }
+  } else { b.gm = 6e5; b.range = 78; b.soft = 60; b.ey = 0; b.y = y; }
+  if (kind != 'nova') bodyMass(b);
   bodies.push(b);
   if (kind == 'planet' || kind == 'star') solids.push(b);
   return b;
+}
+// put two bodies on a circular orbit around their common centre
+function pairOrbit(a, c, dir = rsign()) {
+  const dx = c.bx - a.bx, dy = c.by - a.by, d = hypot(dx, dy) || 1, s = a.r + c.r, f = GBODY / (d * d + s * s), M = a.gm + c.gm;
+  const va = sqrt(f * c.gm * d * c.gm / M), vc = sqrt(f * a.gm * d * a.gm / M), tx = -dy / d * dir, ty = dx / d * dir;
+  const ux = rnd(-3, 3), uy = rnd(-2, 2);
+  a.vx = tx * va + ux; a.vy = ty * va + uy; c.vx = -tx * vc + ux; c.vy = -ty * vc + uy;
+}
+
+// ---- n-body step for the free bodies ----
+function bodiesPhysics(dt) {
+  PDT = dt;
+  const n = bodies.length, vmax = 40 + D.drift * 8;
+  for (let i = 0; i < n; i++) {
+    const a = bodies[i];
+    if (a.cool > 0) a.cool -= dt;
+    if (!a.free || a.ey > 0 || a.leaving || a.dead) continue;
+    let ax = 0, ay = 0;
+    for (let j = 0; j < n; j++) {
+      const c = bodies[j];
+      if (j == i || c.dead || !(c.gm > 0) || c.kind == 'nova' || c.ey > 0 || c.leaving || c.off) continue;
+      const dx = c.bx - a.bx, dy = c.by - a.by, d2 = dx * dx + dy * dy, s = a.r + c.r, d = sqrt(d2) + .01, f = GBODY * c.gm / (d2 + s * s);
+      ax += dx / d * f; ay += dy / d * f;
+      if (j > i || !c.free) bodyPair(a, c, dx / d, dy / d, d);
+      if (a.dead) break;
+    }
+    if (a.dead) continue;
+    // soft walls keep the system over the upper field, away from the ship
+    const e = a.ext + 3, x1 = W - e, y0 = TOPY + e, y1 = max(y0 + 8, H - 152 - a.r);
+    if (a.bx < e) ax += (e - a.bx) * 4; else if (a.bx > x1) ax -= (a.bx - x1) * 4;
+    if (a.by < y0) ay += (y0 - a.by) * 4; else if (a.by > y1) ay -= (a.by - y1) * 4;
+    a.vx += ax * dt; a.vy += ay * dt;
+    const sp = hypot(a.vx, a.vy);
+    if (sp > vmax) { a.vx *= vmax / sp; a.vy *= vmax / sp; }
+    a.bx += a.vx * dt; a.by += a.vy * dt;
+  }
+}
+// contact between a and c; (nx,ny) points from a to c
+function bodyPair(a, c, nx, ny, d) {
+  const ha = a.kind == 'hole', hc = c.kind == 'hole';
+  if (ha && hc) { if (d < a.r + c.r + 1) mergeHoles(a, c); return; }
+  if (ha || hc) { accrete(ha ? a : c, ha ? c : a, d); return; }
+  const pen = a.r + c.r - d;
+  if (pen <= 0) return;
+  const M = a.gm + c.gm, ia = c.free ? c.gm / M : 1, ic = 1 - ia;
+  const vn = ((c.free ? c.vx : 0) - a.vx) * nx + ((c.free ? c.vy : 0) - a.vy) * ny;
+  a.bx -= nx * pen * ia; a.by -= ny * pen * ia; c.bx += nx * pen * ic; c.by += ny * pen * ic;
+  if (vn >= 0) return;
+  const j = -1.7 * vn;
+  a.vx -= nx * j * ia; a.vy -= ny * j * ia;
+  if (c.free) { c.vx += nx * j * ic; c.vy += ny * j * ic; }
+  if (-vn > 5 && a.cool <= 0 && c.cool <= 0) {
+    const x = a.bx + nx * a.r, y = a.by + ny * a.r, k = clamp(-vn / 12, .5, 2.5);
+    a.cool = c.cool = 1;
+    boom(x, y, 2.5 + k, '7onmlk'); debris(x, y, 16, 'vutss3', 90);
+    shock(x, y, .4 + k * .3, 170); shake(2 + k * 1.5); flash(.08 + k * .04, [1, .85, .6]);
+    chip(a, k * 1.5 * c.gm / M, x, y); chip(c, k * 1.5 * a.gm / M, x, y);
+  }
+}
+function fragment(x, y, vx, vy, big) {
+  if (foes.length >= 70) return;
+  const m = mkFoe('meteor', x, y);
+  m.vx = vx; m.vy = vy;
+  if (big) { m.spr = 'rockM'; m.r = 5; m.hp = m.max = 4; }
+}
+// a body loses dr of radius at (x,y): rock flies off planets, plasma off stars
+function chip(b, dr, x, y) {
+  if (b.dead || !b.free) return;
+  const an = atan2(y - b.by, x - b.bx);
+  b.r -= dr;
+  if (b.kind == 'star') {
+    for (let i = min(8, 2 + round(dr * 2)); i--;) { const a = an + rnd(-1.1, 1.1), sp = rnd(40, 70); eshot(x, y, cos(a) * sp, sin(a) * sp, 2); }
+    glowFx(x, y, 16, K.n, .4);
+  } else {
+    for (let i = min(6, 1 + round(dr * 1.6)); i--;) { const a = an + rnd(-1.2, 1.2), sp = rnd(22, 60); fragment(x + cos(a) * 3, y + sin(a) * 3, cos(a) * sp + b.vx, sin(a) * sp + b.vy, chance(.3)); }
+    b.scars.push({ a: an, d: rnd(.45, .85), s: rndi(1, 2) });
+    if (b.scars.length > 7) b.scars.shift();
+  }
+  if (b.r < (b.kind == 'star' ? 5.5 : 6)) destroyBody(b); else bodyMass(b);
+}
+function destroyBody(b, quiet) {
+  if (b.dead) return;
+  b.dead = b.ghost = true;
+  const x = b.bx, y = b.by;
+  for (const ob of orbits) if (ob.c == b) for (const p of ob.items) {        // whatever circled it is flung off
+    if (p.dead) continue;
+    if (ob.rock) { p.dead = true; const a = atan2(p.y - y, p.x - x) + PI / 2 * sign(ob.w); fragment(p.x, p.y, cos(a) * 30 + b.vx, sin(a) * 30 + b.vy, p.r > 4); }
+    else later(rnd(.05, .6), () => damage(p, 99, null));
+  }
+  if (quiet) return;
+  if (b.kind == 'star') {                                                     // supernova
+    boom(x, y, 5, '77onmlk'); flash(.55, [1, .95, .8]); shock(x, y, 1.8, 230); shock(x, y, 1, 130); shake(7); aberr(4); zoomPunch(x, y, .12);
+    ringFx(x, y, 4, 190, .6, K['7'], 1); ringFx(x, y, 4, 120, .8, K.n, 1);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; eshot(x + cos(a) * 6, y + sin(a) * 6, cos(a) * 60, sin(a) * 60, 2); }
+    blast(x, y, 55, 6, null);
+    popup(x, y - 14, T('snova'), K.n, 1);
+    if (chance(.5)) { const h = mkBody('hole', x, y, 4.5, { ey: 0 }); h.vx = b.vx; h.vy = b.vy; }
+  } else {
+    boom(x, y, 4, 'vonmlk'); debris(x, y, 36, 'vutss3', 110); shock(x, y, 1.1, 190); shake(5); flash(.18, [1, .8, .6]);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + rnd(.5), sp = rnd(25, 60); fragment(x + cos(a) * 4, y + sin(a) * 4, cos(a) * sp, sin(a) * sp, i % 3 == 0); }
+    popup(x, y - 14, T('shatter'), K.m, 1);
+  }
+}
+// tidal stripping: a body that strays close to a hole is pulled apart, the stream feeds the hole
+function accrete(h, b, d) {
+  if (!b.free) return;
+  const reach = h.r * 3 + b.r + 5;
+  if (d > reach) return;
+  if (d < h.r + b.r * .35) {                                                  // swallowed whole
+    destroyBody(b, true);
+    h.r = min(13, hypot(h.r, b.r * .45));
+    if (h.free) { const M = h.gm + b.gm; h.vx = (h.vx * h.gm + b.vx * b.gm) / M; h.vy = (h.vy * h.gm + b.vy * b.gm) / M; }
+    bodyMass(h);
+    flash(.5, [1, .8, .5]); shock(h.bx, h.by, 1.5, 210); zoomPunch(h.bx, h.by, .1); shake(5); aberr(3);
+    ringFx(h.bx, h.by, b.r + 10, -70, .4, K.n, 1); sfx('boom2', .7); sfx('suck', .5);
+    popup(h.bx, h.by - 18, T('devoured'), K.n, 1);
+    return;
+  }
+  const rate = (1 - d / reach) * 1.3 * PDT, nx = (h.bx - b.bx) / d, ny = (h.by - b.by) / d;
+  b.r -= rate; h.r = min(13, h.r + rate * .1);
+  if (chance(PDT * 45)) {
+    const t = rsign();
+    part(b.bx + nx * b.r + rnd(-2, 2), b.by + ny * b.r + rnd(-2, 2), nx * 30 - ny * 26 * t + b.vx, ny * 30 + nx * 26 * t + b.vy, rnd(.5, 1), b.kind == 'star' ? '7onmlk' : 'vutlk3', chance(.3) ? 2 : 1, 1.6, 0);
+  }
+  if ((b.acT -= PDT) <= 0) { b.acT = .8; sfx('suck', .5, .35); if (b.kind == 'planet') fragment(b.bx + nx * b.r, b.by + ny * b.r, nx * 20 - ny * 30, ny * 20 + nx * 30, false); }
+  if (b.r < 5.5) { destroyBody(b, true); boom(b.bx, b.by, 2.5, '7onmlk'); h.r = min(13, h.r + .6); shock(h.bx, h.by, .7, 150); } else bodyMass(b);
+  bodyMass(h);
+}
+function mergeHoles(a, c) {
+  if (!a.free && c.free) { const t = a; a = c; c = t; }                       // a scripted hole (a boss) always survives
+  if (!c.free && !a.free) return;
+  const keep = c.free ? a : c, gone = c.free ? c : a, M = keep.gm + gone.gm;
+  if (keep.free) {
+    keep.bx = (keep.bx * keep.gm + gone.bx * gone.gm) / M; keep.by = (keep.by * keep.gm + gone.by * gone.gm) / M;
+    keep.vx = (keep.vx * keep.gm + gone.vx * gone.gm) / M; keep.vy = (keep.vy * keep.gm + gone.vy * gone.gm) / M;
+  }
+  keep.r = min(14, hypot(keep.r, gone.r));
+  destroyBody(gone, true);
+  bodyMass(keep);
+  const x = keep.bx, y = keep.by;
+  for (let i = 0; i < 3; i++) later(i * .12, () => shock(x, y, 1.5 - i * .3, 150 + i * 60));
+  zoomPunch(x, y, .2); flash(.6, [.9, .8, 1]); aberr(4.5); shake(7); hitStop = max(hitStop, .1);
+  ringFx(x, y, 4, 200, .6, K['6'], 1);
+  sfx('boom2', .5); sfx('rail', .5);
+  popup(x, y - 20, T('merger'), K['6'], 1);
 }
 
 function bodyStep(b, dt) {
@@ -124,6 +278,21 @@ function bodyStep(b, dt) {
   if (b.y - b.r > H + 40) b.dead = true;
   if (b.kind == 'hole') for (const p of b.disk) p.a += p.w * dt;
   if (b.kind == 'nova') novaStep(b, dt);
+  // a moving world grinds down whatever it runs into; a hole simply eats it
+  if (b.free && b.ey <= 0 && !b.leaving && (b.cr -= dt) <= 0) {
+    b.cr = .22;
+    const hole = b.kind == 'hole';
+    for (let i = 0; i < solids.length; i++) {
+      const s = solids[i];
+      if (s.body || s.dead || s.ghost || s.inv || s.ob == b || (s.orb && s.orb.c == b)) continue;
+      const dx = s.x - b.x, dy = s.y - b.y, rr = b.r + (s.r || min(s.hw, s.hh)) * .8 + (hole ? 2 : 0);
+      if (dx * dx + dy * dy > rr * rr) continue;
+      if (hole) {
+        for (let k = 0; k < 5; k++) part(s.x + rnd(-3, 3), s.y + rnd(-3, 3), -dx * 2 + rnd(-20, 20), -dy * 2 + rnd(-20, 20), rnd(.3, .6), '7onm', 1, 1.5, 0);
+        damage(s, s.hp > 50 ? 3 : 99, null); sfx('suck', 1.5, .3);
+      } else { damage(s, 2, null); sparks(s.x, s.y, 4, 'vuts', 50, .3); }
+    }
+  }
   // solar storm: stars spit rings of plasma
   const fl = b.pul ? D.pulsar + 1 : D.flare;
   if (b.kind == 'star' && fl && !b.leaving && b.ey <= 0) {
@@ -149,7 +318,7 @@ function bodiesUnder() {
     for (let i = 0; i < 3; i++) {
       const k = (b.t * .2 + i / 3) % 1, rr = b.range * (1 - k * .82);
       if (rr < b.r + 3) continue;
-      dots(b.x, b.y, rr, K[k < .3 ? '3' : k < .75 ? '4' : '5'], floor(rr * 1.3), b.t * .15 + i);
+      dots(b.x, b.y, rr, K[k < .3 ? '3' : k < .75 ? '4' : '5'], floor(rr * 1.3), b.t * .15 * sign(b.spin || 1) + i);
     }
   }
 }
@@ -167,23 +336,27 @@ function drawRingArc(b, front) {
 function drawBody(b) {
   if (b.kind == 'well') return;
   const x = round(b.x), y = round(b.y), r = b.r;
-  if (b.kind == 'planet') {
-    const im = b.img, f = floor(b.t * 3.2) % im.NF;
+  if (b.kind == 'planet' || b.kind == 'star') {
+    // every world turns at its own speed and in its own direction; a chipped one is drawn smaller
+    const im = b.img, f = ((floor(b.t * b.spin * (b.kind == 'star' ? 1.8 : 1)) % im.NF) + im.NF) % im.NF;
+    const hs = round((im.S - 1) / 2 * r / b.r0);
     if (b.ring) drawRingArc(b, false);
-    g.drawImage(im.c, f * im.S, 0, im.S, im.S, x - r, y - r, im.S, im.S);
+    g.drawImage(im.c, f * im.S, 0, im.S, im.S, x - hs, y - hs, hs * 2 + 1, hs * 2 + 1);
     if (b.ring) drawRingArc(b, true);
-    if (b.sub == 4) glow(x, y, r, K.l, .25);
-  } else if (b.kind == 'star') {
-    const im = b.img, f = floor(b.t * 7) % im.NF, hs = (im.S - 1) / 2;
-    g.drawImage(im.c, f * im.S, 0, im.S, im.S, x - hs, y - hs, im.S, im.S);
-    const gc = K[STAR_GLOW[b.sub]];
-    glow(x, y, r + 6 + sin(b.t * 6), gc, .3);
-    if (b.warn) { glow(x, y, r + 12, K.n, .6); circ(x, y, r + 5 + (b.t * 30) % 5, K.n); }
+    for (const sc of b.scars) {             // molten wounds where rock was torn away
+      const sx = round(x + cos(sc.a) * sc.d * r), sy = round(y + sin(sc.a) * sc.d * r);
+      g.fillStyle = K.k; g.fillRect(sx - sc.s, sy - sc.s, sc.s * 2 + 1, sc.s * 2 + 1);
+      g.fillStyle = K[floor(b.t * 3 + sc.a) % 2 ? 'm' : 'l']; g.fillRect(sx - sc.s + 1, sy - sc.s + 1, sc.s, sc.s);
+    }
+    if (b.kind == 'star') {
+      glow(x, y, r + 6 + sin(b.t * 6), K[STAR_GLOW[b.sub]], .3);
+      if (b.warn) { glow(x, y, r + 12, K.n, .6); circ(x, y, r + 5 + (b.t * 30) % 5, K.n); }
+    } else if (b.sub == 4 || b.scars.length) glow(x, y, r, K.l, .25);
   } else {
     // black hole / singularity: accretion disk here, the hole itself is bent space in the shader
-    const tilt = b.kind == 'hole' ? .34 : .5;
+    const tilt = b.kind == 'hole' ? .34 : .5, ds = r / b.r0;
     if (b.disk) for (const p of b.disk) {
-      const X = cos(p.a) * p.R, Y = sin(p.a) * p.R * tilt;
+      const X = cos(p.a) * p.R * ds, Y = sin(p.a) * p.R * tilt * ds;
       g.fillStyle = K[p.c];
       g.fillRect(round(x + X * .94 - Y * .34), round(y + X * .34 + Y * .94), 1, 1);
     }

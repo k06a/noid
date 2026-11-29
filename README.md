@@ -12,7 +12,9 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
 - Black holes catch what flies past: bullets circle them, the ball swings round and peels away, and a dead-centre
   hit tunnels straight through and comes out faster.
 - Space stations are built from modules: cut a module off from every reactor and it breaks away and blows.
-- Dyson spheres, asteroid belts, ringed planets, binary stars, black holes with real lensing.
+- Dyson spheres, asteroid belts, ringed planets, binary stars, black holes with real lensing. The sky is alive:
+  bodies pull on each other, orbit, collide and chip into fragments; stars go supernova; black holes strip
+  matter off whatever strays close, swallow it and merge. Squadrons hold orbit around all of them.
 - Endless rounds: 3 generated waves, then a boss. Before each round pick 1 of 3 sectors
   (Assault / Fortress / Anomaly) from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 
