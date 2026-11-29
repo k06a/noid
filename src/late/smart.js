@@ -93,8 +93,8 @@ SCR.smart = {
     popsDraw();
     const bw = max(textW(T('skip')), textW(T('retry'))) + 10;
     if (!sm.st) {
-      if (button(3, 14, bw, 13, T('skip'), K.u)) return smDone();
-      if (button(W - 3 - bw, 14, bw, 13, T('retry'), K.e) && sm.hits) { sm.tries++; smReset(); }
+      if (btn(UI.M, 14, bw, T('skip'), B_QUIET, { h: UI.HS })) return smDone();
+      if (btn(W - UI.M - bw, 14, bw, T('retry'), B_PLAIN, { h: UI.HS, off: !sm.hits }) && sm.hits) { sm.tries++; smReset(); }
       return;
     }
     if (sm.t < .7) return;
@@ -107,12 +107,12 @@ SCR.smart = {
       textS(T('smWin'), W / 2, y + 8, K.b, 1, 2);
       for (let i = 0; i < 3; i++) text('★', W / 2 - 16 + i * 16, y + 30, K[i < p.stars && sm.t > .9 + i * .25 ? 'n' : '3'], 1, 2);
       text('+' + p.coins + ' ¤   +' + p.pts, W / 2, y + 52, K.o, 1);
-      if (button((W - 96) / 2, y + 68, 96, 16, T('next'), K.b, inp.enter)) smDone();
+      if (btn(x + UI.M, y + 68, pw2 - 2 * UI.M, T('next'), B_MAIN, { hot: inp.enter })) smDone();
     } else {
       textS(T('smOut'), W / 2, y + 10, K.i, 1);
       text(T('smFree'), W / 2, y + 26, K.u, 1);
-      if (button((W - 96) / 2, y + 44, 96, 16, T('retry'), K.b, inp.enter)) { sm.tries++; smReset(); }
-      else if (button((W - 96) / 2, y + 66, 96, 16, T('skip'), K.u)) smDone();
+      if (btn(x + UI.M, y + 46, pw2 - 2 * UI.M, T('retry'), B_MAIN, { hot: inp.enter })) { sm.tries++; smReset(); }
+      else if (btn(x + UI.M, y + 46 + UI.H + UI.G, pw2 - 2 * UI.M, T('skip'), B_QUIET)) smDone();
     }
   },
 };

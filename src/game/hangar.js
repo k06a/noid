@@ -153,7 +153,7 @@ SCR.hangar = {
   draw() {
     bgDraw();
     dim(.4);
-    const cw = 172, ox = round((W - cw) / 2), top = 87, bot = H - 37, si = hg.ship, sh = SHIPS[si], open = shipOpen(si);
+    const cw = UI.W, ox = uiX(), top = 87, by2 = uiFoot(), bot = by2 - UI.G - 13, si = hg.ship, sh = SHIPS[si], open = shipOpen(si);
     const colX = k => ox + 28 + k * 24 + 12;              // centre of stat column k
     const cols = (y, vals, col) => vals.forEach((v, k) => { if (v !== '') text(v, colX(k), y, col, 1); else { g.fillStyle = K['3']; g.fillRect(colX(k) - 1, y + 3, 2, 1); } });
     const say = k => { hg.gk = k; hg.gm = 1.4; sfx('bad', 1.3, .5); };
@@ -227,7 +227,7 @@ SCR.hangar = {
     {
       const nm = store.get('name', '') || T('pilot') + ' ' + (slot + 1), bw = textW(T('rename')) + 10;
       hg.ren = [ox + cw - bw / 2, y + 6];
-      if (seen(13)) { text(T('pilot'), ox + 2, y + 3, K['5']); text(nm, ox + 6 + textW(T('pilot')), y + 3, K[sh.c]); panel(ox + cw - bw, y, bw, 13, K.e, K['1']); text(T('rename'), ox + cw - bw / 2, y + 3, K.e, 1); }
+      if (seen(13)) { text(T('pilot'), ox + 2, y + 3, K['5']); text(nm, ox + 6 + textW(T('pilot')), y + 3, K[sh.c]); text(T('rename'), ox + cw - bw / 2, y + 3, btnFrame(ox + cw - bw, y, bw, UI.HS, B_PLAIN), 1); }
       if (tp && tapped(ox + cw - bw, y, bw, 13)) { sfx('click'); g.restore(); setScreen('rename'); return; }
       y += 17;
     }
@@ -293,7 +293,7 @@ SCR.hangar = {
       const h = 21, on = i < N;
       if (aMove) place('a', a.id, h);
       if (seen(h)) { if (d && d.sec == 'a' && d.id == a.id) hole(y, h); else artRow(a, y, on, aMove); }
-      if (tp && !on && tapped(ox + cw - 15, y, 15, 12)) {
+      if (tp && !on && tapped(ox + cw - UI.T, y, UI.T, h)) {
         if (hg.sure != a.id) { hg.sure = a.id; sfx('tick'); }
         else { arts.splice(arts.indexOf(a), 1); hg.sure = 0; saveMeta(); sfx('brk'); }
       } else if (tp && tapped(ox, y, cw, h)) {
@@ -330,13 +330,12 @@ SCR.hangar = {
       g.fillStyle = K['5']; g.fillRect(ox + cw + 1, round(by), 2, round(bh));
     }
     // ---- what the run starts with: the chosen ship plus everything it takes, in the same columns ----
-    const st = loadoutStats(si), fy = H - 34;
+    const st = loadoutStats(si), fy = bot + 3;
     g.fillStyle = K['3']; g.fillRect(ox, fy - 2, cw, 1);
     if (hg.gm > 0) text(T(hg.gk), W / 2, fy + 1, K.i, 1);
     else { text('=', ox + 11, fy + 1, K.o); cols(fy + 1, [fmtMul(st.rate), fmtMul(st.dmg), fmtMul(st.rad), st.hull, fmtMul(st.luck), min(MAX_PERM_BARRELS, st.brl)], K.o); }
-    const by2 = H - 19;
-    if (button(ox, by2, 56, 15, T('back'), K.e, inp.pause)) { setScreen('title'); return; }
-    if (open) { if (button(ox + 60, by2, cw - 60, 15, T('startBtn') + (RTL ? ' ◄' : ' ►'), K.b, inp.enter)) { meta.ship = si; saveMeta(); startRun(); } }
-    else text(T('locked') + sh.need, ox + 60 + (cw - 60) / 2, by2 + 4, K.i, 1);
+    const r = footBar([T('back'), inp.pause], [open ? T('startBtn') + (RTL ? ' ◄' : ' ►') : T('locked') + sh.need, open && inp.enter, B_MAIN, !open]);
+    if (r == 'back') { setScreen('title'); return; }
+    if (r == 'go' && open) { meta.ship = si; saveMeta(); startRun(); }
   },
 };
