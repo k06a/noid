@@ -72,12 +72,16 @@ if (DEV) {
   }
 }
 
+const assets = path.join(root, 'assets');
+const home = (pkg.homepage || '').replace(/\/?$/, '/');
+html = html.replaceAll('__FAVICON__', fs.readFileSync(path.join(assets, 'favicon.png')).toString('base64')).replaceAll('__HOME__', home);
 html = html.replace('/*BOOT*/', () => boot).replace('<!--CHUNKS-->', () => scripts).replaceAll('__VERSION__', version);
 if (!DEV) html = html.replace(/\n\s*/g, '\n').replace(/>\n</g, '><');
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', DEV ? 'dev.html' : 'index.html');
 fs.writeFileSync(out, html);
+for (const f of ['icon-180.png', 'icon-512.png', 'preview.png']) fs.copyFileSync(path.join(assets, f), path.join(root, 'dist', f));
 
 const kb = n => (n / 1024).toFixed(1).padStart(7) + ' kB';
 console.log(`NOID ${version} -> ${path.relative(root, out)}`);

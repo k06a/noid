@@ -1,7 +1,8 @@
 {
   "name": "noid",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
+  "homepage": "https://k06a.github.io/noid/",
   "description": "NOID — gravity brick-breaker with invaders, Dyson spheres and black holes. Single-file browser game.",
   "type": "module",
   "scripts": {

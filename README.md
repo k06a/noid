@@ -42,6 +42,7 @@ npm ci
 npm run build      # dist/index.html — the whole game in one file
 npm run dev        # dist/dev.html   — readable, unminified
 npm test           # headless-Chrome smoke test of the packed build
+node tools/assets.mjs   # regenerate favicon, icons and the link preview (assets/) from the game itself
 ```
 
 The packer (`tools/build.mjs`) lays the file out in order of use so the game starts before the
