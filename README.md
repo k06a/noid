@@ -76,6 +76,10 @@
   cuts every ship on those orbits before it sinks in; aimed a little wider, it slingshots off sideways instead.
 - **A living sky.** Bodies orbit each other, collide and chip into fragments, stars go supernova, black holes strip
   matter off whatever strays close, swallow it and merge. Squadrons hold orbit around all of them.
+- **A puzzle for a second chance.** Lose the last life and the world freezes on a picture puzzle: count the
+  invaders, name the lit part of a pie, read a number line or a clock, balance a scale, finish a pattern or a mirror
+  image, count cubes in a pile. Tap the right answer for two more lives. There are 32 kinds across ten levels, and the
+  level follows the player: quick right answers raise it, misses lower it. `node tools/puzzles.mjs` checks them all.
 - **Things to break.** Space stations built from modules — cut a module off from every reactor and it drifts away
   and blows; Dyson spheres with counter-rotating shells; asteroid belts; 18 kinds of invaders (divers, snipers,
   shield projectors, healers, rams, bonus thieves…).

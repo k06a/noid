@@ -38,6 +38,7 @@ function dim(a = .72) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0
 SCR.play = {
   enter() { paused = scrName == 'play' && notesArg && notesArg.back == 'play' ? true : false; notesArg = null; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },
   frame(dt) {
+    if (pzUp()) { gameSpeed = 1; pzFrame(dt); return; }
     if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
     if (!P.dead && typeof fpEnter == 'function' && (tapped(W - 40, 0, 20, 13) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
@@ -59,7 +60,7 @@ SCR.play = {
     beamFrame(gdt);
     windFx(dt);
   },
-  update(dt) { if (!paused) worldStep(dt); },
+  update(dt) { if (!paused && !pzUp()) worldStep(dt); },
   draw(dt) {
     drawWorld();
     drawHud();
@@ -78,6 +79,7 @@ SCR.play = {
       text(sector.id + '  ' + T(TYPE_KEY[sector.type]), W / 2, y + 66 + uy, K[TYPE_COL[sector.type]], 1);
       sector.mods.forEach(([mi, t], j) => text(modName(mi, t), W / 2, y + 77 + uy + j * 9, K.u, 1));
     }
+    if (pzUp()) pzDraw();
   },
 };
 

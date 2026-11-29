@@ -92,7 +92,7 @@ function drawNum(e) {
 function mathArm() { mguns = mgArm(); mshots = []; }
 function mathPress(i, side) {
   const s = mguns[i];
-  if (!s || scrName != 'play' || paused || P.dead) return;
+  if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
   if (side !== undefined && side != mgHand) { mgHand = side; store.set('hand', side); }
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
