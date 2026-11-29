@@ -184,8 +184,8 @@ function eqBuild(depth, ids, x) {
   return L;
 }
 function eqState(e, depth, ids, boss, loot = eqLoot(!!boss), L = eqBuild(depth, ids, loot.x)) {
-  e.eq = { L, R: [eqVal(L, loot.x), 1], x: loot.x, prize: loot.id, fam: loot.fam, atom: loot.id == 'life' ? '♥' : loot.fam ? GUN_SIGN[loot.fam] : '★', op: null,
-    ids, boss, depth: L.length, br: 0, ghost: 0, gk: 0, gw: 0, gh: 0, warn: 0, lay: null };
+  e.eq = { L, R: [eqVal(L, loot.x), 1], x: loot.x, prize: loot.id, fam: loot.fam, atom: loot.id == 'life' ? '♥' : loot.fam ? 'X' : '★', op: null,
+    ids, boss, depth: L.length, br: 0, grow: 0, ghost: 0, gk: 0, gw: 0, gh: 0, warn: 0, lay: null };
   eqLay(e);
   return e.eq;
 }
@@ -213,10 +213,15 @@ function eqIcon(q, x, y, k = 1) {
   if (id == 'life') { text('♥', x - 5 * k + .5, y - 7 * k + 1, K[floor(timeNow * 3) % 2 ? 'i' : 'j'], 0, 2 * k); glow(x, y, 6 * k, K.i, .7); return; }
   const u = DROPS[id], bl = floor(timeNow * 5) % 2;
   g.save(); g.translate(x, y); g.scale(k, k);
-  if (q.fam) { const c = K[GUN_COL[q.fam]]; panel(-6, -6, 13, 12, bl ? K['7'] : c, K['1']); text(GUN_SIGN[q.fam], .5, -4, bl ? K.o : c, 1); }      // the plate without its number
+  if (q.fam) gunPlate(q.fam, 0, 0, null, bl);      // the plate without its number
   else { spr(u.c == 'w' ? 'chipW' : 'chipU', 0, 0, bl); spr('i_' + id, 0, 0); }
   g.restore();
   glow(x, y, 6 * k, K[q.fam ? GUN_COL[q.fam] : u.c == 'w' ? 'l' : '9'], .6);
+}
+// one round bracket, drawn as an arc h pixels tall each way: sd -1 opens to the right, like '('
+function eqParen(x, y, h, sd, c, th = 1) {
+  g.fillStyle = c;
+  for (let i = -h; i <= h; i++) { const u = i / (h + .5); g.fillRect(x + sd * round(h * .45 * (1 - u * u)) - (sd > 0 ? th : 0), y + i, th, 1); }
 }
 function eqFrame(x, y, w, h, c, thick) {
   g.fillStyle = c;
@@ -237,9 +242,12 @@ function drawEq(e) {
   // a frame that has just come off flies past us, outwards
   if (q.ghost > 0) { const p = 1 - q.ghost / .35, d = round(p * 16); g.globalAlpha = 1 - p; eqFrame(cx + q.gx, y, q.gw + d, q.gh + d, K[EQ_COL[q.gk]], big); g.globalAlpha = 1; }
   // one frame per layer round the left side, outermost last: that one burns, the rest wait in the dark
+  const gr = q.grow > 0 ? q.grow / .7 : 0, gc = K[floor(e.t * 14) % 2 ? 'i' : '7'];
   for (let i = 0; i < n; i++) {
-    const out = i == top, w = lay.iw + 3 * (i + 1), h = lay.ih + 3 * (i + 1), c = out ? (e.ok > 0 ? K['7'] : lc(i)) : lc(i, 1);
+    const out = i == top, w = lay.iw + 3 * (i + 1), h = lay.ih + 3 * (i + 1), c = out ? (gr ? gc : e.ok > 0 ? K['7'] : lc(i)) : lc(i, 1);
     eqFrame(x, y, w, h, c, out && big);
+    // a layer that has just been written on closes in from outside, red and white: the opposite of one flying off
+    if (out && gr > .45) { const d = round((gr - .45) / .55 * 14); g.globalAlpha = 1.45 - gr; eqFrame(x, y, w + d, h + d, gc, big); g.globalAlpha = 1; }
     if (out) glowRect(x - w, y - h, 2 * w, 2 * h, c, .25 + pul * .3 + (q.warn > 0 ? .4 : 0));
   }
   if (!n) eqFrame(x, y, fw, fh, K['7']);
@@ -248,33 +256,27 @@ function drawEq(e) {
   let tx = x0;
   for (const [t, i] of lay.segs) {
     if (i < 0) { eqIcon(q, tx + round(lay.slot / 2) - sc, y + round(sin(e.t * 2.4) * (big ? 1.5 : 1)), lay.k); tx += lay.slot; continue; }
-    text(t, tx, ly, i == top ? (e.ok > 0 ? K['7'] : col) : L[i] && L[i].v && blink ? K.i : K.u, 0, sc);
+    text(t, tx, ly, i == top ? (gr ? gc : e.ok > 0 ? K['7'] : col) : L[i] && L[i].v && blink ? K.i : K.u, 0, sc);
     tx += (textW(t) + 1) * sc;
   }
   // the right side: '= 26'. It takes every round too, and flashes when it does
   text(lay.rt, cx + lay.rx, ly, e.ok > 0 ? K['7'] : K.o, 0, sc);
   // the round that has just landed, written under both sides at once
   if (q.op && q.op.t > 0) {
-    const p = 1 - q.op.t / .8, oy = y + fh + (big ? 24 : 4) + round(p * 6), os = big ? 2 : 1;
+    const p = 1 - q.op.t / .8, oy = y + fh + (big ? 6 : 4) + round(p * 6), os = big ? 2 : 1;
     g.globalAlpha = min(1, q.op.t * 4);
     text(q.op.txt, x, oy, q.op.c, 1, os); text(q.op.txt, cx + lay.rx + lay.rw / 2 + 2 * sc, oy, q.op.c, 1, os);
     g.globalAlpha = 1;
   }
-  // bare brackets, nothing left to hold them: they stand for a moment, then fly apart
+  // bare brackets, nothing left to hold them: round like the ones in the formula, they leave at once, shrinking and
+  // fading as they go, so that a still frame cannot show them as one more layer
   if (q.br > 0) {
-    const p = clamp(1 - q.br / .4, 0, 1), bs = sc + 1, off = round(p * 10 * sc), up = round(p * (2 - p) * 13 * sc), bc = K[floor(e.t * 16) % 2 ? '7' : EQ_COL[q.gk]];
-    const by = y - floor(7 * bs / 2) - up;
-    g.globalAlpha = p < .7 ? 1 : 1 - (p - .7) / .3;
-    textS('(', max(2, x - fw - 4 * bs - off), by, bc, 0, bs); textS(')', min(W - 2 - 3 * bs, x + fw + 2 + off), by, bc, 0, bs);
+    const p = clamp(1 - q.br / .5, 0, 1), ez = p * (2 - p), hh = max(2, round((1 - .65 * ez) * 4.5 * sc)), off = round(ez * 16 * sc), up = round(ez * 9 * sc);
+    g.globalAlpha = (1 - p) * (1 - p) * .9;
+    for (const sd of [-1, 1]) eqParen(x + sd * (fw + 2 * sc + off), y - up, hh, sd, K[EQ_COL[q.gk]], sc > 1 && p < .5 ? 2 : 1);
     g.globalAlpha = 1;
-    if (p > 0 && p < 1) for (const sd of [-1, 1]) if (chance(.7)) part(x + sd * (fw + off + 3), by + 7, sd * rnd(10, 40), rnd(10, 50), .3, '7' + EQ_COL[q.gk], 1);
+    if (p > 0 && p < .6) for (const sd of [-1, 1]) if (chance(.5)) part(x + sd * (fw + off), y - up, sd * rnd(10, 40), rnd(10, 50), .3, '7' + EQ_COL[q.gk], 1);
   }
-  if (!n || !big) return;
-  // the tag of the outermost layer: this is what stands in the way right now
-  const tag = eqTag(L[top]), tw = textW(tag) * 2 + 7, ty = y + fh + 2;
-  panel(x - ceil(tw / 2), ty, tw, 19, e.ok > 0 ? K['7'] : col, K['1']);
-  text(tag, x + .5, ty + 3, e.ok > 0 ? K['7'] : col, 1, 2);
-  g.fillStyle = col; g.fillRect(x - 1, ty - 2, 2, 2);
 }
 const EQ_T = { kill() { }, draw: drawEq };
 
@@ -292,6 +294,7 @@ function eqStep(e, dt) {
   const q = e.eq, n0 = q.L.length;
   if (q.br > 0) q.br -= dt;
   if (q.ghost > 0) q.ghost -= dt;
+  if (q.grow > 0) q.grow -= dt;
   if (q.op) q.op.t -= dt;
   const l = eqTick(q.L, dt, q.R);
   if (l) {
@@ -316,9 +319,9 @@ function eqStruck(e, m) {
   q.op = { txt: mgLabel(g0), c, t: .8 };
   if (off && n1 < n0) {                               // a layer is gone: its frame bursts and we move in
     eqBurst(e, k0, e.x + x0, w0, h0); q.ghost = .35; q.gk = k0; q.gx = x0; q.gw = w0; q.gh = h0;
-    if (had) q.br = .65;
+    if (had) q.br = .5;
     sfx('clear', 1.3 + .08 * max(0, q.depth - n1), .7); if (q.boss) shake(1.5);
-  } else if (c1 > c0) { ringFx(e.x + q.lay.lx, e.y, w0 + 16, -60, .25, K[EQ_COL[eqKind(L[n1 - 1])]], 1); sfx('zap'); }      // it grew
+  } else if (c1 > c0) { q.grow = .7; ringFx(e.x + q.lay.lx, e.y, w0 + 16, -60, .25, K[EQ_COL[eqKind(L[n1 - 1])]], 1); sfx('zap'); }      // it grew
   else { ringFx(e.x + q.lay.lx, e.y, 3, 50, .2, c); sfx('pick', 1.2, .6); }
   if (!n1) eqFree(e);
 }

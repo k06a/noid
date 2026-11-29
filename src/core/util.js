@@ -59,10 +59,10 @@ const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 
 // ---- storage ----
 // Three keys make up a player's profile (what the hangar holds, the best score, the pilot's name) and exist once per
-// save slot. Everything else (sound, language, where the cross sits, the top ten) belongs to the device.
+// save slot. A slot exists only while it holds a profile: NEW GAME makes one, deleting it leaves no trace. Everything else (sound, language, where the cross sits, the top ten) belongs to the device.
 // Slot 0 keeps the plain key names the game has always used, so a profile saved before slots existed IS slot 0:
 // nothing is ever moved or copied, and there is no migration that could be interrupted half way.
-const SLOTS = 3, SLOT_KEYS = ['meta', 'best', 'name'];
+const SLOTS = 5, SLOT_KEYS = ['meta', 'best', 'name'];
 let slot = 0;
 const store = {
   key(k, s = slot) { return 'noid_' + (s && SLOT_KEYS.includes(k) ? 's' + s + '_' : '') + k; },
