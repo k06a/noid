@@ -44,7 +44,7 @@ function drawHud() {
   fireButton(15, H - 13, fire); fireButton(W - 15, H - 13, fire);
   fireBtns = [{ x: 15, y: H - 13, r: 20 }, { x: W - 15, y: H - 13, r: 20 }];
   // hull
-  const hx = 32, hw = W - 64, fr = P.hp / P.max;
+  const hx = max(32, round(W / 2) - 120), hw = W - 2 * hx, fr = P.hp / P.max;
   const low = fr < .3 && floor(timeNow * 6) % 2;
   spr('i_repair', hx + 3, by + 6);
   bar(hx + 9, by + 4, hw - 9, 4, fr, K[low ? '7' : fr > .5 ? 'b' : fr > .25 ? 'n' : 'i']);

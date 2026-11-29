@@ -1,8 +1,8 @@
 // ---------- deep-space backdrop: parallax stars + per-sector dithered nebula ----------
 const bgStars = [];
 let bgWarp = 0, bgWarpT = 0, bgScroll = 0, nebCv = null;
-const NEB_H = 360, NEB_W = MAXW / 2, NEB_HH = NEB_H / 2;   // rendered at half size, drawn 2x
-for (let i = 0; i < 190; i++)
+const NEB_H = 360, NEB_TW = 400, NEB_W = NEB_TW / 2, NEB_HH = NEB_H / 2;   // one tile, rendered at half size and drawn 2x
+for (let i = 0; i < 520; i++)
   bgStars.push({ fx: random(), y: rnd(MAXH), z: pick([.2, .2, .2, .45, .45, 1]), c: pick(['t', 't', 'u', '6', 'f', 'v', 'e', 'j']), tw: rnd(TAU), big: chance(.04) });
 
 const speedLines = [];
@@ -27,29 +27,35 @@ function bgNebula(seed) {
   }
   c.putImageData(img, 0, 0);
 }
+const starCount = () => clamp(round(W * H / 440), 120, bgStars.length);      // same density on a phone and on an ultrawide
 function bgUpdate(dt) {
   bgWarp += (bgWarpT - bgWarp) * min(1, dt * 3);
   bgScroll += dt * (5 + bgWarp * 260);
   const sp = 9 + bgWarp * 520;
-  const f = fxs.fov, tn = fxs.turn * f;
-  for (const s of bgStars) {
+  const f = fxs.fov, tn = fxs.turn * f, ns = starCount();
+  for (let i = 0; i < ns; i++) {
+    const s = bgStars[i];
     s.y += s.z * sp * dt; s.tw += dt * 3;
     if (tn) { s.fx -= tn * s.z * .5 * dt; if (s.fx < 0) s.fx += 1; else if (s.fx >= 1) s.fx -= 1; }
     if (s.y > H + 3) { s.y -= H + 6; s.fx = random(); }
   }
   if (f > .03) for (const l of speedLines) {
     l.r += (26 + l.r * 2.8) * l.z * f * 1.6 * dt;
-    if (l.r > 300) { l.r = rnd(3, 24); l.a = rnd(TAU); }
+    if (l.r > hypot(W, H) * .55 + 20) { l.r = rnd(3, 24); l.a = rnd(TAU); }
   }
 }
 function bgDraw() {
   g.fillStyle = K['0']; g.fillRect(0, 0, W, H);
   if (nebCv) {
     const o = floor(bgScroll) % NEB_H;
-    for (let y = o - NEB_H; y < H; y += NEB_H) g.drawImage(nebCv, 0, y, MAXW, NEB_H);
+    // tiles down the screen; across it every other tile is mirrored, so there is no seam at any width
+    for (let x = 0, k = 0; x < W; x += NEB_TW, k++) for (let y = o - NEB_H; y < H; y += NEB_H) {
+      if (k & 1) { g.save(); g.translate(x + NEB_TW, 0); g.scale(-1, 1); g.drawImage(nebCv, 0, y, NEB_TW, NEB_H); g.restore(); }
+      else g.drawImage(nebCv, x, y, NEB_TW, NEB_H);
+    }
   }
-  for (const s of bgStars) {
-    const x = s.fx * W | 0, y = s.y | 0;
+  for (let i = 0, ns = starCount(); i < ns; i++) {
+    const s = bgStars[i], x = s.fx * W | 0, y = s.y | 0;
     if (bgWarp > .03) {
       const len = 1 + ceil(s.z * bgWarp * 26), c = K[s.z < .3 ? '4' : s.c];
       if (abs(fxs.turn) > .06) line(x, y, x + fxs.turn * len * .7, y + len, c);     // streaks lean into the turn

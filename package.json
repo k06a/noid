@@ -1,6 +1,6 @@
 {
   "name": "noid",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "NOID — gravity brick-breaker with invaders, Dyson spheres and black holes. Single-file browser game.",
   "type": "module",

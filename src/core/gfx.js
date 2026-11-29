@@ -1,7 +1,8 @@
 // ---------- canvases, palette, sprite atlas, pixel primitives ----------
-// logical size of the play field in art pixels: never less than 180 x 300, grows to fill any screen
+// logical size of the play field in art pixels: never less than 180 x 300, and it grows in either
+// direction to fill whatever screen it is given (the 960 cap only guards against absurd strips)
 let W = 180, H = 320, SCALE = 3;
-const MINW = 180, MINH = 300, MAXW = 400, MAXH = 420;
+const MINW = 180, MINH = 300, MAXW = 960, MAXH = 960;
 const cv = document.getElementById('c');
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const scene = mkCanvas(W, H), glowCv = mkCanvas(W, H);

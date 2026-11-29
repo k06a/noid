@@ -149,11 +149,11 @@ SCR.title = {
     text(T(kb ? 'h2k' : 'h2'), W / 2, y0 + 54, K['6'], 1);
     text(T('h3'), W / 2, y0 + 64, K['5'], 1);
     // settings
-    const by = H - 18;
+    const by = H - 27;
     if (button(6, by, 30, 13, LANG ? 'РУС' : 'ENG', K.e)) { LANG ^= 1; store.set('lang', LANG); }
     if (button(round(W / 2) - 22, by, 44, 13, T('top'), K.n)) { setScreen('board'); return; }
     if (button(W - 60, by, 54, 13, T('sound') + ' ' + T(muted ? 'off' : 'on'), muted ? K.t : K.e)) setMute(!muted);
-    text(VERSION, 3, 6, K['3']);
+    text(VERSION, W / 2, H - 10, K['4'], 1);
     if (inp.tap || inp.enter) { wantStart = true; sfx('select'); inp.tap = null; }
   },
 };
@@ -194,6 +194,7 @@ SCR.board = {
     textS(T('top'), W / 2, 14, K.o, 1, 2);
     drawBoard(40);
     if (button((W - 80) / 2, 40 + 13 + LB_MAX * 11 + 8, 80, 15, T('back'), K.b, inp.enter)) setScreen('title');
+    text(VERSION, W / 2, H - 10, K['4'], 1);
   },
 };
 function dim2(a) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }

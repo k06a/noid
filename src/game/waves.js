@@ -5,7 +5,7 @@ let roundStats = { score: 0, kills: 0, t: 0 };
 // waveState: 0 fighting, 1 wave cleared (short breather), 2 boss warning, 3 boss fight, 4 boss dying
 
 const fieldY = fr => round(TOPY + 9 + (H - 172 - TOPY) * fr);     // 0 = top of the play field, 1 = lowest spot for scenery
-const fCols = () => clamp(round((5.2 + roundN * .5) * sqrt(D.count) * pow(wideK(), .85)), 5, min(9 * wideK(), (W - 36) / 16) | 0);
+const fCols = () => clamp(round((5.2 + roundN * .5) * sqrt(D.count) * pow(wideK(), .75)), 5, min(22, 9 * wideK(), (W - 36) / 16) | 0);
 const fRows = () => clamp(round((2.3 + roundN * .36) * sqrt(D.count)), 2, 6);
 
 function enemyPool() {

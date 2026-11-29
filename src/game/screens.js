@@ -189,6 +189,7 @@ SCR.over = {
     text(T('score') + ' ' + score + '   ' + T('round') + ' ' + roundN + (sector ? ' ' + sector.id : ''), W / 2, 28, K.o, 1);
     if (overInfo.isNew && floor(scrT * 4) % 2) text(T('newBest'), W / 2, 38, K.n, 1);
     drawBoard(50, overInfo.hi);
+    text(VERSION, W / 2, H - 10, K['4'], 1);
     if (scrT < .8) return;
     const by = 50 + 13 + LB_MAX * 11 + 6, bw = min(84, (W - 20) / 2);
     if (button(W / 2 - bw - 3, by, bw, 16, T('again'), K.b, inp.enter)) startRun();
