@@ -34,7 +34,7 @@
   <img src="https://img.shields.io/badge/art-pixel%20%C2%B7%2033%20colours-ff2e7a?labelColor=1b1436" alt="pixel art">
   <img src="https://img.shields.io/badge/plays%20on-iPhone%20%7C%20iPad%20%7C%20desktop-49b6ff?labelColor=1b1436" alt="platforms">
   <img src="https://img.shields.io/badge/controls-touch%20%7C%20mouse%20%7C%20keys-49b6ff?labelColor=1b1436" alt="controls">
-  <img src="https://img.shields.io/badge/language-EN%20%7C%20RU-49b6ff?labelColor=1b1436" alt="languages">
+  <img src="https://img.shields.io/badge/languages-27-49b6ff?labelColor=1b1436" alt="languages">
 </p>
 
 ## Screenshots
@@ -214,3 +214,14 @@ game polls `build.json`, shows an **Update** button when a newer version is out,
 Форсаж вырывает из любого притяжения, а чёрные дыры гнут свет: кольцо Эйнштейна, растущая тень и небо, свёрнутое в диск.
 
 **Играть:** https://k06a.github.io/noid/
+
+## Languages
+
+27 interface languages: en zh hi es ar fr bn pt ru uk be id ur de ja mr te tr ta vi ko fa it sw pa th fil. Arabic, Urdu and Persian are right to left.
+
+- Every string in the sources is an `['ENGLISH', 'РУССКИЙ']` pair, as before. Read it with `T(key)`, `L(en, ru)` or `Lp(pair)`, never with `pair[LANG]`.
+- The other 25 languages live in `src/lang/<id>.json`, keyed by the English text. A string with no translation is shown in English, so a new string can ship before it is translated.
+- A string built around numbers is keyed with `#` for each number: `'TIME IN # MIN?'`.
+- `npm run i18n` lists what each language still lacks; `npm run i18n -- --keys` prints the English keys.
+- Right to left: a screen with `mir: 1` is drawn mirrored (text stays readable, taps are mirrored too). The play field, the puzzles' pictures, digits and formulas are never mirrored.
+- The translations are machine made and need a native reader.

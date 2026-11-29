@@ -21,7 +21,7 @@ const FP_STR = {
   warp: ['EVENT HORIZON', 'ГОРИЗОНТ СОБЫТИЙ'], warp2: ['THROWN OUT THE FAR SIDE', 'ВЫБРОШЕН С ДРУГОЙ СТОРОНЫ'],
   en: ['NRG', 'ЭН'], m: ['M', 'М'], boost: ['BOOST', 'ФОРС'], gun: ['GUN', 'ПУШКА'],
 };
-const T3 = k => FP_STR[k] ? FP_STR[k][LANG] : k;
+const T3 = k => FP_STR[k] ? Lp(FP_STR[k]) : k;
 
 // ---- guns: rate (shots/s), speed (units/s), damage, energy per shot ----
 const FPW = [

@@ -345,8 +345,10 @@ const MATH_GRAB = 10;
 let mathPos = store.get('cross', null), mathBox = null, mathHub = null, mathGrab = 0;
 const mathCell = () => clamp(ceil(56 / SCALE), 16, 28);
 // what the cross takes of the left edge (the power-up column goes above it) and of the bottom right corner
-const mathColH = by => mathBox && mathBox.x0 < 26 && mathBox.y1 > by - 60 ? by - mathBox.y0 + 2 : 0;
-const mathBallX = () => mathBox && mathBox.x1 > W - 14 && mathHub && mathBox.y1 > mathHub.by - 16 ? mathBox.x0 - 6 : W - 6;
+// (the HUD is drawn mirrored in a right-to-left language and the cross is not, so its box is mirrored for the HUD)
+const mathBoxX = () => RTL ? [W - mathBox.x1, W - mathBox.x0] : [mathBox.x0, mathBox.x1];
+const mathColH = by => mathBox && mathBoxX()[0] < 26 && mathBox.y1 > by - 60 ? by - mathBox.y0 + 2 : 0;
+const mathBallX = () => mathBox && mathHub && mathBoxX()[1] > W - 14 && mathBox.y1 > mathHub.by - 16 ? mathBoxX()[0] - 6 : W - 6;
 function mathDrag(dx, dy) {
   if (!mathHub || scrName != 'play') return;
   mathPos = { x: (mathHub.x + dx) / W, d: mathHub.by - (mathHub.y + dy) }; mathGrab = .25;
@@ -355,22 +357,28 @@ function mathDrop() { if (mathPos) store.set('cross', mathPos); }
 function drawMathHud(by) {
   mathBtns = []; mathBox = mathHub = null;
   if (!mguns.length) return;
+  // Right-to-left: the cross stays where the player put it, but its horizontal arms swap, minus to the right
+  // and plus to the left, like every other control. Up and down stay. The HUD around it is drawn mirrored; the cross
+  // itself is not, so its cells are where the finger finds them.
+  const wasMir = MIR;
+  mirOff();
   const c = mathCell(), arms = [[], [], [], [], []];
   mguns.forEach((s, i) => { const a = mgArmOf(s.q); arms[a == 4 && arms[4].length ? 1 : a].push([s, i]); });
   for (const a of arms) a.sort((x, y) => abs(x[0].q.n) - abs(y[0].q.n));
-  const L = arms[0].length, R = arms[1].length, U = arms[2].length, Dn = arms[3].length;
-  // where the player left it (bottom right until they move it), kept whole on the field between the top strip and the console
+  const L = arms[RTL ? 1 : 0].length, R = arms[RTL ? 0 : 1].length, U = arms[2].length, Dn = arms[3].length;
+  // where the player left it (until they move it: bottom right, bottom left in a right-to-left language), kept whole on the field between the top strip and the console
   const x0 = 2 + L * c + c / 2, x1 = W - 2 - R * c - c / 2, y0 = TOPY + 12 + U * c + c / 2, y1 = by - 4 - Dn * c - c / 2;
-  const cx = round(clamp(mathPos ? mathPos.x * W : x1, x0, max(x0, x1))), cy = round(clamp(mathPos ? by - mathPos.d : y1, y0, max(y0, y1)));
+  const cx = round(clamp(mathPos ? mathPos.x * W : RTL ? x0 : x1, x0, max(x0, x1))), cy = round(clamp(mathPos ? by - mathPos.d : y1, y0, max(y0, y1)));
   if (mathPos) mathPos = { x: cx / W, d: by - cy };
   mathHub = { x: cx, y: cy, by };
   mathBox = { x0: cx - c / 2 - L * c, x1: cx + c / 2 + R * c, y0: cy - c / 2 - U * c, y1: cy + c / 2 + Dn * c };
   if (mathGrab > 0) mathGrab -= frameDt;
   g.globalAlpha = mathGrab > 0 ? .6 : .88;
-  const dir = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const sx = RTL ? -1 : 1, dir = [[-sx, 0], [sx, 0], [0, -1], [0, 1]];
   for (let a = 0; a < 4; a++) arms[a].forEach(([s, i], k) => mathCellDraw(s, i, cx + dir[a][0] * (k + 1) * c, cy + dir[a][1] * (k + 1) * c, c));
   if (arms[4].length) mathCellDraw(arms[4][0][0], arms[4][0][1], cx, cy, c, true);
   g.globalAlpha = 1;
+  if (wasMir) mirOn();
 }
 function mathCellDraw(s, i, x, y, c, hub) {
   const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
