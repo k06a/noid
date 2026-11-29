@@ -10,6 +10,8 @@ const STR = {
   best: ['BEST', 'РЕКОРД'], top: ['TOP 10', 'ТОП 10'], yourName: ['ENTER YOUR NAME', 'ВВЕДИ ИМЯ'], back: ['BACK', 'НАЗАД'],
   empty: ['NO SCORES YET', 'ПОКА ПУСТО'], pilot: ['PILOT', 'ПИЛОТ'], place: ['PLACE', 'МЕСТО'],
   sound: ['SOUND', 'ЗВУК'],
+  newGame: ['NEW GAME', 'НОВАЯ ИГРА'], slotEmpty: ['EMPTY SLOT', 'ПУСТОЙ СЛОТ'], slotsFull: ['NO FREE SLOT: DELETE ONE WITH ×', 'НЕТ МЕСТА: УДАЛИ СЛОТ КРЕСТИКОМ ×'],
+  slotDel: ['DELETE THIS SAVE?', 'УДАЛИТЬ СОХРАНЕНИЕ?'], slotGone: ['ITS PROGRESS WILL BE LOST FOR GOOD', 'ЕГО ПРОГРЕСС ПРОПАДЁТ НАВСЕГДА'], del: ['DELETE', 'УДАЛИТЬ'], cancel: ['CANCEL', 'ОТМЕНА'],
   on: ['ON', 'ВКЛ'], off: ['OFF', 'ВЫКЛ'],
   h1: ['SWIPE ANYWHERE - FLY', 'СВАЙП ГДЕ УГОДНО - ПОЛЁТ'],
   h2: ['FIRE IS AUTOMATIC', 'ОГОНЬ - АВТОМАТИЧЕСКИЙ'],
@@ -55,6 +57,7 @@ const STR = {
   linkHint: ['LINKED: ONE SHOT HITS THEM ALL', 'СВЯЗАНЫ: ВЫСТРЕЛ БЬЁТ ПО ВСЕМ'],
   smart: ['SMART ROUND', 'СМАРТ-РАУНД'], shots: ['SHOTS', 'ВЫСТРЕЛЫ'], smGoal: ['ZERO THEM ALL WITH THESE SHOTS', 'ОБНУЛИ ВСЕ ЭТИМИ ВЫСТРЕЛАМИ'], smMore: ['SHOTS LEFT OVER = BIGGER PRIZE', 'ОСТАТОК ВЫСТРЕЛОВ = БОЛЬШЕ ПРИЗ'],
   smWin: ['SOLVED', 'РЕШЕНО'], smOut: ['OUT OF SHOTS', 'ВЫСТРЕЛЫ КОНЧИЛИСЬ'], smFree: ['NO PENALTY, TRY AGAIN', 'ШТРАФА НЕТ, ПРОБУЙ ЕЩЁ'], retry: ['RETRY', 'ЗАНОВО'], skip: ['SKIP', 'ПРОПУСК'],
+  ringHint: ['SHOOT WHEN ALL THE WINDOWS FACE YOU', 'СТРЕЛЯЙ, КОГДА ВСЕ ОКНА СМОТРЯТ НА ТЕБЯ'],
   eqHint: ['EVERY SHOT REWRITES IT', 'КАЖДЫЙ ВЫСТРЕЛ МЕНЯЕТ ЕГО'], eqFree: ['FREED', 'СВОБОДЕН'], eqWrap: ['NEW LAYER', 'НОВЫЙ СЛОЙ'],
 };
 function T(k) { const s = STR[k]; return s ? s[LANG] : k; }

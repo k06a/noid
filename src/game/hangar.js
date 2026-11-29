@@ -54,12 +54,15 @@ const ART_OF = { rate: ['OF HASTE', 'ТЕМПА'], dmg: ['OF POWER', 'МОЩИ']
 const ART_ICON = { rate: 'i_arc', dmg: 'i_fire', rad: 'i_smart', hull: 'i_shield', luck: 'i_x2', brl: 'i_pulse' };
 const ART_CAP = 27;
 
-let meta = (() => {
+// the profile in the active save slot; read again whenever the slot changes
+let meta;
+function loadMeta() {
   const m = store.get('meta', null) || {};
-  return { ship: m.ship | 0, arts: Array.isArray(m.arts) ? m.arts : [], eq: Array.isArray(m.eq) ? m.eq : [], nid: m.nid || 1, cleared: m.cleared | 0,
-    mg: Array.isArray(m.mg) ? m.mg : ['d2'], mag: m.mag && typeof m.mag == 'object' ? m.mag : {}, coins: m.coins | 0, zeroed: m.zeroed | 0, lk: m.lk | 0,
+  meta = { ship: m.ship | 0, arts: Array.isArray(m.arts) ? m.arts : [], eq: Array.isArray(m.eq) ? m.eq : [], nid: m.nid || 1, cleared: m.cleared | 0,
+    mg: Array.isArray(m.mg) ? m.mg : ['d2'], mag: m.mag && typeof m.mag == 'object' ? m.mag : {}, coins: m.coins | 0, zeroed: m.zeroed | 0, ringSeen: m.ringSeen | 0, lk: m.lk | 0,
     pz: { s: +(m.pz && m.pz.s) || 0, a: m.pz && m.pz.a && typeof m.pz.a == 'object' ? m.pz.a : {}, h: m.pz && Array.isArray(m.pz.h) ? m.pz.h : [], n: m.pz && m.pz.n | 0, ok: m.pz && m.pz.ok | 0 } };      // rescue puzzles: skill, per-kind correction, recent kinds, asked, solved
-})();
+}
+loadMeta();
 function saveMeta() { store.set('meta', meta); }
 const shipOpen = si => meta.cleared >= SHIPS[si].need;
 const artById = id => meta.arts.find(a => a.id == id);

@@ -30,6 +30,8 @@ if (model.unsolved || model.worse > model.n * .03) fail('group generator: unsolv
 // ---- in a wave: whatever is on the field arrives linked ----
 await ev(() => { meta.zeroed = 60; meta.mg = ['d2', 'd3', 'd5', 's2']; meta.lk = 0; saveMeta(); NOID.god(); NOID.start(0, 1, 1); });
 await t.sleep(2600);
+// rings and fractions fly alone: deal the wave again until it opens with a linked pair
+await ev(() => { for (let k = 0; k < 40 && !foes.some(e => e.lk && !e.dead); k++) { for (const e of foes) if (e.num) e.dead = true; spawnNums(); } });
 const field = await ev(() => ({ v: NOID.nums(), lk: foes.filter(e => e.num && !e.dead).map(e => e.lk), left: numsLeft(), q: numQueue.map(g => g.length), pops: pops.map(p => p.txt) }));
 console.log('wave', JSON.stringify(field));
 if (field.v.length != 2 || !field.lk[0] || field.lk[0] != field.lk[1] || field.left != 2 + field.q.reduce((a, b) => a + b, 0)) fail('the wave did not open with a linked pair');
