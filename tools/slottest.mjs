@@ -28,7 +28,7 @@ ok(Object.keys(OLD).every(k => d[k] === OLD[k]), 'nothing in storage changed by 
 await t.shot('slots-title');
 await tapAt(s.ui.slots[0]); await t.sleep(1500);
 ok((await st()).scr == 'hangar', 'tap on the slot opens the hangar');
-ok(await t.page.evaluate(() => meta.ship == 2 && meta.coins == 340 && meta.cleared == 7 && meta.zeroed == 55 && meta.arts.length == 1 && meta.pz.s == 6.5 && meta.mg.join() == 'd2,s2' && meta.mag.s1 == 2 && store.get('best') == 48210 && store.get('name') == 'ANTON'), 'the old progress is all there');
+ok(await t.page.evaluate(() => meta.ship == 2 && meta.coins == 340 && meta.cleared == 7 && meta.zeroed == 55 && meta.arts.length == 1 && meta.pz.s == 6.5 && meta.mg.slice(0, 2).join() == 'd2,s2' && meta.mag.s1 == 2 && store.get('best') == 48210 && store.get('name') == 'ANTON'), 'the old progress is all there');
 // new game: the button on top, the new card appears under the old one
 await t.page.evaluate(() => setScreen('title')); await t.sleep(300);
 s = await st();

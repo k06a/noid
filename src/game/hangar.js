@@ -1,6 +1,10 @@
-// ---------- hangar: pick a ship, fit artifacts. Everything here survives between runs. ----------
-// Ships differ in hull, gun and — above all — in how many artifact slots they have.
-// Artifacts come out of boss capsules; each carries one to three stats that can be compared.
+// ---------- hangar: the one screen before a run. Everything here survives between runs. ----------
+// A ship is a container: hull, gun and how many artifacts it carries (slots). What the player prefers does not
+// depend on the ship: artifacts are ONE list in the player's own order (meta.arts) and the ship takes the first
+// `slots` of it; math guns are one ordered list too (meta.mg) and the first few go along. Changing ship only moves
+// the cut line, nothing is ever picked again. The slot counts are the price of the other numbers: no ship is at
+// least as good as another in hull, rate, damage, barrels and slots all at once (tools/loadout.mjs checks it).
+// Artifacts come out of boss capsules; each carries one to five stats that can be compared.
 const SHIPS = [
   { n: ['VANGUARD', 'АВАНГАРД'], d: ['BALANCED ALL-ROUNDER', 'УНИВЕРСАЛ БЕЗ СЛАБЫХ МЕСТ'], hull: 100, wide: 1, rate: 1, dmg: 1, slots: 3, barrels: 1, need: 0, c: 'b' },
   { n: ['LANCER', 'УЛАН'], d: ['FAST GUNS, THIN HULL', 'БЫСТРЫЕ ПУШКИ, ТОНКИЙ КОРПУС'], hull: 70, wide: .85, rate: 1.3, dmg: 1.15, slots: 3, barrels: 1, need: 1, c: 'j', m: '9g ah bi fj' },
@@ -11,9 +15,9 @@ const SHIPS = [
   { n: ['HYDRA', 'ГИДРА'], d: ['THREE LIGHT BARRELS', 'ТРИ ЛЁГКИХ СТВОЛА'], hull: 100, wide: 1.1, rate: .85, dmg: .8, slots: 3, barrels: 3, need: 12, c: 'm', m: '9g al bm fn' },
   { n: ['RAZOR', 'БРИТВА'], d: ['HEAVY HITS, THIN HULL', 'ТЯЖЁЛЫЙ УДАР, ТОНКИЙ КОРПУС'], hull: 75, wide: .9, rate: .9, dmg: 1.5, slots: 3, barrels: 1, need: 15, c: 'e', m: '9c ad be ff' },
   { n: ['ORACLE', 'ОРАКУЛ'], d: ['SIX ARTIFACT SLOTS', 'ШЕСТЬ СЛОТОВ ДЛЯ АРТЕФАКТОВ'], hull: 85, wide: 1, rate: .95, dmg: .85, slots: 6, barrels: 1, need: 18, c: 'o', m: '9l am bn fo' },
-  { n: ['TITAN', 'ТИТАН'], d: ['HUGE, TOUGH, TWO BARRELS', 'ОГРОМНЫЙ, КРЕПКИЙ, ДВА СТВОЛА'], hull: 260, wide: 1.45, rate: .9, dmg: 1.2, slots: 3, barrels: 2, need: 22, c: '5', m: '9c a4 b5 f6' },
-  { n: ['PHANTOM', 'ФАНТОМ'], d: ['FAST AND DEADLY', 'БЫСТРЫЙ И СМЕРТОНОСНЫЙ'], hull: 90, wide: 1.05, rate: 1.35, dmg: 1.3, slots: 4, barrels: 2, need: 26, c: 'i', m: '93 a5 bi fj' },
-  { n: ['ZENITH', 'ЗЕНИТ'], d: ['THE BEST OF EVERYTHING', 'ЛУЧШЕЕ ВО ВСЁМ'], hull: 150, wide: 1.2, rate: 1.25, dmg: 1.25, slots: 5, barrels: 3, need: 30, c: '7', m: '95 a6 b7 fo' },
+  { n: ['TITAN', 'ТИТАН'], d: ['HUGE, TOUGH, TWO BARRELS', 'ОГРОМНЫЙ, КРЕПКИЙ, ДВА СТВОЛА'], hull: 260, wide: 1.45, rate: .9, dmg: 1.2, slots: 1, barrels: 2, need: 22, c: '5', m: '9c a4 b5 f6' },
+  { n: ['PHANTOM', 'ФАНТОМ'], d: ['FAST AND DEADLY', 'БЫСТРЫЙ И СМЕРТОНОСНЫЙ'], hull: 90, wide: 1.05, rate: 1.35, dmg: 1.3, slots: 2, barrels: 2, need: 26, c: 'i', m: '93 a5 bi fj' },
+  { n: ['ZENITH', 'ЗЕНИТ'], d: ['THE BEST OF EVERYTHING', 'ЛУЧШЕЕ ВО ВСЁМ'], hull: 150, wide: 1.2, rate: 1.25, dmg: 1.25, slots: 2, barrels: 3, need: 30, c: '7', m: '95 a6 b7 fo' },
 ];
 defSprites(`
 #lock
@@ -58,17 +62,24 @@ const ART_CAP = 27;
 let meta;
 function loadMeta() {
   const m = store.get('meta', null) || {};
-  meta = { ship: m.ship | 0, arts: Array.isArray(m.arts) ? m.arts : [], eq: Array.isArray(m.eq) ? m.eq : [], nid: m.nid || 1, cleared: m.cleared | 0,
+  let arts = Array.isArray(m.arts) ? m.arts : [];
+  if (Array.isArray(m.eq)) {      // saves from before v0.33 fitted artifacts ship by ship: what the current ship wore goes first, the rest by rarity
+    const worn = (Array.isArray(m.eq[m.ship | 0]) ? m.eq[m.ship | 0] : []).filter(v => v), at = a => { const i = worn.indexOf(a.id); return i < 0 ? 99 : i; };
+    arts = arts.slice().sort((a, b) => at(a) - at(b) || b.r - a.r || a.id - b.id);
+  }
+  meta = { ship: m.ship | 0, arts, nid: m.nid || 1, cleared: m.cleared | 0,
     mg: Array.isArray(m.mg) ? m.mg : ['d2'], mag: m.mag && typeof m.mag == 'object' ? m.mag : {}, coins: m.coins | 0, zeroed: m.zeroed | 0, ringSeen: m.ringSeen | 0,
     pz: { s: +(m.pz && m.pz.s) || 0, a: m.pz && m.pz.a && typeof m.pz.a == 'object' ? m.pz.a : {}, h: m.pz && Array.isArray(m.pz.h) ? m.pz.h : [], n: m.pz && m.pz.n | 0, ok: m.pz && m.pz.ok | 0 } };      // rescue puzzles: skill, per-kind correction, recent kinds, asked, solved
 }
 loadMeta();
 function saveMeta() { store.set('meta', meta); }
 const shipOpen = si => meta.cleared >= SHIPS[si].need;
-const artById = id => meta.arts.find(a => a.id == id);
 // most languages put the noun first ('CORE OF HASTE'); a translation may swap the two with the key '@art': '{1} {0}'
 const artName = a => (DICT && DICT.get('@art') || '{0} {1}').replace('{0}', Lp(ART_NOUN[a.t])).replace('{1}', Lp(ART_OF[a.k]));
 const statText = (k, v) => Lp(STAT[k]) + ' +' + v + STAT[k][2];
+const listMove = (arr, from, to) => { arr.splice(to, 0, arr.splice(from, 1)[0]); };
+// what a ship takes along: the first `slots` artifacts of the player's list
+const artsTaken = (si = meta.ship) => meta.arts.slice(0, SHIPS[si].slots);
 
 // rarity decides how many stats and how big; a quality roll makes two of the same kind differ
 function genArtifact(r) {
@@ -80,30 +91,24 @@ function genArtifact(r) {
   }
   return { id: meta.nid++, r, k: keys[0], t: rndi(0, ART_NOUN.length - 1), s };
 }
-// returns false when the hold is full of better things
+// A find lands right under the cut line of the current ship: on board while there is room, otherwise first in
+// line at home. Returns false when the hold is full of better things.
 function addArtifact(a) {
+  const n = SHIPS[meta.ship].slots;
   if (meta.arts.length >= ART_CAP) {
-    const worn = new Set(meta.eq.flat());
     let wi = -1;
-    meta.arts.forEach((q, i) => { if (!worn.has(q.id) && (wi < 0 || q.r < meta.arts[wi].r)) wi = i; });
+    meta.arts.forEach((q, i) => { if (i >= n && (wi < 0 || q.r < meta.arts[wi].r)) wi = i; });
     if (wi < 0 || meta.arts[wi].r >= a.r) return false;
     meta.arts.splice(wi, 1);
   }
-  meta.arts.push(a);
+  meta.arts.splice(min(n, meta.arts.length), 0, a);
   saveMeta();
   return true;
 }
-function shipSlots(si) {
-  let e = meta.eq[si];
-  if (!Array.isArray(e)) e = meta.eq[si] = [];
-  e.length = SHIPS[si].slots;
-  for (let i = 0; i < e.length; i++) if (!e[i] || !artById(e[i])) e[i] = 0;
-  return e;
-}
-// ship + fitted artifacts -> the numbers a run starts with
+// ship + the artifacts it takes -> the numbers a run starts with
 function loadoutStats(si = meta.ship) {
   const sh = SHIPS[si], t = { rate: 0, dmg: 0, rad: 0, hull: 0, luck: 0, brl: 0 };
-  for (const id of shipSlots(si)) { const a = id && artById(id); if (a) for (const k in a.s) t[k] += a.s[k]; }
+  for (const a of artsTaken(si)) for (const k in a.s) t[k] += a.s[k];
   return { rate: sh.rate * (1 + t.rate / 100), dmg: sh.dmg * (1 + t.dmg / 100), rad: 1 + t.rad / 100, hull: sh.hull + t.hull, luck: 1 + t.luck / 100, brl: sh.barrels + t.brl, wide: sh.wide };
 }
 
@@ -117,37 +122,107 @@ function artTile(a, x, y, on) {
   const n = Object.keys(a.s).length;
   g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(x + 3 + i * 3, y + 3, 2, 1);      // pips: how many stats it carries
 }
+// a ship drawn hw wide to each side of cx
+function shipPic(i, cx, py, hw, a = 1) {
+  const sx = i || '', c = SP['padCap' + sx], m = SP['padM' + sx], pc = SP['padC' + sx];
+  g.globalAlpha = a;
+  g.drawImage(ATLAS, m.x, m.y, 1, 7, cx - hw + 6, py, 2 * hw - 12, 7);
+  g.drawImage(ATLAS, c.x, c.y, 6, 7, cx - hw, py, 6, 7);
+  g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
+  g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
+  g.globalAlpha = 1;
+}
 
-// ---- the hangar screen: ONE vertical list — ships on top, every add-on (artifact) below ----
-// All rows share the same six stat columns, so anything can be compared by running an eye down a column.
-// Tap a ship to take it; tap an add-on to fit it or take it off (the ship's slots are the limit).
+// ---- the hangar screen ----
+// Top: the ships in a strip that slides sideways; tap one to take it. Under it the chosen ship in numbers.
+// Below, one scrolling list: math guns, then artifacts, each in the player's order with a cut line after what
+// goes along. Grab a row by its left end (the grip, the label or the tile) and drag it to reorder; a tap on a row
+// sends it across the line. All rows share the same six stat columns, so anything can be compared down a column.
 let hg = null;
 const fmtMul = v => (v < 1 ? ('' + +v.toFixed(2)).slice(1) : '' + +v.toFixed(2));      // 1.3, 1.15, .85
+const HG_GRAB = 30;             // width of the handle at the left end of a row
 SCR.hangar = {
   enter() {
     if (!shipOpen(meta.ship)) meta.ship = 0;
-    hg = { ship: meta.ship, sc: 0, h: 0, sure: 0, msg: 0, gm: 0, gk: '' };
+    hg = { ship: meta.ship, sc: 0, h: 0, sx: -1, sure: 0, gm: 0, gk: '', drag: null };
     bgWarpT = .1; fxs.tint = [1, 1, 1];
     if (typeof musicMode == 'function') musicMode('menu');
   },
-  frame(dt) { fxStep(dt); if (hg.msg > 0) hg.msg -= dt; if (hg.gm > 0) hg.gm -= dt; },
+  frame(dt) { fxStep(dt); if (hg.gm > 0) hg.gm -= dt; },
   mir: 1,
   draw() {
     bgDraw();
     dim(.4);
-    const cw = 172, ox = round((W - cw) / 2), top = 32, bot = H - 37, si = hg.ship, sh = SHIPS[si], open = shipOpen(si), slots = shipSlots(si);
+    const cw = 172, ox = round((W - cw) / 2), top = 87, bot = H - 37, si = hg.ship, sh = SHIPS[si], open = shipOpen(si);
     const colX = k => ox + 28 + k * 24 + 12;              // centre of stat column k
     const cols = (y, vals, col) => vals.forEach((v, k) => { if (v !== '') text(v, colX(k), y, col, 1); else { g.fillStyle = K['3']; g.fillRect(colX(k) - 1, y + 3, 2, 1); } });
+    const say = k => { hg.gk = k; hg.gm = 1.4; sfx('bad', 1.3, .5); };
     textS(T('hangar'), W / 2, 4, K.o, 1, 2);
-    // column heads: the icons the artifact tiles use
-    STAT_KEYS.forEach((k, i) => spr(ART_ICON[k], colX(i), 25));
-    g.fillStyle = K['3']; g.fillRect(ox, 30, cw, 1);
-    // scroll: drag, wheel or arrow keys
-    hg.sc = clamp(hg.sc - inp.sy + inp.ky * 170 * frameDt, 0, max(0, hg.h - (bot - top)));
-    const tp = inp.tap && inp.tap.y >= top && inp.tap.y < bot;       // taps count only inside the list window
+    // a drag that has lost its finger is over; if it went anywhere, the release is not a tap
+    if (hg.drag && !ptrs.has(hg.drag.pid)) { if (hg.drag.mv) inp.tap = null; saveMeta(); hg.drag = null; }
+    const d = hg.drag, held = [...ptrs.values()];
+    const px = x => MIR ? W - x : x;                      // a pointer's x in the layout as drawn (mirrored for right-to-left)
+
+    // ---- ships: a strip that slides sideways ----
+    const shown = shipsShown(), tw = 34, th = 27, sy0 = 22, pitch = tw + 2, sw = shown * pitch - 2, smax = max(0, sw - cw);
+    if (hg.sx < 0) hg.sx = si * pitch - (cw - tw) / 2;          // first frame: the chosen ship in the middle
+    hg.sx = clamp(hg.sx - (!d && held.some(r => r.y0 >= sy0 && r.y0 < sy0 + th) ? (MIR ? -inp.sx : inp.sx) : 0), 0, smax);
+    const x0 = ox + max(0, round((cw - sw) / 2)) - round(hg.sx);
+    g.save(); g.beginPath(); g.rect(ox, sy0 - 1, cw, th + 2); g.clip();
+    for (let i = 0; i < shown; i++) {
+      // open ships in full; the first locked one dimmed with a lock; the one after it only as a silhouette
+      const s = SHIPS[i], op = shipOpen(i), fog = !op && i > 0 && !shipOpen(i - 1), sel = i == si, x = x0 + i * pitch, cx = x + tw / 2;
+      if (x + tw > ox && x < ox + cw) {
+        panel(x, sy0, tw, th, sel ? K['7'] : op ? K['4'] : K['3'], sel ? K['2'] : K['1']);
+        shipPic(i, cx, sy0 + 5, round(min(14, 10 * s.wide)), op ? 1 : fog ? .12 : .4);
+        if (op) { g.fillStyle = K[s.c]; for (let k = 0; k < s.slots; k++) g.fillRect(cx - s.slots * 2 + k * 4, sy0 + 18, 3, 3); }      // one pip per slot
+        else { g.globalAlpha = fog ? .5 : 1; spr('lock', cx, sy0 + 19); g.globalAlpha = 1; }
+        if (sel) { g.fillStyle = K[s.c]; g.fillRect(x + 3, sy0 + th - 3, tw - 6, 1); glow(cx, sy0 + 8, 12, K[s.c], .3); }
+        if (!d && !fog && inp.tap && px(inp.tap.x) >= ox && px(inp.tap.x) < ox + cw && tapped(x, sy0, tw, th)) { hg.ship = i; hg.sure = 0; sfx('tick'); }
+      }
+    }
+    g.restore();
+    // ---- the chosen ship in numbers, under the column heads the artifact rows use ----
+    STAT_KEYS.forEach((k, i) => spr(ART_ICON[k], colX(i), 56));
+    {
+      const y = 63, h = 20, col = K[sh.c], taken = artsTaken(si);
+      panel(ox, y, cw, h, open ? K['5'] : K['3'], K['1']);
+      shipPic(si, ox + 21, y + 2, round(min(18, 14 * sh.wide)), open ? 1 : .4);
+      text(Lp(sh.n), ox + 44, y + 2, open ? col : K.t);
+      if (open) {
+        // slots: one square each, filled where an artifact rides
+        for (let k = 0; k < sh.slots; k++) { const a = taken[k], qx = ox + cw - 5 - (sh.slots - k) * 7; g.fillStyle = a ? rarCol(a.r) : K['4']; g.fillRect(qx, y + 3, 5, 5); if (!a) { g.fillStyle = K['1']; g.fillRect(qx + 1, y + 4, 3, 3); } }
+        cols(y + 11, [fmtMul(sh.rate), fmtMul(sh.dmg), '', sh.hull, '', sh.barrels], K.v);
+      } else { spr('lock', ox + cw - 9, y + 6); text(T('locked') + sh.need, ox + 44, y + 11, K.i); }
+    }
+    g.fillStyle = K['3']; g.fillRect(ox, top - 2, cw, 1);
+
+    // ---- the list: scroll by drag, wheel or arrow keys; a drag that began on a handle moves that row instead ----
+    const offList = held.some(r => r.y0 < top || r.y0 >= bot);
+    hg.sc = clamp(hg.sc - (d || offList ? 0 : inp.sy) + inp.ky * 170 * frameDt, 0, max(0, hg.h - (bot - top)));
+    const tp = !d && inp.tap && inp.tap.y >= top && inp.tap.y < bot;       // taps count only inside the list window
+    const dn = !d && inp.down && inp.down.y >= top && inp.down.y < bot ? inp.down : null;
     g.save(); g.beginPath(); g.rect(0, top, W, bot - top); g.clip();
     let y = top + 2 - round(hg.sc);
     const seen = h => y + h > top && y < bot;
+    if (d) d.slots = [];
+    // a row that can be moved: remember where its place is while one of its kind is dragged, start a drag on its handle
+    const place = (sec, id, h) => {
+      if (d && d.sec == sec) d.slots.push(y);
+      if (dn && !hg.drag && px(dn.x) >= ox - 4 && px(dn.x) < ox + HG_GRAB && dn.y >= y && dn.y < y + h) hg.drag = { sec, id, pid: dn.id, oy: dn.y - y, h, mv: 0, slots: [] };
+    };
+    const grip = (x, y0, h, col) => { g.fillStyle = col; for (let k = 0; k < 3; k++) g.fillRect(x, y0 + (h >> 1) - 5 + k * 4, 2, 2); };
+    const hole = (y0, h) => panel(ox, y0, cw, h, K['3'], null);      // where the dragged row will land
+    // the cut line: what is above goes along
+    const cut = (n, col) => {
+      if (seen(9)) {
+        const lab = '▲ ' + T('slots') + ' ' + n + ' ▲', lw = textW(lab) + 8, lx = round(ox + (cw - lw) / 2);
+        g.fillStyle = col; for (let x = ox + 1; x < ox + cw - 3; x += 5) if (x + 3 < lx || x > lx + lw) g.fillRect(x, y + 3, 3, 1);
+        text(lab, ox + cw / 2, y, col, 1);
+      }
+      y += 10;
+    };
+
     // ---- the pilot of this save, and a way to rename them ----
     {
       const nm = store.get('name', '') || T('pilot') + ' ' + (slot + 1), bw = textW(T('rename')) + 10;
@@ -156,103 +231,97 @@ SCR.hangar = {
       if (tp && tapped(ox + cw - bw, y, bw, 13)) { sfx('click'); g.restore(); setScreen('rename'); return; }
       y += 17;
     }
-    text(T('shipsHdr'), ox + 2, y, K['5']); y += 10;
-    // ---- ships ----
-    const shown = shipsShown();
-    for (let i = 0; i < shown; i++) {
-      // open ships in full; the first locked one dimmed with a lock; the one after it only as a silhouette
-      const s = SHIPS[i], op = shipOpen(i), fog = !op && i > 0 && !shipOpen(i - 1), sel = i == si, h = 20;
-      if (seen(h)) {
-        const col = K[s.c], sl = shipSlots(i), sx = i || '', hw = round(min(18, 14 * s.wide)), cx = ox + 21, py = y + 2;
-        panel(ox, y, cw, h, sel ? K['7'] : op ? K['4'] : K['3'], sel ? K['2'] : K['1']);
-        const c = SP['padCap' + sx], m = SP['padM' + sx], pc = SP['padC' + sx];
-        g.globalAlpha = op ? 1 : fog ? .12 : .4;
-        g.drawImage(ATLAS, m.x, m.y, 1, 7, cx - hw + 6, py, 2 * hw - 12, 7);
-        g.drawImage(ATLAS, c.x, c.y, 6, 7, cx - hw, py, 6, 7);
-        g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
-        g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
-        g.globalAlpha = 1;
-        text(fog ? '???' : Lp(s.n), ox + 44, y + 2, op ? col : fog ? K['4'] : K.t);
-        if (op) {
-          // slots: one square each, filled where an add-on sits
-          for (let k = 0; k < s.slots; k++) { const a = sl[k] && artById(sl[k]), qx = ox + cw - 5 - (s.slots - k) * 7; g.fillStyle = a ? rarCol(a.r) : K['4']; g.fillRect(qx, y + 3, 5, 5); if (!a) { g.fillStyle = K['1']; g.fillRect(qx + 1, y + 4, 3, 3); } }
-          cols(y + 11, [fmtMul(s.rate), fmtMul(s.dmg), '', s.hull, '', s.barrels], sel ? K.v : K.u);
-        } else {
-          g.globalAlpha = fog ? .5 : 1; spr('lock', ox + cw - 9, y + 6); g.globalAlpha = 1;
-          text(T('locked') + s.need, ox + 44, y + 11, fog ? K['4'] : K.i);
-        }
-        if (sel) { g.fillStyle = col; g.fillRect(ox + 2, y + 2, 2, h - 4); glow(cx, py + 3, hw, col, .3); }
-      }
-      if (tp && !fog && tapped(ox, y, cw, h)) { hg.ship = i; hg.sure = 0; sfx('tick'); }
-      y += h + 2;
-    }
-    // ---- math guns: earned by zeroing numbers, four go into a run, magazines bought with coins ----
-    y += 3;
-    const lo = mgLoadout(), say = k => { hg.gk = k; hg.gm = 1.4; sfx('bad', 1.3, .5); };
-    text(T('mguns') + ' ' + lo.length + '/' + MG_SLOTS, ox + 2, y, K['5']);
+    // ---- math guns: earned by zeroing numbers; the fixed two and the first of the list go into a run ----
+    const ord = mgOrder(), cap = MG_SLOTS - MG_FIXED.length, opened = MG_FIXED.length + ord.length, gMove = ord.length > 1;
+    text(T('mguns') + ' ' + min(opened, MG_SLOTS) + '/' + MG_SLOTS, ox + 2, y, K['5']);
     text(meta.coins + ' ¤', ox + cw - 2, y, K.o, 2);
     y += 10;
-    let mo = 0;
-    while (mo < MG.length && mgOpen(MG[mo])) mo++;
-    for (let i = 0, n = min(MG.length, mo + SHIP_AHEAD); i < n; i++) {
-      // the same reveal as the ships: earned guns, the next one with what it takes, the one after as a shadow
-      const q = MG[i], op = mgOpen(q), fog = !op && i > mo, on = lo.includes(q.id), h = 18, c = K[q.c], bx = ox + cw - 40;
-      const full = mgMag(q) >= MAG_MAX, price = mgPrice(q), can = !full && meta.coins >= price;
-      if (seen(h)) {
-        panel(ox, y, cw, h, on ? K.r : op ? K['4'] : K['3'], on ? K['2'] : K['1']);
-        g.globalAlpha = op ? 1 : fog ? .25 : .5;
-        { const lab = fog ? '?' : mgLabel(q), big = textW(lab) <= 12; text(lab, ox + 5, y + (big ? 2 : 5), c, 0, big ? 2 : 1); }
-        g.globalAlpha = 1;
-        if (op) {
-          text(T('mgRl') + q.rl + T('sec'), ox + 34, y + 2, on ? K.v : K.u);
-          for (let k = 0; k < MAG_MAX; k++) { g.fillStyle = k < mgMag(q) ? c : K['3']; g.fillRect(ox + 34 + k * 4, y + 12, 3, 3); }
-          if (full) text('MAX', bx + 18, y + 6, K['5'], 1);
-          else { panel(bx, y + 3, 37, 12, can ? K.o : K['4'], K['1']); text('+' + price + ' ¤', bx + 19, y + 5, can ? K.o : K['4'], 1); }
-        } else {
-          g.globalAlpha = fog ? .5 : 1; spr('lock', ox + cw - 9, y + 9); g.globalAlpha = 1;
-          text(fog ? '???' : T('mgNeed') + (meta.zeroed | 0) + '/' + q.need, ox + 34, y + 6, fog ? K['4'] : K.i);
-        }
+    const gunRow = (q, y0, on, op, fog, mv) => {
+      const h = 18, c = K[q.c], bx = ox + cw - 40, full = mgMag(q) >= MAG_MAX, price = mgPrice(q), can = !full && meta.coins >= price;
+      panel(ox, y0, cw, h, on ? K.r : op ? K['4'] : K['3'], on ? K['2'] : K['1']);
+      if (mv) grip(ox + 2, y0, h, on ? K.r : K['5']);
+      g.globalAlpha = op ? 1 : fog ? .25 : .5;
+      { const lab = fog ? '?' : mgLabel(q), big = textW(lab) <= 12; text(lab, ox + 7, y0 + (big ? 2 : 5), c, 0, big ? 2 : 1); }
+      g.globalAlpha = 1;
+      if (op) {
+        text(T('mgRl') + q.rl + T('sec'), ox + 34, y0 + 2, on ? K.v : K.u);
+        for (let k = 0; k < MAG_MAX; k++) { g.fillStyle = k < mgMag(q) ? c : K['3']; g.fillRect(ox + 34 + k * 4, y0 + 12, 3, 3); }
+        if (full) text('MAX', bx + 18, y0 + 6, K['5'], 1);
+        else { panel(bx, y0 + 3, 37, 12, can ? K.o : K['4'], K['1']); text('+' + price + ' ¤', bx + 19, y0 + 5, can ? K.o : K['4'], 1); }
+      } else {
+        g.globalAlpha = fog ? .5 : 1; spr('lock', ox + cw - 9, y0 + 9); g.globalAlpha = 1;
+        text(fog ? '???' : T('mgNeed') + (meta.zeroed | 0) + '/' + q.need, ox + 34, y0 + 6, fog ? K['4'] : K.i);
       }
-      if (tp && op && !full && tapped(bx, y, 40, h)) { if (mgBuyMag(q)) { sfx('wpn'); ringFx(bx + 18, y + 9, 4, 60, .25, K.o); } else say('noCoins'); }
+    };
+    [...MG_FIXED, ...ord].forEach((id, k) => {
+      if (k == MG_SLOTS) cut(MG_SLOTS, K.r);
+      const q = mgDef(id), j = k - MG_FIXED.length, h = 18, bx = ox + cw - 40, full = mgMag(q) >= MAG_MAX;
+      if (j >= 0 && gMove) place('g', id, h);
+      if (seen(h)) { if (d && d.sec == 'g' && d.id == id) hole(y, h); else gunRow(q, y, k < MG_SLOTS, true, false, j >= 0 && gMove); }
+      if (tp && !full && tapped(bx, y, 40, h)) { if (mgBuyMag(q)) { sfx('wpn'); ringFx(bx + 18, y + 9, 4, 60, .25, K.o); } else say('noCoins'); }
       else if (tp && tapped(ox, y, cw, h)) {
-        if (!op) sfx('bad', 1.3, .5);
-        else { const r = mgToggle(q.id); if (r == 'on') { sfx('wpn'); ringFx(ox + 16, y + 9, 4, 60, .25, c); } else if (r == 'off') sfx('tick'); else say(r == 'full' ? 'mgFull' : 'mgFixed'); }
+        if (j < 0) say('mgFixed');
+        else if (ord.length <= cap) sfx('tick');           // everything fits: nothing to choose
+        else { listMove(ord, j, j < cap ? cap : cap - 1); saveMeta(); if (j < cap) sfx('tick'); else { sfx('wpn'); ringFx(ox + 16, y + 9, 4, 60, .25, K[q.c]); } }
       }
       y += h + 2;
-    }
-    // ---- add-ons ----
+    });
+    // the same reveal as the ships: the next gun with what it takes, the one after as a shadow
+    MG.filter(q => !mgOpen(q)).slice(0, SHIP_AHEAD).forEach((q, k) => {
+      if (seen(18)) gunRow(q, y, false, false, k > 0, false);
+      if (tp && tapped(ox, y, cw, 18)) sfx('bad', 1.3, .5);
+      y += 20;
+    });
+
+    // ---- artifacts: the player's own order; the ship takes the first `slots` ----
     y += 3;
-    const used = slots.filter(v => v).length, worn = new Set(slots.filter(v => v));
-    text(T('arts') + ' ' + meta.arts.length + '/' + ART_CAP, ox + 2, y, K['5']);
-    text(T('slots') + ' ' + used + '/' + sh.slots, ox + cw - 2, y, hg.msg > 0 && floor(hg.msg * 10) % 2 ? K.i : used == sh.slots ? K.n : K.u, 2);
+    const arts = meta.arts, N = sh.slots, aMove = arts.length > 1;
+    text(T('arts') + ' ' + arts.length + '/' + ART_CAP, ox + 2, y, K['5']);
+    text(T('slots') + ' ' + min(N, arts.length) + '/' + N, ox + cw - 2, y, arts.length >= N ? K.n : K.u, 2);
     y += 10;
-    const list = meta.arts.slice().sort((a, b) => worn.has(b.id) - worn.has(a.id) || b.r - a.r || a.id - b.id);      // what is fitted comes first, right under the ships
-    for (const a of list) {
-      const h = 21, on = worn.has(a.id);
-      if (seen(h)) {
-        const col = rarCol(a.r);
-        panel(ox, y, cw, h, on ? K.r : K['3'], on ? K['2'] : K['1']);
-        artTile(a, ox + 3, y + 2, false);
-        text(artName(a), ox + 24, y + 2, col);
-        if (on) {                                          // fitted: a green tick
-          g.fillStyle = K.r;
-          g.fillRect(ox + cw - 11, y + 6, 2, 2); g.fillRect(ox + cw - 10, y + 7, 2, 2); g.fillRect(ox + cw - 9, y + 6, 2, 2); g.fillRect(ox + cw - 8, y + 5, 2, 2); g.fillRect(ox + cw - 7, y + 4, 2, 2);
-        } else text('×', ox + cw - 10, y + 2, hg.sure == a.id ? K.i : K['4']);      // scrap (tap twice)
-        cols(y + 12, STAT_KEYS.map(k => a.s[k] ? '+' + a.s[k] : ''), on ? K['7'] : K.v);
-      }
+    const artRow = (a, y0, on, mv) => {
+      const col = rarCol(a.r);
+      panel(ox, y0, cw, 21, on ? K.r : K['3'], on ? K['2'] : K['1']);
+      if (mv) grip(ox + 2, y0, 21, on ? K.r : K['5']);
+      artTile(a, ox + 6, y0 + 2, false);
+      text(artName(a), ox + 27, y0 + 2, col);
+      if (!on) text('×', ox + cw - 10, y0 + 2, hg.sure == a.id ? K.i : K['4']);      // scrap (tap twice)
+      cols(y0 + 12, STAT_KEYS.map(k => a.s[k] ? '+' + a.s[k] : ''), on ? K['7'] : K.v);
+    };
+    arts.slice().forEach((a, i) => {
+      if (i == N) cut(N, K[sh.c]);
+      const h = 21, on = i < N;
+      if (aMove) place('a', a.id, h);
+      if (seen(h)) { if (d && d.sec == 'a' && d.id == a.id) hole(y, h); else artRow(a, y, on, aMove); }
       if (tp && !on && tapped(ox + cw - 15, y, 15, 12)) {
         if (hg.sure != a.id) { hg.sure = a.id; sfx('tick'); }
-        else if (!meta.eq.flat().includes(a.id)) { meta.arts.splice(meta.arts.indexOf(a), 1); hg.sure = 0; saveMeta(); sfx('brk'); }
+        else { arts.splice(arts.indexOf(a), 1); hg.sure = 0; saveMeta(); sfx('brk'); }
       } else if (tp && tapped(ox, y, cw, h)) {
         hg.sure = 0;
-        if (on) { slots[slots.indexOf(a.id)] = 0; saveMeta(); sfx('tick'); }
-        else if (!open || used >= sh.slots) { hg.msg = 1.2; sfx('bad', 1.3, .5); }
-        else { slots[slots.indexOf(0)] = a.id; saveMeta(); sfx('wpn'); ringFx(ox + 11, y + 10, 4, 60, .25, rarCol(a.r)); }
+        if (arts.length <= N) sfx('tick');                 // everything fits: nothing to choose
+        else { listMove(arts, arts.indexOf(a), on ? N : N - 1); saveMeta(); if (on) sfx('tick'); else { sfx('wpn'); ringFx(ox + 14, y + 10, 4, 60, .25, rarCol(a.r)); } }
       }
       y += h + 2;
-    }
-    if (!list.length) { wrapText(T('noArts'), cw - 8).forEach((ln, i) => text(ln, W / 2, y + 4 + i * 9, K['4'], 1)); y += 26; }
+    });
+    if (!arts.length) { wrapText(T('noArts'), cw - 8).forEach((ln, i) => text(ln, W / 2, y + 4 + i * 9, K['4'], 1)); y += 26; }
     hg.h = y + round(hg.sc) - top + 2;
+    // ---- the row under the finger: it floats, the others make room at once ----
+    if (d) {
+      const r = ptrs.get(d.pid), arr = d.sec == 'a' ? arts : ord, from = arr.findIndex(v => (d.sec == 'a' ? v.id : v) == d.id);
+      if (!r || from < 0) hg.drag = null;
+      else {
+        const fy = clamp(r.y - d.oy, top - 6, bot - d.h + 6);
+        let to = from, best = 1e9;
+        d.slots.forEach((sy, i) => { const q = abs(sy - fy); if (q < best) { best = q; to = i; } });
+        if (r.mv > 6) d.mv = 1;
+        if (to != from) { listMove(arr, from, to); d.mv = 1; sfx('tick'); }
+        g.globalAlpha = .92;
+        if (d.sec == 'a') artRow(arr[to], fy, to < N, true); else gunRow(mgDef(d.id), fy, to < cap, true, false, true);
+        g.globalAlpha = 1;
+        panel(ox - 1, fy - 1, cw + 2, d.h + 2, K['7'], null);
+        if (r.y < top + 16) hg.sc = max(0, hg.sc - 110 * frameDt); else if (r.y > bot - 16) hg.sc = min(max(0, hg.h - (bot - top)), hg.sc + 110 * frameDt);      // near an edge the list rolls on
+      }
+    }
     fxDraw();
     g.restore();
     if (hg.h > bot - top) {                                // scroll bar
@@ -260,11 +329,10 @@ SCR.hangar = {
       g.fillStyle = K['2']; g.fillRect(ox + cw + 1, top, 2, bot - top);
       g.fillStyle = K['5']; g.fillRect(ox + cw + 1, round(by), 2, round(bh));
     }
-    // ---- what the run starts with: the chosen ship plus everything fitted, in the same columns ----
+    // ---- what the run starts with: the chosen ship plus everything it takes, in the same columns ----
     const st = loadoutStats(si), fy = H - 34;
     g.fillStyle = K['3']; g.fillRect(ox, fy - 2, cw, 1);
     if (hg.gm > 0) text(T(hg.gk), W / 2, fy + 1, K.i, 1);
-    else if (hg.msg > 0) text(T(open ? 'full' : 'locked') + (open ? '' : sh.need), W / 2, fy + 1, K.i, 1);
     else { text('=', ox + 11, fy + 1, K.o); cols(fy + 1, [fmtMul(st.rate), fmtMul(st.dmg), fmtMul(st.rad), st.hull, fmtMul(st.luck), min(MAX_PERM_BARRELS, st.brl)], K.o); }
     const by2 = H - 19;
     if (button(ox, by2, 56, 15, T('back'), K.e, inp.pause)) { setScreen('title'); return; }

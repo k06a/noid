@@ -97,7 +97,7 @@
   when exact (4 ÷ 3 does nothing), adding and subtracting never jump across zero (2 - 4 does nothing), and `× -1`
   flips the sign, so a negative number is finished with plus. Every hit shows its formula, a miss shows a red cross.
   Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
-  pay, and six guns (`-1` and `× -1` always among them) are picked in the hangar. The numbers grow with the round,
+  pay, and six guns (`-1` and `× -1` always among them) go along: the first of your list in the hangar. The numbers grow with the round,
   and so does how frightening their carriers look.
 - **Clocks.** After a few zeroed numbers, alarm clocks join in: a number on a circle of twelve, beaten at twelve
   o'clock (0). The same guns work, but nothing is refused except an inexact division: the result is carried round
@@ -134,9 +134,12 @@
   than the one below: from a pop of sparks to lightning, a pillar of fire, prismatic waves, reality glitching,
   light from above and, at the top, the sky caving in and banging. Inside: upgrades for the rest of the run
   (revives, a ghost ship, self-healing hull, an event horizon that swallows bullets…) and artifacts.
-- **Hangar.** One scrolling list: four ships with different hulls, guns and numbers of slots, and under them every
-  artifact found so far — kept between runs. All rows share the same stat columns (fire rate, damage, blast radius,
-  hull, luck, barrels), so comparing is a glance down a column; tap an artifact to fit it or take it off.
+- **Hangar: one screen before every run.** Twelve ships in a strip across the top; a ship is a container with its own
+  hull, gun and number of slots. Under it your artifacts are one list in your own order, kept between runs: drag a
+  row by its left end to reorder, and the ship takes the first N, marked by a cut line. Changing ship only moves the
+  line, nothing is picked again. Math guns work the same way. All rows share the same stat columns (fire rate, damage,
+  blast radius, hull, luck, barrels), so comparing is a glance down a column. No ship is best at everything: the
+  toughest and deadliest carry the fewest artifacts.
 - **Cockpit view** (its button is parked for now: `FP3D_ENTRY` in `src/game/screens.js`). The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
   the formations, planets, stars, black holes and stations you were fighting are lifted into a voxel world and keep
   moving, and enemy fire is re-aimed at your ship. Five guns of its own (pulse, scatter, plasma, homing missiles,
