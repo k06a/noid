@@ -111,6 +111,7 @@ SCR.choose = {
 // ---- round summary ----
 let clearInfo = null;
 SCR.clear = {
+  frame(dt) { fxStep(dt); },
   enter() {
     const heal = min(P.max - P.hp, 30), bonus = round(500 * roundN * D.score / 10) * 10;
     P.hp += heal; score += bonus;
@@ -135,26 +136,57 @@ SCR.clear = {
 };
 
 let overInfo = null;
+const NAME_MAX = 8;
+// on-screen keyboard for the leaderboard name; a physical keyboard types straight in
+function nameEntry() {
+  const o = overInfo, keys = LANG ? 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789-' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const cols = LANG ? 11 : 9, kw = 15, kh = 14, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2), y0 = 80;
+  textS(T('over'), W / 2, 8, K.i, 1, 2);
+  text(T('score') + ' ' + score, W / 2, 28, K.o, 1);
+  text(T('place') + ' ' + (o.rank + 1) + '  -  ' + T('yourName'), W / 2, 42, K.n, 1);
+  panel(W / 2 - 42, 54, 84, 17, K.b, K['1']);
+  text(o.name + (floor(scrT * 3) % 2 && o.name.length < NAME_MAX ? '_' : ''), W / 2 - textW(o.name) / 2, 59, K['7']);
+  for (const ch of inp.chars) {
+    if (ch == '\b') o.name = o.name.slice(0, -1);
+    else { const u = ch.toUpperCase(); if ((GLY[u] || u == ' ') && o.name.length < NAME_MAX) o.name += u; }
+  }
+  for (let i = 0; i < keys.length; i++) {
+    const kx = x0 + (i % cols) * kw, ky = y0 + floor(i / cols) * kh;
+    if (tapped(kx, ky, kw, kh) && o.name.length < NAME_MAX) { o.name += keys[i]; sfx('tick'); }
+    g.fillStyle = K['2']; g.fillRect(kx + 1, ky + 1, kw - 2, kh - 2);
+    text(keys[i], kx + kw / 2, ky + 4, K.v, 1);
+  }
+  const by = y0 + rows * kh + 6;
+  if (button(x0, by, 44, 16, '◄ DEL', K.i)) o.name = o.name.slice(0, -1);
+  if (button(x0 + cols * kw - 60, by, 60, 16, 'OK', K.b, inp.enter)) {
+    o.name = o.name.trim() || T('pilot');
+    store.set('name', o.name);
+    o.hi = lbAdd(o.name, score, roundN, sector ? sector.type : 0);
+    o.mode = 'done'; inp.typing = false; scrT = 1;
+    sfx('select');
+  }
+}
 SCR.over = {
+  frame(dt) { fxStep(dt); },
   enter() {
-    const best = store.get('best', 0);
-    overInfo = { best: max(best, score), isNew: score > best && score > 0 };
+    const best = store.get('best', 0), rank = score > 0 ? lbRank(score) : LB_MAX;
+    overInfo = { best: max(best, score), isNew: score > best && score > 0, rank, hi: -1, mode: rank < LB_MAX ? 'name' : 'done', name: ('' + store.get('name', T('pilot'))).slice(0, NAME_MAX) };
     if (overInfo.isNew) store.set('best', score);
+    inp.typing = overInfo.mode == 'name';
     fxs.tint = [1, 1, 1]; slowMo = 1; gameSpeed = 1;
     sfx('over');
   },
   draw() {
-    drawWorld(); dim(.78);
-    const y = round(H * .22);
-    textS(T('over'), W / 2, y, K.i, 1, 2);
-    text(T('score'), W / 2, y + 28, K.u, 1);
-    textS(score, W / 2, y + 38, K.o, 1, 2);
-    if (overInfo.isNew) { if (floor(scrT * 4) % 2) text(T('newBest'), W / 2, y + 58, K.n, 1); }
-    else text(T('best') + ' ' + overInfo.best, W / 2, y + 58, K.t, 1);
-    text(T('reached') + ': ' + T('round') + ' ' + roundN + (sector ? '  ' + sector.id : ''), W / 2, y + 72, K['6'], 1);
+    drawWorld(); dim(.82);
+    if (overInfo.mode == 'name') { if (scrT > .6) nameEntry(); else textS(T('over'), W / 2, 8, K.i, 1, 2); return; }
+    textS(T('over'), W / 2, 8, K.i, 1, 2);
+    text(T('score') + ' ' + score + '   ' + T('round') + ' ' + roundN + (sector ? ' ' + sector.id : ''), W / 2, 28, K.o, 1);
+    if (overInfo.isNew && floor(scrT * 4) % 2) text(T('newBest'), W / 2, 38, K.n, 1);
+    drawBoard(50, overInfo.hi);
     if (scrT < .8) return;
-    if (button((W - 100) / 2, y + 92, 100, 16, T('again'), K.b, inp.enter)) startRun();
-    else if (button((W - 100) / 2, y + 113, 100, 16, T('menu'), K.e)) { clearWorld(); setScreen('title'); }
+    const by = 50 + 13 + LB_MAX * 11 + 6, bw = min(84, (W - 20) / 2);
+    if (button(W / 2 - bw - 3, by, bw, 16, T('again'), K.b, inp.enter)) startRun();
+    else if (button(W / 2 + 3, by, bw, 16, T('menu'), K.e)) { clearWorld(); setScreen('title'); }
   },
 };
 

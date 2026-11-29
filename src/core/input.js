@@ -12,6 +12,7 @@ const inp = {
   tap: null,      // {x,y} quick tap / click released this frame
   act: false,     // "do the obvious thing" (launch ball)
   pause: false, enter: false, num: 0, any: false, blur: false, autoT: 0,
+  typing: false, chars: '',   // name entry: keys go to inp.chars instead of hotkeys ('\b' = backspace)
   touch: false, keys: {},
 };
 let autoFire = store.get('auto', true);
@@ -63,6 +64,11 @@ addEventListener('touchend', audioUnlock);
 addEventListener('keydown', e => {
   const c = e.code;
   if (c == 'Space' || c.startsWith('Arrow') || c == 'Tab') e.preventDefault();
+  if (inp.typing) {
+    if (e.key.length == 1) inp.chars += e.key; else if (c == 'Backspace') inp.chars += '\b'; else if (c == 'Enter') inp.enter = true;
+    e.preventDefault();
+    return;
+  }
   if (e.repeat) return;
   audioUnlock();
   inp.keys[c] = 1; inp.any = true;
@@ -85,7 +91,7 @@ function inputPoll() {
   if (inp.kx) inp.mx = null;
 }
 function inputEnd() {
-  inp.dx = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false;
+  inp.dx = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false; inp.chars = '';
 }
 // immediate-mode hit test for UI: was this rectangle tapped this frame?
 function tapped(x, y, w, h) {

@@ -18,6 +18,8 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
 - Endless rounds: 3 generated waves, then a boss. Before each round pick 1 of 3 sectors
   (Assault / Fortress / Anomaly) from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 
+A top-10 leaderboard with names is kept on the device.
+
 ## Build
 
 ```

@@ -151,11 +151,52 @@ SCR.title = {
     // settings
     const by = H - 18;
     if (button(6, by, 30, 13, LANG ? 'РУС' : 'ENG', K.e)) { LANG ^= 1; store.set('lang', LANG); }
+    if (button(round(W / 2) - 22, by, 44, 13, T('top'), K.n)) { setScreen('board'); return; }
     if (button(W - 60, by, 54, 13, T('sound') + ' ' + T(muted ? 'off' : 'on'), muted ? K.t : K.e)) setMute(!muted);
-    text(VERSION, W / 2, by + 3, K['4'], 1);
+    text(VERSION, 3, 6, K['3']);
     if (inp.tap || inp.enter) { wantStart = true; sfx('select'); inp.tap = null; }
   },
 };
+
+// ---- leaderboard: the ten best runs on this device ----
+const LB_MAX = 10;
+function lbGet() { const a = store.get('lb', []); return Array.isArray(a) ? a : []; }
+// place (0-based) a new score would take
+function lbRank(sc) { const a = lbGet(); let i = 0; while (i < a.length && a[i].s >= sc) i++; return i; }
+function lbAdd(name, sc, rnd0, ty) {
+  const a = lbGet(), i = lbRank(sc);
+  a.splice(i, 0, { n: name, s: sc, r: rnd0, t: ty, d: new Date().toISOString().slice(0, 10) });
+  a.length = min(a.length, LB_MAX);
+  store.set('lb', a);
+  return i;
+}
+function drawBoard(y, hi = -1) {
+  const a = lbGet(), cw = min(W - 12, 190), x0 = round((W - cw) / 2);
+  text('#', x0 + 13, y, K['4'], 2); text(T('score'), x0 + cw - 22, y, K['4'], 2); text('R', x0 + cw - 1, y, K['4'], 2);
+  g.fillStyle = K['3']; g.fillRect(x0, y + 9, cw, 1);
+  for (let i = 0; i < LB_MAX; i++) {
+    const e = a[i], ry = y + 13 + i * 11;
+    const col = i == hi ? K[floor(timeNow * 5) % 2 ? '7' : 'n'] : !e ? K['3'] : i == 0 ? K.n : i < 3 ? K.o : K.u;
+    if (i == hi) { g.fillStyle = K['2']; g.fillRect(x0, ry - 2, cw, 11); }
+    text(i + 1, x0 + 13, ry, col, 2);
+    if (!e) { text('. . .', x0 + 19, ry, col); continue; }
+    text(e.n, x0 + 19, ry, col);
+    text(e.s, x0 + cw - 22, ry, col, 2);
+    text(e.r, x0 + cw, ry, K[['i', 'n', '6'][e.t] || 'u'], 2);
+  }
+  if (!a.length) textS(T('empty'), W / 2, y + 60, K.t, 1);
+}
+SCR.board = {
+  draw() {
+    bgDraw();
+    drawSun(W / 2, round(H * .2), 30, scrT);
+    dim2(.55);
+    textS(T('top'), W / 2, 14, K.o, 1, 2);
+    drawBoard(40);
+    if (button((W - 80) / 2, 40 + 13 + LB_MAX * 11 + 8, 80, 15, T('back'), K.b, inp.enter)) setScreen('title');
+  },
+};
+function dim2(a) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
 
 // debug / test hook (kept tiny on purpose)
 window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; } };
