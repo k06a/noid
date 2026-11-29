@@ -28,6 +28,7 @@ function drawHud() {
   }
   // pause button
   g.fillStyle = K.u; g.fillRect(W - 10, 2, 2, 7); g.fillRect(W - 6, 2, 2, 7);
+  if (typeof fpEnter == 'function') { panel(W - 37, 1, 18, 10, K.b, K['1']); text('3D', W - 28, 2, K.b, 1); }      // first-person 3D
   // boss bar
   if (boss && boss.max) {
     const fr = max(0, boss.hp) / boss.max;

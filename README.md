@@ -87,6 +87,12 @@
 - **Hangar.** One scrolling list: four ships with different hulls, guns and numbers of slots, and under them every
   artifact found so far — kept between runs. All rows share the same stat columns (fire rate, damage, blast radius,
   hull, luck, barrels), so comparing is a glance down a column; tap an artifact to fit it or take it off.
+- **Cockpit view.** The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
+  the formations, planets, stars, black holes and stations you were fighting are lifted into a voxel world and keep
+  moving, and enemy fire is re-aimed at your ship. Five guns of its own (pulse, scatter, plasma, homing missiles,
+  railgun), a heading tape that works as a compass to every target, and a soft force field that turns you back
+  if you stray from the fight. Everything is a sparse voxel octree ray-marched on the GPU at the game's own pixel
+  size, with HDR stars, bullets and explosions blooming through a 16-level dithered palette.
 - **Any screen.** The play field sizes itself to the display — phone, tablet, ultrawide — and speed view widens
   the lens and banks into the turn during warps and fire-rate boosts. A top-10 leaderboard is kept on the device.
 
@@ -99,6 +105,11 @@
 | Fire manually (auto off) | hold FIRE | hold the button | `Space` |
 | Pause | ⏸ in the corner | ⏸ | `P` / `Esc` |
 | Sound | menu | menu | `M` |
+| 3D cockpit / back | 3D button | 3D button | `V` |
+
+In 3D: drag anywhere to steer, hold FIRE (auto-fire still works on a target under the cross), tap the gun to switch,
+hold » to boost. With a mouse, click to take the stick (pointer lock) and aim with the mouse; `W`/`S` thrust,
+`Shift` boost, `Q`/`E` roll, arrows / `A`/`D` steer, `1`–`5` or the wheel switch guns, `Esc` pauses.
 
 ## One file, in order of use
 
@@ -126,6 +137,7 @@ npm ci
 npm run build              # dist/index.html — the packed game (+ icons, preview, build.json)
 npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
+npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
@@ -144,5 +156,7 @@ game polls `build.json`, shows an **Update** button when a newer version is out,
 бонусы. Станции из модулей, сферы Дайсона, 18 видов врагов, 5 боссов, бесконечные раунды с выбором одной из трёх
 сложностей (каталог из 360), капсулы с лутом пяти редкостей, ангар с кораблями и постоянными артефактами.
 Вся игра — один HTML-файл. Управление свайпами, огонь автоматический, интерфейс на русском и английском.
+Кнопка **3D** (или `V`) переносит в тот же сектор от первого лица: воксельный мир на разреженном октодереве,
+пиксель-арт с HDR-звёздами и пулями, пять пушек, компас до врагов и силовое поле, которое не даёт улететь далеко.
 
 **Играть:** https://k06a.github.io/noid/

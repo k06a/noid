@@ -7,6 +7,7 @@ let stepAcc = 0, lastT = 0;
 const VERSION = '__VERSION__';
 
 function setScreen(n, arg) {
+  if (scr && scr.leave) scr.leave();
   scr = SCR[n]; scrName = n; scrT = 0;
   fireBtns = []; fxs.fovT = fxs.turnT = 0;
   if (scr.enter) scr.enter(arg);
@@ -26,7 +27,7 @@ function frame(t) {
   scrT += dt;
   fxUpdate(dt);
   bgUpdate(dt);
-  if ((updCheckT -= dt) <= 0) { updCheckT = 180; if (scrName != 'play') checkUpdate(); }      // look for a new build every few minutes, never mid-fight
+  if ((updCheckT -= dt) <= 0) { updCheckT = 180; if (scrName != 'play' && scrName != 'fp') checkUpdate(); }      // look for a new build every few minutes, never mid-fight
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   gg.setTransform(1, 0, 0, 1, 0, 0);
