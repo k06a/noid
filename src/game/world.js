@@ -98,7 +98,7 @@ function hitTest(x, y, r, s) {
 // every damageable thing has: hp, T (type object with kill/hurt/draw), optional sh (bubble), shd (generator cover)
 function damage(s, dmg, src) {
   if (s.dead || s.inv) return 0;
-  if (s.num && src) { s.flash = .04; if (chance(.4)) part(s.x + rnd(-s.hw, s.hw), s.y + s.hh, rnd(-20, 20), rnd(10, 40), .2, '7ut', 1); return 0; }      // numbers only yield to arithmetic
+  if (s.num && src && !s.open) { s.flash = .04; if (chance(.4)) part(s.x + rnd(-s.hw, s.hw), s.y + s.hh, rnd(-20, 20), rnd(10, 40), .2, '7ut', 1); return 0; }      // numbers only yield to arithmetic (an inequality with its shield open is the exception)
   if (s.shd) { s.flash = .07; sfx('zap'); return 0; }
   if (s.sh > 0) {
     s.sh -= dmg; s.flash = .08; sfx('zap');

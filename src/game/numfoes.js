@@ -32,8 +32,8 @@ function mkFrac(v, d, x, cy) {
   return e;
 }
 // what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
-// or { r: [parts of each ring], v } for a ringed number
-const numMake = (it, x, cy) => it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+// { r: [parts of each ring], v } for a ringed number or { iq: band, v } for an inequality (ineq.js)
+const numMake = (it, x, cy) => it.iq ? mkIneq(it, x, cy) : it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
 function numSize(e) {
   if (e.mod) { e.hw = 10; e.hh = 10; return; }
   const tr = numTier(e.v);
@@ -52,7 +52,7 @@ function spawnNums() {
   numQueue = [];
   for (let i = 0; i < n; i++) {
     const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids);      // each next one a little bigger
-    numQueue.push(ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
+    numQueue.push(iqOn() && chance(.22) ? iqMake(l, ids) : ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
   }
   for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
   numT = 2; packT = 12; packN = 0;
@@ -87,6 +87,7 @@ function numMove(e, dt) {
   const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
   e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  if (e.iq) iqTick(e, dt);
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
@@ -237,6 +238,7 @@ function mathStep(dt) {
   prune(mshots);
 }
 function numStruck(e, m) {
+  if (e.iq) return iqStruck(e, m);                    // a band to enter, not a zero to reach (ineq.js)
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
   const q = m.q, f = mgHit(e.v0, e.v, q, e.mod, e.dn || 1), up = e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
