@@ -1,4 +1,7 @@
 [
+  { "v": "0.24.0",
+    "en": ["The cross of math guns can be dragged: press a cell and pull, it goes anywhere on the field, left-handers included", "The game remembers where you put it", "The 3D button is parked for now"],
+    "ru": ["Крест математических пушек можно перетаскивать: зажми клетку и тяни, он встанет где угодно на поле, левше тоже удобно", "Игра запоминает, куда ты его поставил", "Кнопка 3D пока спрятана"] },
   { "v": "0.23.0",
     "en": ["New boss, the Equation: a heart or a power-up sealed inside an expression like 2(3(♥+4)-2)", "Peel it from the outside in: minus guns take a +tail, plus guns a -tail, dividers a factor, × -1 a minus sign", "Deeper brackets every round, and from round 3 it writes itself new layers"],
     "ru": ["Новый босс Уравнение: сердечко или бонус запечатаны внутри выражения вроде 2(3(♥+4)-2)", "Снимай слои снаружи внутрь: минус-пушки берут хвост с плюсом, плюс-пушки хвост с минусом, деление берёт множитель, × -1 берёт знак минус", "С каждым раундом скобок больше, а с третьего раунда оно дописывает себе новые слои"] },

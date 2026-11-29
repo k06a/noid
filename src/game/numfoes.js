@@ -116,11 +116,9 @@ function drawNum(e) {
 
 // ---- the guns on the ship ----
 function mathArm() { mguns = mgArm(); mshots = []; }
-function mathPress(i, side) {
+function mathPress(i) {
   const s = mguns[i];
-  if (scrName != 'play' || paused || P.dead || pzUp()) return;
-  if (side !== undefined && side != mgHand) { mgHand = side; store.set('hand', side); sfx('click'); }
-  if (!s) return;
+  if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
   mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
@@ -178,35 +176,44 @@ function drawMath() {
     if (chance(.4)) part(x, y + 3, rnd(-6, 6), 30, .25, '7' + m.q.c, 1);
   }
 }
-// ---- the cross: a joystick made of the operations, above the console on the side of the player's hand ----
+// ---- the cross: a joystick made of the operations ----
 // Minus runs to the left of the hub and plus to the right, multiplying goes up and dividing down, × -1 sits in the
 // centre. Small operands are next to the hub, stronger ones further out, so each arm grows as guns are fitted.
 // Cells are finger-sized on the device in hand (~56 CSS px whatever the canvas scale) and touch each other, so
-// there is no dead gap to miss into. A faded mark in the other corner moves the cross there (left or right hand).
-let mgHand = store.get('hand', 1), mathBox = null;
+// there is no dead gap to miss into.
+// The cross can be dragged anywhere on the field: a press on a cell fires at once, and if the finger then travels
+// further than MATH_GRAB it carries the whole cross along (that finger does not steer the ship). The place is
+// remembered as the hub's share of the width and its height above the console, so it survives a rotated screen.
+const MATH_GRAB = 10;
+let mathPos = store.get('cross', null), mathBox = null, mathHub = null, mathGrab = 0;
 const mathCell = () => clamp(ceil(56 / SCALE), 16, 28);
-// how much of the left edge / right edge the cross takes, for the HUD around it
-const mathColH = by => !mathBox ? 0 : (mgHand == 0 ? by - mathBox.y0 : mathCell() + 4) + 2;
-const mathBallX = () => !mathBox ? W - 6 : mgHand == 1 ? mathBox.x0 - 6 : W - mathCell() - 8;
+// what the cross takes of the left edge (the power-up column goes above it) and of the bottom right corner
+const mathColH = by => mathBox && mathBox.x0 < 26 && mathBox.y1 > by - 60 ? by - mathBox.y0 + 2 : 0;
+const mathBallX = () => mathBox && mathBox.x1 > W - 14 && mathHub && mathBox.y1 > mathHub.by - 16 ? mathBox.x0 - 6 : W - 6;
+function mathDrag(dx, dy) {
+  if (!mathHub || scrName != 'play') return;
+  mathPos = { x: (mathHub.x + dx) / W, d: mathHub.by - (mathHub.y + dy) }; mathGrab = .25;
+}
+function mathDrop() { if (mathPos) store.set('cross', mathPos); }
 function drawMathHud(by) {
-  mathBtns = []; mathBox = null;
+  mathBtns = []; mathBox = mathHub = null;
   if (!mguns.length) return;
   const c = mathCell(), arms = [[], [], [], [], []];
   mguns.forEach((s, i) => { const a = mgArmOf(s.q); arms[a == 4 && arms[4].length ? 1 : a].push([s, i]); });
   for (const a of arms) a.sort((x, y) => abs(x[0].q.n) - abs(y[0].q.n));
   const L = arms[0].length, R = arms[1].length, U = arms[2].length, Dn = arms[3].length;
-  const cx = mgHand ? W - 2 - R * c - c / 2 : 2 + L * c + c / 2, cy = by - 4 - Dn * c - c / 2;
+  // where the player left it (bottom right until they move it), kept whole on the field between the top strip and the console
+  const x0 = 2 + L * c + c / 2, x1 = W - 2 - R * c - c / 2, y0 = TOPY + 12 + U * c + c / 2, y1 = by - 4 - Dn * c - c / 2;
+  const cx = round(clamp(mathPos ? mathPos.x * W : x1, x0, max(x0, x1))), cy = round(clamp(mathPos ? by - mathPos.d : y1, y0, max(y0, y1)));
+  if (mathPos) mathPos = { x: cx / W, d: by - cy };
+  mathHub = { x: cx, y: cy, by };
   mathBox = { x0: cx - c / 2 - L * c, x1: cx + c / 2 + R * c, y0: cy - c / 2 - U * c, y1: cy + c / 2 + Dn * c };
-  g.globalAlpha = .88;
+  if (mathGrab > 0) mathGrab -= frameDt;
+  g.globalAlpha = mathGrab > 0 ? .6 : .88;
   const dir = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   for (let a = 0; a < 4; a++) arms[a].forEach(([s, i], k) => mathCellDraw(s, i, cx + dir[a][0] * (k + 1) * c, cy + dir[a][1] * (k + 1) * c, c));
   if (arms[4].length) mathCellDraw(arms[4][0][0], arms[4][0][1], cx, cy, c, true);
-  // the other hand: a small faded cross in the opposite corner
-  const ox = mgHand ? 2 + c / 2 : W - 2 - c / 2, oy = by - 4 - c / 2, q = floor(c / 6);
-  g.globalAlpha = .3;
-  g.fillStyle = K.u; g.fillRect(round(ox - q * 2.5), round(oy - q / 2), q * 5, q); g.fillRect(round(ox - q / 2), round(oy - q * 2.5), q, q * 5);
   g.globalAlpha = 1;
-  mathBtns.push({ x: ox - c / 2 - 2, y: oy - c / 2, w: c + 4, h: c + 4, i: -1, side: 1 - mgHand });
 }
 function mathCellDraw(s, i, x, y, c, hub) {
   const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
@@ -217,5 +224,5 @@ function mathCellDraw(s, i, x, y, c, hub) {
   const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
   for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
   if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
-  mathBtns.push({ x: x0, y: y0, w: c, h: c, i, side: mgHand });
+  mathBtns.push({ x: x0, y: y0, w: c, h: c, i });
 }

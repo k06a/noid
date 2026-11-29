@@ -93,7 +93,7 @@
 - **Number enemies.** Some invaders carry a number and ignore bullets, the ball and blasts: only arithmetic beats
   them, and each has to be brought to exactly 0. The math guns form a cross above the console, a joystick made of
   operations: minus to the left and plus to the right, multiplying up and dividing down, `× -1` in the centre; a
-  press fires at once and a faded mark in the other corner moves the cross to the other hand. Division works only
+  press fires at once, and a press that travels drags the whole cross to wherever your thumb is. Division works only
   when exact (4 ÷ 3 does nothing), adding and subtracting never jump across zero (2 - 4 does nothing), and `× -1`
   flips the sign, so a negative number is finished with plus. Every hit shows its formula, a miss shows a red cross.
   Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
@@ -109,7 +109,7 @@
 - **Hangar.** One scrolling list: four ships with different hulls, guns and numbers of slots, and under them every
   artifact found so far — kept between runs. All rows share the same stat columns (fire rate, damage, blast radius,
   hull, luck, barrels), so comparing is a glance down a column; tap an artifact to fit it or take it off.
-- **Cockpit view.** The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
+- **Cockpit view** (its button is parked for now: `FP3D_ENTRY` in `src/game/screens.js`). The **3D** button in the top strip (or `V`) drops you into the same sector in first person:
   the formations, planets, stars, black holes and stations you were fighting are lifted into a voxel world and keep
   moving, and enemy fire is re-aimed at your ship. Five guns of its own (pulse, scatter, plasma, homing missiles,
   railgun), a heading tape that works as a compass to every target, and a soft force field that turns you back

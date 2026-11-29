@@ -10,7 +10,7 @@ for (const [name, opt] of [['phone', { w: 390, h: 844, touch: true }], ['desktop
   await ev(() => { NOID.god(true); NOID.start(0, 3, 2); });
   await t.sleep(1500);
   let r;
-  if (opt.touch) { const w = await ev(() => NOID.size[0]); await t.tap(w - 28, 5); await t.sleep(300); r = await ev(() => NOID.screen); }      // the 3D button in the top strip
+  if (opt.touch) r = await ev(() => NOID.fp());      // the button in the top strip is parked (FP3D_ENTRY), so enter through the test hook
   else { await ev(() => NOID.boss(1)); await t.sleep(2500); r = await ev(() => NOID.fp()); }
   await t.sleep(1200);
   await t.shot(`fp3d-${name}-enter`);
