@@ -33,7 +33,14 @@ function mkFrac(v, d, x, cy) {
 }
 // what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
 // or { r: [parts of each ring], v } for a ringed number
-const numMake = (it, x, cy) => it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+// Everything but a ringed number (its rings are its armour) arrives inside a ship of parts, see hullfoes.js;
+// bare: no ship, for the numbers that open a run
+function numMake(it, x, cy, bare) {
+  if (it.r) return mkRing(it.r, it.v, x, cy);
+  const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+  if (!bare && hullWanted()) mkHull(e);
+  return e;
+}
 function numSize(e) {
   if (e.mod) { e.hw = 10; e.hh = 10; return; }
   const tr = numTier(e.v);
@@ -47,14 +54,15 @@ let numQueue = [], numT = 0, packT = 0, packN = 0;
 const NUM_FIELD = () => 2 + (roundN > 3);                       // numbers on the field at once
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
-  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
+  // one number fewer from round 2 on: by then each of them has a hull to get through first
+  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0) - (roundN > 1), 3, 7), ids = mgLoadout();
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
   for (let i = 0; i < n; i++) {
     const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids);      // each next one a little bigger
     numQueue.push(ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
   }
-  for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
+  for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()), roundN == 1 && waveN == 1);
   numT = 2; packT = 12; packN = 0;
 }
 const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
@@ -84,9 +92,11 @@ function numMove(e, dt) {
   if (e.chT > 0) e.chT -= dt;
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
-  const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
-  e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);
+  const h = e.hull, mw = e.rings ? e.r + 20 : h ? h.mw : e.hw;      // a ringed number keeps its counts on the field too
+  e.x = clamp(e.cx + sin((h ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);      // a ship flies on its engines
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  if (h) hullStep(e, dt);
+  if (h && h.guns > 0) return;                         // a ship with guns left does its shooting with them
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
@@ -114,6 +124,7 @@ const NUM_T = {
     maybeDrop(e.x, e.y, EK.num.drop);
     boom(e.x, e.y, 2, EK.num.ramp);
     ringFx(e.x, e.y, 3, 90, .3, K['7'], 1);
+    hullShed(e);
   },
   draw: drawNum,
 };
@@ -122,6 +133,7 @@ const NUM_T = {
 // flickers and drips. Beating a monster down makes it shrink back through the same looks.
 const numTier = v => (v = abs(v)) < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
 function drawNum(e) {
+  if (e.hull) hullDraw(e);
   if (e.mod) return drawClock(e);
   if (e.rings) ringDraw(e);
   const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
@@ -167,6 +179,7 @@ function drawNum(e) {
     if (lit & 1) glow(x, ty + 3, 7, e.okc, .5);
     if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
   } else text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
+  if (e.hull && !e.hull.open) return hullSeal(e);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
     for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
@@ -195,6 +208,7 @@ function drawClock(e) {
   glow(x, y, 9, col, hot ? .45 : .14);
   text(e.v, x + 1, y - 3, hot ? K['7'] : K.v, 1);
   g.fillStyle = K.t; g.fillRect(x - 7 - f, y + 12, 1, 1); g.fillRect(x + 7 + f, y + 12, 1, 1);      // it shuffles on its feet
+  if (e.hull && !e.hull.open) return hullSeal(e);
   if (e.nope > 0) {
     g.fillStyle = K.i;
     for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
@@ -228,6 +242,7 @@ function mathStep(dt) {
     for (const e of foes) {
       if (!e.num || e.dead || e.ey > 0) continue;
       if (e.rings) { if (ringShot(e, m)) { m.dead = true; break; } continue; }      // plates first (ringfoes.js)
+      if (e.hull && hullShot(e, m)) { m.dead = true; break; }                       // armour, or a sealed core (hullfoes.js)
       if (!hitTest(m.x, m.y, 2, e)) continue;
       m.dead = true;
       numStruck(e, m);

@@ -194,6 +194,54 @@ fefeeeeefd
 feeeeeefed
 feeeeeeeed
 dddddddddd
+#hArm
+uuuuuus
+uttttts
+utvsvts
+utsssts
+utvsvts
+uttttts
+sssssss
+#hHull
+vvvvvvu
+vuuuuut
+vuuuuut
+vuutuut
+vuuuuut
+vuuuuut
+utttttt
+#hGun
+vvvvvvu
+vuuuuut
+vutstut
+utshstt
+.tshst.
+..shs..
+..3i3..
+#hEng
+..nmn.. ..mnm..
+..ono.. .nooon.
+.3sss3. .3sss3.
+vuttsut vuttsut
+vuttsut vuttsut
+vuuuuut vuuuuut
+utttttt utttttt
+#hWngL
+.......
+.....vu
+...vvut
+.vvuuut
+vuuuuut
+.ttuuut
+...tttt
+#hWngR
+.......
+uv.....
+tuvv...
+tuuuvv.
+tuuuuuv
+tuuutt.
+tttt...
 #crack
 .......... ..3.......
 ....3..... ..33..3...

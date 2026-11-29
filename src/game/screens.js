@@ -246,6 +246,8 @@ Object.assign(window.NOID, {
   god(v = true) { godMode = v; },
   num(v = 12) { return mkNum(v, W / 2, fieldY(.3)).v; },
   clock(v = 5) { return mkClock(v, W / 2, fieldY(.3)).v; },
+  hull(v = 12, n, seed) { const e = mkNum(v, W / 2, fieldY(.3)); mkHull(e, n, seed); return e; },
+  ship(n, seed, wc, hc, mh) { return shipText(shipGen(n, seed, wc, hc, mh)); },
   ring(ps = [3, 4], v = 1) { return mkRing(ps, v, W / 2, fieldY(.3)); },
   frac(v = 6, d = 8) { const e = mkFrac(v, d, W / 2, fieldY(.3)); return mgFrS(e.v, e.dn); },
   press(i) { mathPress(i); },
