@@ -1,8 +1,7 @@
 // ---------- input: swipe to move, fire buttons, mouse, keyboard ----------
 // Touch:  drag anywhere = move the ship, in both directions (relative, the finger never has to cover it).
-//         Fire is automatic. Tapping a FIRE button switches auto-fire off/on; with it off,
-//         holding the button fires (and the same finger still steers).
-// Mouse:  ship follows the cursor, button = fire.   Keys: arrows/AD, space, F (auto), P, M.
+//         Fire is always automatic; the cells of the math-gun cross fire their operation at once.
+// Mouse:  ship follows the cursor.   Keys: arrows/WASD, 1-6 (math guns), P, M.
 const SENS = 1.3;
 const inp = {
   dx: 0, dy: 0,   // relative movement accumulated this frame (logical px)
@@ -16,8 +15,7 @@ const inp = {
   typing: false, chars: '',   // name entry: keys go to inp.chars instead of hotkeys ('\b' = backspace)
   touch: false, keys: {},
 };
-let autoFire = store.get('auto', true);
-function toggleAuto() { autoFire = !autoFire; store.set('auto', autoFire); inp.autoT = 1.2; sfx('click'); }
+const autoFire = true;   // ordinary fire is always automatic; there is no switch for it
 const ptrs = new Map();
 let fireBtns = [];   // [{x,y,r}] set by the HUD while playing
 let mathBtns = [];   // [{x,y,w,h,i}] the math-gun buttons: a press fires that gun at once
@@ -58,7 +56,7 @@ function pointerUp(e) {
   if (performance.now() - r.t < 400 && r.mv < 9) {
     const p = toLogical(e);
     inp.tap = { x: p.x, y: p.y };
-    if (r.btn) toggleAuto(); else if (!r.mb) inp.act = true;
+    if (!r.mb) inp.act = true;
   }
 }
 addEventListener('pointerup', pointerUp);
@@ -80,8 +78,7 @@ addEventListener('keydown', e => {
   if (c == 'Escape' || c == 'KeyP') inp.pause = true;
   if (c == 'Enter' || c == 'Space') inp.enter = true;
   if (c == 'KeyM') setMute(!muted);
-  if (c == 'KeyF') toggleAuto();
-  if (/^(Digit|Numpad)[1-4]$/.test(c)) inp.num = +c.slice(-1);
+  if (/^(Digit|Numpad)[1-6]$/.test(c)) inp.num = +c.slice(-1);
 });
 addEventListener('keyup', e => { inp.keys[e.code] = 0; });
 addEventListener('blur', () => { inp.keys = {}; ptrs.clear(); inp.blur = true; });

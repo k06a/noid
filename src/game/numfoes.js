@@ -60,7 +60,7 @@ function numMove(e, dt) {
 }
 const NUM_T = {
   kill(e) {
-    award(EK.num.sc + e.v0 * 4, e.x, e.y);
+    award(EK.num.sc + abs(e.v0) * 4, e.x, e.y);
     maybeDrop(e.x, e.y, EK.num.drop);
     boom(e.x, e.y, 2, EK.num.ramp);
     ringFx(e.x, e.y, 3, 90, .3, K['7'], 1);
@@ -70,7 +70,7 @@ const NUM_T = {
 // The bigger the number, the nastier the thing carrying it. Five looks, by the value it holds right now:
 // a harmless plate, then horns and eyes, then fangs, then claws and a dark aura, then a spiked horror that
 // flickers and drips. Beating a monster down makes it shrink back through the same looks.
-const numTier = v => v < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
+const numTier = v => (v = abs(v)) < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
 function drawNum(e) {
   const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
   const x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh, f = floor(e.t * 4) % 2, pul = .5 + .5 * sin(e.t * (3 + tr));
@@ -117,8 +117,9 @@ function drawNum(e) {
 function mathArm() { mguns = mgArm(); mshots = []; }
 function mathPress(i, side) {
   const s = mguns[i];
-  if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
-  if (side !== undefined && side != mgHand) { mgHand = side; store.set('hand', side); }
+  if (scrName != 'play' || paused || P.dead || pzUp()) return;
+  if (side !== undefined && side != mgHand) { mgHand = side; store.set('hand', side); sfx('click'); }
+  if (!s) return;
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
   mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
@@ -159,7 +160,7 @@ function numStruck(e, m) {
   popup(e.x, e.y - 12, f.txt, numBtnCol(q));
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
-  sfx('pick', 1 + .1 * min(6, e.v0 / max(1, e.v)), .6);
+  sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
   if (f.zero) {
     e.hp = 0; e.dead = true; NUM_T.kill(e);
     popup(e.x, e.y - 22, '+' + f.coins + ' ¤', K.o);
@@ -175,33 +176,44 @@ function drawMath() {
     if (chance(.4)) part(x, y + 3, rnd(-6, 6), 30, .25, '7' + m.q.c, 1);
   }
 }
-// the buttons, a column on the right edge above the console: label, the rounds left, the reload creeping up
-// The column is drawn on both edges: the side last pressed is the player's hand and shows in full, the other one
-// fades but still works (left- and right-handed play). The choice is remembered.
-let mgHand = store.get('hand', 1);
+// ---- the cross: a joystick made of the operations, above the console on the side of the player's hand ----
+// Minus runs to the left of the hub and plus to the right, multiplying goes up and dividing down, × -1 sits in the
+// centre. Small operands are next to the hub, stronger ones further out, so each arm grows as guns are fitted.
+// Cells are finger-sized on the device in hand (~56 CSS px whatever the canvas scale) and touch each other, so
+// there is no dead gap to miss into. A faded mark in the other corner moves the cross there (left or right hand).
+let mgHand = store.get('hand', 1), mathBox = null;
+const mathCell = () => clamp(ceil(56 / SCALE), 16, 28);
+// how much of the left edge / right edge the cross takes, for the HUD around it
+const mathColH = by => !mathBox ? 0 : (mgHand == 0 ? by - mathBox.y0 : mathCell() + 4) + 2;
+const mathBallX = () => !mathBox ? W - 6 : mgHand == 1 ? mathBox.x0 - 6 : W - mathCell() - 8;
 function drawMathHud(by) {
-  mathBtns = [];
-  for (const side of [0, 1]) {
-    g.globalAlpha = side == mgHand ? 1 : .3;
-    mathColumn(by, side);
-    g.globalAlpha = 1;
-  }
+  mathBtns = []; mathBox = null;
+  if (!mguns.length) return;
+  const c = mathCell(), arms = [[], [], [], [], []];
+  mguns.forEach((s, i) => { const a = mgArmOf(s.q); arms[a == 4 && arms[4].length ? 1 : a].push([s, i]); });
+  for (const a of arms) a.sort((x, y) => abs(x[0].q.n) - abs(y[0].q.n));
+  const L = arms[0].length, R = arms[1].length, U = arms[2].length, Dn = arms[3].length;
+  const cx = mgHand ? W - 2 - R * c - c / 2 : 2 + L * c + c / 2, cy = by - 4 - Dn * c - c / 2;
+  mathBox = { x0: cx - c / 2 - L * c, x1: cx + c / 2 + R * c, y0: cy - c / 2 - U * c, y1: cy + c / 2 + Dn * c };
+  g.globalAlpha = .88;
+  const dir = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  for (let a = 0; a < 4; a++) arms[a].forEach(([s, i], k) => mathCellDraw(s, i, cx + dir[a][0] * (k + 1) * c, cy + dir[a][1] * (k + 1) * c, c));
+  if (arms[4].length) mathCellDraw(arms[4][0][0], arms[4][0][1], cx, cy, c, true);
+  // the other hand: a small faded cross in the opposite corner
+  const ox = mgHand ? 2 + c / 2 : W - 2 - c / 2, oy = by - 4 - c / 2, q = floor(c / 6);
+  g.globalAlpha = .3;
+  g.fillStyle = K.u; g.fillRect(round(ox - q * 2.5), round(oy - q / 2), q * 5, q); g.fillRect(round(ox - q / 2), round(oy - q * 2.5), q, q * 5);
+  g.globalAlpha = 1;
+  mathBtns.push({ x: ox - c / 2 - 2, y: oy - c / 2, w: c + 4, h: c + 4, i: -1, side: 1 - mgHand });
 }
-// Finger-sized on the device in hand: a button is at least ~48 CSS px tall and ~56 wide whatever the canvas scale
-// (SCALE = CSS px per game pixel), and the touch area also takes the gap between buttons and a margin inwards.
-const mathBtnH = () => clamp(ceil(48 / SCALE), 14, 28), mathBtnW = () => clamp(ceil(56 / SCALE), 26, 32);
-const mathColH = () => mguns.length ? mguns.length * (mathBtnH() + 2) + 2 : 0;
-function mathColumn(by, side) {
-  const bw = mathBtnW(), bh = mathBtnH(), x = side ? W - bw - 1 : 1, big = bh >= 20, pad = 5;
-  mguns.forEach((s, i) => {
-    const y = by - 4 - (i + 1) * (bh + 2), q = s.q, c = numBtnCol(q), empty = s.ammo <= 0;
-    panel(x, y, bw, bh, empty ? K['4'] : c, K[s.kick > 0 ? '3' : '1']);
-    if (big) text(mgLabel(q), x + bw / 2, y + (bh - 6) / 2 - 7, empty ? K['4'] : c, 1, 2);
-    else text(mgLabel(q), x + 4, y + 2, empty ? K['4'] : c);
-    if (!inp.touch) text(i + 1, x + bw - 3, y + 2, K['3'], 2);
-    const pw = min(big ? 3 : 2, floor((bw - 4) / s.cap) - 1), ph = big ? 3 : 2;
-    for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? c : K['3']; g.fillRect(x + 2 + k * (pw + 1), y + bh - ph - 2, pw, ph); }
-    if (s.ammo < s.cap) { g.fillStyle = c; g.fillRect(x + 2, y + bh - 2, round((bw - 4) * s.rt / q.rl), 1); }
-    mathBtns.push({ x: side ? x - pad : 0, y: y - 1, w: bw + pad + 1, h: bh + 2, i, side });
-  });
+function mathCellDraw(s, i, x, y, c, hub) {
+  const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
+  panel(x0, y0, c - 1, c - 1, empty ? K['4'] : col, K[s.kick > 0 ? '3' : hub ? '2' : '1']);
+  const sc = textW(lab) * 2 <= c - 1 ? 2 : 1;
+  text(lab, x0 + (c - 1) / 2, y0 + (c - 6) / 2 - (sc > 1 ? 7 : 4), empty ? K['4'] : col, 1, sc);
+  if (!inp.touch) text(i + 1, x0 + c - 3, y0 + 2, K['4'], 2);
+  const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
+  for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
+  if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
+  mathBtns.push({ x: x0, y: y0, w: c, h: c, i, side: mgHand });
 }

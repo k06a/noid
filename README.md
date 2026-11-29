@@ -68,7 +68,7 @@
 ## The game
 
 - **Fly and deflect.** Swipe anywhere to fly the ship — sideways and up and down inside the lower band. Keep the
-  ball in play; hit it on the way up to smash it. Fire is automatic (tap FIRE or press `F` to toggle).
+  ball in play; hit it on the way up to smash it. Fire is always automatic.
 - **Gravity for everything.** Planets, stars and black holes pull the ball, bullets and falling bonuses. Bullets
   lean along their path and circle black holes; a ball that grazes one swings round and peels away, a dead-centre
   hit tunnels straight through and comes out faster. A black hole pulls far harder than its size suggests once you
@@ -91,12 +91,14 @@
   Lightning is a chain reaction: every target struck passes the charge on to its 2–3 nearest neighbours, step by
   step, and its reach and depth grow with the gun's power (level × barrels × damage).
 - **Number enemies.** Some invaders carry a number and ignore bullets, the ball and blasts: only arithmetic beats
-  them. Math-gun buttons on both edges (keys `1`-`4`; the side you press stays bright, the other fades, for left- or
-  right-handed play) fire `÷2 ÷3 ÷5 ÷7` and `-1 -2 -4 -8` the moment they are
-  pressed. Division works only when exact (4 ÷ 3 does nothing) and subtraction never goes below zero (2 - 4 does
-  nothing), so you divide to shrink and subtract to finish at exactly 0. Every hit shows its formula, a miss shows a
-  red cross. Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins
-  numbers pay, and four guns (`-1` always among them) are picked in the hangar. The numbers grow with the round.
+  them, and each has to be brought to exactly 0. The math guns form a cross above the console, a joystick made of
+  operations: minus to the left and plus to the right, multiplying up and dividing down, `× -1` in the centre; a
+  press fires at once and a faded mark in the other corner moves the cross to the other hand. Division works only
+  when exact (4 ÷ 3 does nothing), adding and subtracting never jump across zero (2 - 4 does nothing), and `× -1`
+  flips the sign, so a negative number is finished with plus. Every hit shows its formula, a miss shows a red cross.
+  Guns are earned by zeroing numbers, the stronger ones reload slower, magazines are bought with the coins numbers
+  pay, and six guns (`-1` and `× -1` always among them) are picked in the hangar. The numbers grow with the round,
+  and so does how frightening their carriers look.
 - **Endless rounds.** Three generated waves, then one of five bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
 - **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
@@ -123,8 +125,7 @@
 | | Touch | Mouse | Keyboard |
 |---|---|---|---|
 | Fly | swipe anywhere | move the cursor | arrows / `WASD` |
-| Auto-fire on / off | tap a FIRE button | — | `F` |
-| Fire manually (auto off) | hold FIRE | hold the button | `Space` |
+| Math guns | tap a cell of the cross | click it | `1`-`6` |
 | Pause | ⏸ in the corner | ⏸ | `P` / `Esc` |
 | Sound | menu | menu | `M` |
 | 3D cockpit / back | 3D button | 3D button | `V` |
