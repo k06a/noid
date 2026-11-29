@@ -42,14 +42,17 @@ console.log('coins', before, '->', JSON.stringify(after));
   console.log('touch press ammo', a0, '->', a1, 'auto', auto0, auto1);
   if (a1 != a0 - 1 || auto1 != auto0) { console.error('touch press did not fire'); process.exit(1); }
 }
-// the faded mark in the other corner moves the cross to the left hand
+// a press on the cross that travels drags it: pull it to the left edge and check it stays whole on the field
 {
-  const [lx, ly, n] = await ev(() => { const b = mathBtns.find(b => b.i < 0); return [b.x + b.w / 2, b.y + b.h / 2, mathBtns.length]; });
-  await t.tap(lx, ly); await t.sleep(300);
-  const hand = await ev(() => mgHand);
-  console.log('buttons', n, 'hand after left tap', hand, 'lives', await ev(() => P.perk.revive + 1));
+  const [hx, hy, a0] = await ev(() => [mathHub.x, mathHub.y, mguns.map(s => s.ammo).join()]);
+  const [sx, sy] = await t.toView(hx, hy), [ex, ey] = await t.toView(20, hy - 30);
+  await t.page.touchscreen.touchStart(sx, sy);
+  for (let i = 1; i <= 10; i++) { await t.page.touchscreen.touchMove(sx + (ex - sx) * i / 10, sy + (ey - sy) * i / 10); await t.sleep(30); }
+  await t.page.touchscreen.touchEnd(); await t.sleep(200);
+  const r = await ev(() => ({ box: mathBox, saved: store.get('cross', null), W, px: P.x, lives: P.perk.revive + 1, top: TOPY }));
+  console.log('cross dragged left', JSON.stringify(r));
   await t.shot('num-lefthand');
-  if (hand != 0 || n != (await ev(() => mguns.length)) + 1) { console.error('left-hand column broken'); process.exit(1); }
+  if (!r.saved || r.box.x0 < 0 || r.box.x0 > 6 || r.box.x1 > r.W || r.box.y0 < r.top) { console.error('drag broken'); process.exit(1); }
 }
 // hangar
 await ev(() => { meta.coins = 40; meta.zeroed = 11; saveMeta(); setScreen('hangar'); });

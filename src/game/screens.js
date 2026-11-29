@@ -1,4 +1,5 @@
 // ---------- screens: play, sector choice, round summary, game over ----------
+const FP3D_ENTRY = false;      // the 3D cockpit is parked: set to true to bring back its button in the top strip and the V key
 let paused = false, slowMo = 1, shotTick = 0;
 
 function worldStep(dt) {
@@ -41,7 +42,7 @@ SCR.play = {
     if (pzUp()) { gameSpeed = 1; pzFrame(dt); return; }
     if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
-    if (!P.dead && typeof fpEnter == 'function' && (tapped(W - 40, 0, 20, 13) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
+    if (!P.dead && typeof fpEnter == 'function' && FP3D_ENTRY && (tapped(W - 40, 0, 20, 13) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
     gameSpeed = slowMo * (P.slow > 0 ? .5 : 1) * (D.flux ? 1 + sin(waveT * .9) * .07 * D.flux : 1);
     const tt = P.slow > 0 ? [.72, .9, 1.2] : [1, 1, 1];
     for (let i = 0; i < 3; i++) fxs.tint[i] += (tt[i] - fxs.tint[i]) * min(1, dt * 6);
