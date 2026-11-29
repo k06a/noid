@@ -8,6 +8,10 @@
 // Adding and subtracting never jump across zero (2 - 4 and -2 + 4 do nothing). Multiplying grows the number and
 // × -1 flips its sign, which swaps the finishing arm: a positive number is finished with minus, a negative one with
 // plus. Nothing may leave the range -999..999.
+// A clock is a number that lives on a circle (m = 12 hours, twelve o'clock is 0), and there nothing is refused but an
+// inexact division: every result is taken round the circle. 3 - 4 lands on 11, 11 + 2 on 1, 4 × 3 on 0, × -1 mirrors
+// the face. So a gun can jump over zero for ever: -3 from 1 only ever sees 10, 7, 4, 1, while -5 shares no factor
+// with 12 and gets to 0 from anywhere.
 // op: '-', '+', '×' or '÷'; n: the operand; rl: seconds to reload one round (the stronger the gun, the longer);
 // c: colour; need: numbers zeroed in total (over all runs) before the gun is earned. Keep the list sorted by need.
 // A view lays the guns out as a cross: '-' left, '+' right, '×' up, '÷' down, × -1 in the centre; a gun may name
@@ -21,8 +25,10 @@ const MG = [
   { id: 'd3', op: '÷', n: 3, rl: 1.5, c: 'e', need: 10 },
   { id: 'm2', op: '×', n: 2, rl: 1.0, c: 'm', need: 15 },
   { id: 's4', op: '-', n: 4, rl: 1.4, c: 'o', need: 20 },
+  { id: 's3', op: '-', n: 3, rl: 1.15, c: 'f', need: 24 },
   { id: 'a2', op: '+', n: 2, rl: .9, c: 'v', need: 28 },
   { id: 'd5', op: '÷', n: 5, rl: 2.1, c: '6', need: 35 },
+  { id: 's5', op: '-', n: 5, rl: 1.6, c: 'j', need: 40 },
   { id: 'm3', op: '×', n: 3, rl: 1.5, c: 'm', need: 45 },
   { id: 's8', op: '-', n: 8, rl: 2.1, c: 'n', need: 55 },
   { id: 'd7', op: '÷', n: 7, rl: 2.8, c: 'i', need: 80 },
@@ -33,6 +39,8 @@ const MG_BASE = 's1', MG_TOP = 999;
 const mgArmOf = q => q.arm !== undefined ? q.arm : q.op == '×' && q.n < 0 ? 4 : q.op == '-' ? 0 : q.op == '×' ? 2 : q.op == '÷' ? 3 : 1;
 const MAG0 = 3, MAG_MAX = 10; // rounds in a magazine: three to start, bought one at a time up to ten
 const MG_GAP = .12;           // shortest time between two rounds of the same gun
+const CLOCK_M = 12;           // hours on a clock enemy
+const CLOCK_NEED = 6;         // numbers zeroed in total before clocks start to turn up
 const mgDef = id => MG.find(q => q.id == id);
 const mgLabel = q => q.op + q.n;
 const mgOpen = q => (meta.zeroed | 0) >= q.need;
@@ -58,19 +66,27 @@ function mgToggle(id) {        // returns 'on', 'off', 'full' or 'fixed'
   if (cur.length + MG_FIXED.length >= MG_SLOTS) return 'full';
   meta.mg = [...cur, id]; saveMeta(); return 'on';
 }
-// the arithmetic: the new value, or null when the operation does not apply
-function mgApply(v, q) {
+// the arithmetic: the new value, or null when the operation does not apply. m is the modulus of a clock (0: a plain
+// number); mgRaw is the same result before it is taken round the circle (3 - 4 is -1 there, and 11 on the face)
+function mgRaw(v, q) {
+  const n = q.n;
+  if (q.op == '÷') return !v || v % n ? null : v / n;
+  return q.op == '×' ? v * n : q.op == '+' ? v + n : v - n;
+}
+function mgApply(v, q, m = 0) {
   const n = q.n;
   let r;
+  if (m) { r = mgRaw(v, q); return r === null ? null : (r % m + m) % m; }
   if (q.op == '÷') { if (!v || v % n) return null; r = v / n; }
   else if (q.op == '×') r = v * n;
   else { r = q.op == '+' ? v + n : v - n; if (r && (r > 0) != (v > 0)) return null; }      // never across zero
   return abs(r) > MG_TOP ? null : r + 0;
 }
-// what a hit looks like in words: '12 ÷ 2 = 6', or '4 ÷ 3' with ok false
-function mgFormula(v, q) {
-  const r = mgApply(v, q), s = v + ' ' + q.op + ' ' + q.n;
-  return { r, ok: r !== null, txt: r !== null ? s + ' = ' + r : s };
+// what a hit looks like in words: '12 ÷ 2 = 6', or '4 ÷ 3' with ok false. On a clock the twelves that fell away are
+// written out, '3 - 4 + 12 = 11' or '5 × 3 - 12 = 3', and laps says how many (signed: below zero is negative)
+function mgFormula(v, q, m = 0) {
+  const r = mgApply(v, q, m), s = v + ' ' + q.op + ' ' + q.n, laps = m && r !== null ? (mgRaw(v, q) - r) / m : 0;
+  return { r, ok: r !== null, laps, txt: r !== null ? s + (laps ? (laps > 0 ? ' - ' : ' + ') + abs(laps) * m : '') + ' = ' + r : s };
 }
 
 // ---- runtime: one magazine per gun. Reload is free and endless but not instant: one round every q.rl seconds ----
@@ -92,13 +108,13 @@ function mgTake(s) {
   return s.q;
 }
 // a round lands on a number: the formula, plus coins and unlocks when it reaches 0
-function mgHit(v0, v, q) {
-  const f = mgFormula(v, q);
+function mgHit(v0, v, q, m = 0) {
+  const f = mgFormula(v, q, m);
   f.zero = f.r === 0;
   if (f.zero) {
     const before = MG.filter(mgOpen).length;
     meta.zeroed = (meta.zeroed | 0) + 1;
-    f.coins = max(1, round(sqrt(abs(v0)) / 1.4));
+    f.coins = max(1, round(sqrt(abs(v0) + m) / 1.4));
     meta.coins += f.coins;
     f.unlocked = MG.filter(mgOpen).slice(before);
     saveMeta();
@@ -127,13 +143,16 @@ function mgNumber(lvl, ids = mgLoadout()) {
   }
   return rndi(1, 9);
 }
-// fewest rounds that bring v to 0 with these guns (breadth-first over -999..999), -1 when there is no way
-function mgPar(v, ids = mgLoadout()) {
+// where a clock starts: any hour but twelve
+const mgClock = () => rndi(1, CLOCK_M - 1);
+const mgClocksOn = () => (meta.zeroed | 0) >= CLOCK_NEED;
+// fewest rounds that bring v to 0 with these guns (breadth-first over -999..999, or round the clock), -1 when there is no way
+function mgPar(v, ids = mgLoadout(), m = 0) {
   const qs = ids.map(mgDef), seen = new Map([[v, 0]]), q = [v];
   for (let i = 0; i < q.length; i++) {
     const x = q[i], d = seen.get(x);
     if (x == 0) return d;
-    for (const g of qs) { const y = mgApply(x, g); if (y !== null && !seen.has(y)) { seen.set(y, d + 1); q.push(y); } }
+    for (const g of qs) { const y = mgApply(x, g, m); if (y !== null && !seen.has(y)) { seen.set(y, d + 1); q.push(y); } }
   }
   return -1;
 }

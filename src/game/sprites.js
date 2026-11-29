@@ -241,6 +241,33 @@ ttttsstss3s
 9a9a9a 9a9a9a
 .9...9 ..9..9
 9....9 .9...9
+#eClock m
+..mmm......
+.mnnnm...tt
+.mnnnm....t
+.mnnnm..uuu
+.mnnnuuusss
+..mmuusss11
+...uss11113
+..uss131111
+.uus1111111
+.us13111111
+.us11111111
+uss11111111
+us111111111
+us131111111
+us111111111
+uss11111111
+.us11111111
+.us13111111
+.uus1111111
+..uss113111
+...uss11113
+....uusss11
+.....uuusss
+....t...uuu
+...t.......
+..tt.......
 #eAimer m
 ..h.hh ..h.hh
 .hihii .hihii

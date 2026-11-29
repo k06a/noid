@@ -3,6 +3,8 @@
 // clink. Each math gun has a button on the right edge (keys 1-4); pressing it fires one round of that operation at
 // once. A round that lands shows its formula ('12 ÷ 2 = 6'); one that cannot apply ('4 ÷ 3', '2 - 4') bounces off
 // with a red cross. At exactly 0 the enemy dies and pays coins. The rules and the guns live in mathguns.js.
+// A clock is a number on a circle of twelve: the same guns, but a result that leaves the face is carried round it
+// instead of being refused, the hand sweeps past twelve and the bells ring. Some guns keep jumping over zero.
 EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .15, ramp: '7onba9', free: 1 };
 let mguns = [], mshots = [];
 const numBtnCol = q => K[q.c];
@@ -15,7 +17,15 @@ function mkNum(v, x, cy) {
   numSize(e);
   return e;
 }
-function numSize(e) { const tr = numTier(e.v); e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
+function mkClock(v, x, cy) {
+  const e = mkNum(v, x, cy);
+  e.mod = CLOCK_M; e.spr = 'eClock'; e.va = v; e.vt = v; e.vs = 9; e.vd = -1; e.bell = 0;
+  numSize(e);
+  return e;
+}
+// what waits in the queue is a number, or { c: hour } for a clock
+const numMake = (it, x, cy) => it.c ? mkClock(it.c, x, cy) : mkNum(it, x, cy);
+function numSize(e) { if (e.mod) { e.hw = 10; e.hh = 10; return; } const tr = numTier(e.v); e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
 // The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
 // a few on the field, the rest queued and arriving as the field empties. While any task is open, packs of ordinary
@@ -27,14 +37,14 @@ function spawnNums() {
   const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
-  for (let i = 0; i < n; i++) numQueue.push(mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
-  for (let i = 0, k = NUM_FIELD(); i < k; i++) mkNum(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
+  for (let i = 0; i < n; i++) numQueue.push(mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
+  for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
   numT = 2; packT = 12; packN = 0;
 }
-const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.dead) n++; return n; };
+const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
 const numsLeft = () => numQueue.length + numsAlive();
 function numDirector(dt) {
-  if (numQueue.length && numsAlive() < NUM_FIELD() && (numT -= dt) <= 0) { numT = 2; mkNum(numQueue.shift(), rnd(24, W - 24), fieldY(.25 + .45 * random())); sfx('spawn', .8); }
+  if (numQueue.length && numsAlive() < NUM_FIELD() && (numT -= dt) <= 0) { numT = 2; numMake(numQueue.shift(), rnd(24, W - 24), fieldY(.25 + .45 * random())); sfx('spawn', .8); }
   if (!numsLeft() || (packT -= dt) > 0) return;
   let crowd = 0;
   for (const e of foes) if (!e.dead && !e.num && !e.noreq) crowd++;
@@ -51,13 +61,33 @@ function numDirector(dt) {
   popup(W / 2, 30, T('reinf'), K.i, 1); sfx('warn', 1.3, .5);
 }
 function numMove(e, dt) {
-  if (e.eq) return;                                   // an equation is flown by its boss
+  if (e.eq) eqStep(e, dt);                            // a loot capsule: an expression around a power-up (late/equation.js)
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
+  if (e.mod) clockTurn(e, dt);
   e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, e.hw + 2, W - e.hw - 2);
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
+}
+// The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
+// multiplying, as many laps as the arithmetic took. va and vt count hours without wrapping until it gets there.
+function clockTurn(e, dt) {
+  if (e.bell > 0) e.bell -= dt;
+  if (e.va == e.vt) return;
+  const was = e.va, m = e.mod;
+  e.va = e.vd < 0 ? max(e.vt, e.va - dt * e.vs) : min(e.vt, e.va + dt * e.vs);
+  if (floor(was / m) != floor(e.va / m)) {             // through twelve: the bells ring
+    e.bell = .5;
+    ringFx(e.x, e.y - 7, 2, 70, .3, K.n, 1);
+    for (let i = 0; i < 8; i++) part(e.x + rnd(-8, 8), e.y - 11, rnd(-40, 40), rnd(-60, -15), rnd(.25, .5), '7onm', 1);
+    sfx('pick', 2, .5);
+  }
+  if (e.va == e.vt) e.va = e.vt = (e.vt % m + m) % m;
+}
+function clockSet(e, v, r, q) {                        // send the hand from hour v to hour r, the way the shot took it
+  const m = e.mod, to = q.n < 0 ? v - ((v - r) % m + m) % m : mgRaw(v, q), d = abs(to - v);      // × -1 just swings back to the mirror hour
+  e.va = v; e.vt = to; e.vd = to > v ? 1 : -1; e.vs = max(9, d / (.42 + .012 * d));
 }
 const NUM_T = {
   kill(e) {
@@ -73,6 +103,7 @@ const NUM_T = {
 // flickers and drips. Beating a monster down makes it shrink back through the same looks.
 const numTier = v => (v = abs(v)) < 10 ? 0 : v < 30 ? 1 : v < 100 ? 2 : v < 300 ? 3 : 4;
 function drawNum(e) {
+  if (e.mod) return drawClock(e);
   const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
   const x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh, f = floor(e.t * 4) % 2, pul = .5 + .5 * sin(e.t * (3 + tr));
   const hot = e.flash > 0 || e.ok > 0, base = ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
@@ -114,6 +145,34 @@ function drawNum(e) {
   }
 }
 
+// An alarm clock: twelve pips round the face, the hours it shows lit from twelve round to the hand, the hour itself
+// in the middle. Twelve o'clock, the goal, is the gold pip under the bells.
+function drawClock(e) {
+  const m = e.mod, jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : e.bell > 0 ? round(sin(e.bell * 90) * 1.5) : 0;
+  const x = round(e.x) + jx, y = round(e.y), hot = e.flash > 0 || e.ok > 0, f = floor(e.t * 4) % 2;
+  const at = (e.va % m + m) % m, col = e.nope > 0 ? K.i : hot ? e.okc : K.b, run = e.va != e.vt;
+  spr('eClock', x, y);
+  if (e.nope > 0 || hot) circ(x, y, 10, col);
+  if (e.bell > 0) for (const sd of [-1, 1]) { glow(x + sd * 7, y - 11, 4, K.n, .8); g.fillStyle = K['7']; g.fillRect(x + sd * 7 - 1, y - 12, 3, 2); }
+  for (let h = 0; h < m; h++) {
+    const a = h * TAU / m, hx = x + round(sin(a) * 7), hy = y - round(cos(a) * 7), back = ((e.vd < 0 ? h - at : at - h) % m + m) % m;
+    // a hand on the move leaves the hours it has just left burning behind it
+    g.fillStyle = h == 0 ? (e.bell > 0 ? K['7'] : K.n) : run && back < 3 ? K[back < 1 ? '7' : back < 2 ? 'o' : 'n'] : h <= at + .01 ? col : K['3'];
+    g.fillRect(hx, hy, 1, 1);
+    if (h == 0) { g.fillRect(hx, hy - 1, 1, 1); if (e.bell > 0) glow(hx, hy, 3, K.n, .9); }
+  }
+  // the hand is a bead that rides the rim: on the hour it shows, and round past twelve when a shot carries it there
+  const a = at * TAU / m, bx = x + sin(a) * 9.5, by = y - cos(a) * 9.5;
+  disc(bx, by, 1, K['7']); glow(bx, by, 3, run ? K.o : col, .9);
+  glow(x, y, 9, col, hot ? .45 : .14);
+  text(e.v, x + 1, y - 3, hot ? K['7'] : K.v, 1);
+  g.fillStyle = K.t; g.fillRect(x - 7 - f, y + 12, 1, 1); g.fillRect(x + 7 + f, y + 12, 1, 1);      // it shuffles on its feet
+  if (e.nope > 0) {
+    g.fillStyle = K.i;
+    for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
+  }
+}
+
 // ---- the guns on the ship ----
 function mathArm() { mguns = mgArm(); mshots = []; }
 function mathPress(i) {
@@ -149,21 +208,22 @@ function mathStep(dt) {
 }
 function numStruck(e, m) {
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, f = mgHit(e.v0, e.v, q);
+  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod), up = e.mod ? 21 : 12;      // the words go above the bells
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
     e.nope = .5;
-    popup(e.x, e.y - 12, f.txt + ' ×', K.i);
+    popup(e.x, e.y - up, f.txt + ' ×', K.i);
     for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
     sfx('bad', 1.5, .6);
     return;
   }
-  popup(e.x, e.y - 12, f.txt, numBtnCol(q));
+  popup(e.x, e.y - up, f.txt, numBtnCol(q));
+  if (e.mod) clockSet(e, e.v, f.r, q);
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
   if (f.zero) {
     e.hp = 0; e.dead = true; NUM_T.kill(e);
-    popup(e.x, e.y - 22, '+' + f.coins + ' ¤', K.o);
+    popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤', K.o);
     for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   }
 }

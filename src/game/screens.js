@@ -241,9 +241,11 @@ Object.assign(window.NOID, {
     ARCH[name][4]();
   },
   boss(id) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; spawnBoss(id); },
-  eq(L, prize) { NOID.boss(5); const q = boss.core.eq; q.L.length = 0; q.L.push(...L); q.depth = L.length; if (prize) { q.prize = prize; q.atom = prize == 'life' ? '♥' : '★'; } boss.max = boss.hp = 1; return eqStr(q); },
+  eq(L, loot) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; boss = bossEquation(loot, L); return eqStr(boss.core.eq); },
+  eqFoe(L, loot) { const e = eqSpawn(1, loot, L); e.ey = 0; return eqStr(e.eq); },
   god(v = true) { godMode = v; },
   num(v = 12) { return mkNum(v, W / 2, fieldY(.3)).v; },
+  clock(v = 5) { return mkClock(v, W / 2, fieldY(.3)).v; },
   press(i) { mathPress(i); },
   nums() { return foes.filter(e => e.num && !e.dead).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },
