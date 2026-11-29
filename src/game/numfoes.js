@@ -63,7 +63,7 @@ function numGroup(items, y = fieldY(.25 + .3 * random()), drop = 0) {
 }
 const PACK_PAY = n => max(.1, 1 - .25 * n);                      // what the n-th pack pays: 100%, 75%, 50%, 25%, then 10%
 function spawnNums() {
-  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
+  const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
   // Plain numbers and clocks come as a linked group, each next one a little bigger; a linked group clears in fewer
