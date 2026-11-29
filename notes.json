@@ -1,7 +1,10 @@
 [
-  { "v": "0.13.0",
+  { "v": "0.14.0",
     "en": ["3D button: fly your ship in first person through the same sector", "Voxel world, five guns, a compass to the enemies, a zone you cannot leave"],
     "ru": ["Кнопка 3D: лети на корабле от первого лица по тому же сектору", "Воксельный мир, пять пушек, компас до врагов, зона, из которой не улететь"] },
+  { "v": "0.13.0",
+    "en": ["Number enemies: only arithmetic beats them, bring each to exactly 0", "Math guns ÷2 ÷3 ÷5 ÷7 and -1 -2 -4 -8, earned by zeroing numbers", "Buy bigger magazines with coins; pick four guns in the hangar"],
+    "ru": ["Числовые враги: их берёт только арифметика, обнули каждого ровно до 0", "Матем. пушки ÷2 ÷3 ÷5 ÷7 и -1 -2 -4 -8 открываются за обнулённые числа", "Магазины покупаются за монеты, четыре пушки выбираются в ангаре"] },
   { "v": "0.12.0",
     "en": ["Twelve ships in the hangar, more compact rows", "Locked ships carry a lock; the list opens two ships ahead"],
     "ru": ["Двенадцать кораблей в ангаре, строки компактнее", "На закрытых кораблях замок, список открывается на два вперёд"] },

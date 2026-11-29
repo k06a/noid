@@ -13,6 +13,7 @@ function worldStep(dt) {
   if (boss && !boss.dead) boss.update(dt);
   paddleStep(dt);
   fireStep(dt);
+  mathStep(dt);
   for (let i = 0; i < balls.length; i++) if (!balls[i].dead) ballStep(balls[i], dt);
   if (shotTick ^= 1) { shotsStep(dt * 2); eshotsStep(dt * 2); }      // bullets tick at 60 Hz: twice the budget for twice the bullets
   dropsStep(dt); loosePartsStep(dt);
@@ -27,7 +28,7 @@ function drawWorld() {
   for (const b of bodies) drawBody(b);
   for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (!s.body && !s.dead) s.T.draw(s); }
   if (boss) boss.draw();
-  drawDrops(); drawShots(); drawEshots(); drawBeam(); drawBalls(); drawPaddle();
+  drawDrops(); drawShots(); drawMath(); drawEshots(); drawBeam(); drawBalls(); drawPaddle();
   fxDraw();
   drawFog();
   g.restore(); gg.restore();
@@ -50,6 +51,7 @@ SCR.play = {
     for (const b of balls) if (b.boost > .4) fv = max(fv, .5);
     fxs.fovT = P.dead ? 0 : fv;
     fxs.turnT = clamp(P.vx / 150, -1, 1);
+    if (inp.num) mathPress(inp.num - 1);
     if (inp.act || inp.enter) launchAll();
     const gdt = dt * gameSpeed * (hitStop > 0 ? 0 : 1);
     fxStep(gdt);
@@ -237,6 +239,9 @@ Object.assign(window.NOID, {
   },
   boss(id) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; spawnBoss(id); },
   god(v = true) { godMode = v; },
+  num(v = 12) { return mkNum(v, W / 2, fieldY(.3)).v; },
+  press(i) { mathPress(i); },
+  nums() { return foes.filter(e => e.num && !e.dead).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
   info() { return { scr: scrName, score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id }; },

@@ -548,7 +548,7 @@ function fpUploadNebula() {
 
 // ---------- lifting the 2D world ----------
 const lift = (x, y, a) => [x * S3, a, y * S3];
-const isFoe = s => !!s.K && !!s.T && s.T === FOE_T;
+const isFoe = s => !!s.K && !!s.T && (s.T === FOE_T || s.T === NUM_T);
 const HOMING = new Set(['seeker', 'mini']);
 // altitude of a 2D thing, eased so nobody teleports up or down
 function altOf(s, dt) {
@@ -807,8 +807,20 @@ function raySphere(o, d, c, R) {
   const t = -b - sqrt(h);
   return t > 0 ? t : -b + sqrt(h) > 0 ? .001 : -1;
 }
+// number enemies only yield to arithmetic: a hit spends a round of the best math gun that applies
+function fpNumHit(e) {
+  if ((e._nc || 0) > timeNow) return;
+  e._nc = timeNow + .22;
+  let best = null, br = 1e9;
+  for (const g0 of mguns) { if (g0.ammo <= 0 || g0.cd > 0) continue; const r = mgApply(e.v, g0.q); if (r >= 0 && r < br) { br = r; best = g0; } }
+  if (!best) { e.nope = .3; sfx('tick', .6, .6); return; }
+  const q = mgTake(best);
+  e._op = { txt: mgLabel(q), c: numBtnCol(q), t: timeNow + .6 };
+  numStruck(e, { q, x: e.x, y: e.y });
+}
 function fpHit(s, dmg) {
   if (s.dead) return;
+  if (s.num) { fpNumHit(s); if (s.dead) fpBoom(s); return; }
   const nd = drops.length;
   s._k = 1;
   const r = damage(s, dmg, P);
@@ -1000,7 +1012,7 @@ SCR.fp = {
   enter() { fpTouch.clear(); F3.leave = false; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); fpUploadNebula(); },
   leave: fpLeave,
   frame(dt) {
-    fireBtns = [];
+    fireBtns = []; mathBtns = [];
     if (inp.pause && timeNow - (F3.unlockT || -9) < .4) inp.pause = false;      // the Esc that released the mouse already paused
     if (!P.dead && (inp.pause || (inp.blur && !F3.paused))) { F3.paused = inp.blur ? true : !F3.paused; sfx('click'); if (F3.paused && document.exitPointerLock) document.exitPointerLock(); }
     if (F3.leave) { F3.leave = false; setScreen('play'); return; }
@@ -1021,6 +1033,7 @@ SCR.fp = {
     for (const s of prev) if (s._p) s._v = s._q ? vmul(vsub(s._p, s._q), 1 / dt) : [0, 0, 0], s._q = s._p;
     fpWorldStep(dt);
     if (scrName != 'fp') return;
+    mgTick(mguns, dt);
     F3.list = fpTargetsList(dt);
     for (const s of F3.tracked) if (s.dead && !s._x) fpBoom(s);
     F3.tracked = F3.list;
@@ -1136,7 +1149,7 @@ function fpScene() {
       fpInst(planetModel(b), p, 1, q);
     } else if (b.kind == 'star') {
       fpInst(starModel(b), p, 1, qAxis([0, 1, 0], timeNow * .1), [b.flash > 0 ? .5 : 0, 1 + (b.pul ? .6 * sin(timeNow * 9) : 0), 0, 0]);
-      fpBB(p, p, b.r * S3 * 2.6, hdr(STAR_GLOW[b.sub] || 'm', .9), 3);
+      { const R = b.r * S3, k = clamp((vlen(vsub(p, F3.p)) - R * 1.5) / (R * 5), 0, 1); if (k > 0) fpBB(p, p, R * 2.6, hdr(STAR_GLOW[b.sub] || 'm', .9 * k), 3); }
     } else if (b.kind == 'hole') {
       fpInst(holeModel(b), p, 1, qMul(qAxis([1, 0, 0], .35 + b.rt * .3), qAxis([0, 1, 0], timeNow * .9 * sign(b.spin))), [0, .38, 0, 0]);
       const s = fpProj(p);
@@ -1295,6 +1308,10 @@ function fpHud(dt) {
     if (!p || p[0] < -4 || p[0] > W + 4 || p[1] < 12 || p[1] > H) continue;
     const r = clamp(round(extOf(s) * F3.focal / p[2]) + 2, 3, 30), col = K[s.T === BOSSPART_T ? 'n' : isFoe(s) ? 'i' : 'b'];
     if (d < 700) fpBrackets(p[0], p[1], r, s == F3.lock && F3.lockT > .35 ? K['7'] : col, s == F3.lock);
+    if (s.num && d < 900) {                          // the number itself, and the operation that just landed
+      textS(s.v, p[0] + 1, p[1] - r - 9, K[s.nope > 0 ? 'i' : s.v > 99 ? 'n' : s.v > 9 ? 'o' : 'b'], 1);
+      if (s._op && s._op.t > timeNow) text(s._op.txt, p[0] + r + 3, p[1] - 3, s._op.c);
+    }
   }
   F3.nearest = near;
   if (near) {
@@ -1424,6 +1441,8 @@ Object.assign(window.NOID, {
   fp() { fpEnter(); return scrName; },
   fpInfo() { return { scr: scrName, ok: F3.ok, models: models.size, nodes: svoN, list: F3.list ? F3.list.length : 0, eb: F3.eb.length, bul: F3.bul.length, p: F3.p.map(round), zone: +(F3.zone || 0).toFixed(2), hp: round(P.hp), wpn: F3.wpn }; },
   fpFire(on = true) { F3.testFire = on; },
+  fpAimNum() { const t = (F3.list || []).find(s => s.num && !s.dead); if (!t) return false; F3.p = vadd(t._p, [0, 10, 70]); F3.v = v3(); F3.f = vnorm(vsub(t._p, F3.p)); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u); return true; },
+  fpNums() { return foes.filter(e => e.num).map(e => [e.v, e.dead]); },
   // turn the nose to the nearest target (lets a test bot actually hit things)
   fpAim() {
     const t = F3.nearest || F3.list && F3.list[0];

@@ -1,0 +1,138 @@
+// ---------- number enemies and the math guns on the 2D field ----------
+// A number enemy carries an integer and shrugs off everything except arithmetic: bullets, the ball and blasts only
+// clink. Each math gun has a button on the right edge (keys 1-4); pressing it fires one round of that operation at
+// once. A round that lands shows its formula ('12 ÷ 2 = 6'); one that cannot apply ('4 ÷ 3', '2 - 4') bounces off
+// with a red cross. At exactly 0 the enemy dies and pays coins. The rules and the guns live in mathguns.js.
+EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .22, ramp: '7onba9', free: 1 };
+let mguns = [], mshots = [];
+const numBtnCol = q => K[q.c];
+
+function mkNum(v, x, cy) {
+  const e = mkFoe('num', x, -16, { cy });
+  e.elite = false; e.sh = 0; e.spr = 'eGrunt';
+  e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.nope = 0; e.ok = 0; e.okc = K['7'];
+  e.cx = x; e.amp = rnd(14, max(16, W / 2 - 24)); e.ey = 110 + rnd(40); e.cd = rnd(2.5, 5);
+  numSize(e);
+  return e;
+}
+function numSize(e) { e.hw = max(6, ceil(textW(e.v) / 2) + 4); e.hh = 6; }
+// a handful per wave; their numbers grow with the round and the sector's threat
+function spawnNums() {
+  const n = clamp(1 + floor((roundN - 1) / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 1, 5), ids = mgLoadout();
+  const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
+  for (let i = 0; i < n; i++) {
+    const x = W * (i + 1) / (n + 1);
+    mkNum(mgNumber(lvl + (chance(D.elite) ? 2 : 0), ids), x, fieldY(.25 + .45 * random()));
+  }
+}
+function numMove(e, dt) {
+  if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
+  if (e.nope > 0) e.nope -= dt;
+  if (e.ok > 0) e.ok -= dt;
+  e.x = clamp(e.cx + sin(e.t * .45 * D.espd + e.ph) * e.amp, e.hw + 2, W - e.hw - 2);
+  e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
+}
+const NUM_T = {
+  kill(e) {
+    award(EK.num.sc + e.v0 * 4, e.x, e.y);
+    maybeDrop(e.x, e.y, EK.num.drop);
+    boom(e.x, e.y, 2, EK.num.ramp);
+    ringFx(e.x, e.y, 3, 90, .3, K['7'], 1);
+  },
+  draw: drawNum,
+};
+function drawNum(e) {
+  const jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : 0, x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh;
+  const hot = e.flash > 0 || e.ok > 0, edge = e.nope > 0 ? K.i : hot ? e.okc : K[e.v > 99 ? 'n' : e.v > 9 ? 'o' : 'b'];
+  // a plate with clipped corners and two little feet that wiggle
+  g.fillStyle = K['1']; g.fillRect(x - w + 1, y - h, 2 * w - 2, 2 * h); g.fillRect(x - w, y - h + 1, 2 * w, 2 * h - 2);
+  g.fillStyle = edge;
+  g.fillRect(x - w + 1, y - h, 2 * w - 2, 1); g.fillRect(x - w + 1, y + h - 1, 2 * w - 2, 1);
+  g.fillRect(x - w, y - h + 1, 1, 2 * h - 2); g.fillRect(x + w - 1, y - h + 1, 1, 2 * h - 2);
+  const f = floor(e.t * 4) % 2;
+  g.fillRect(x - w + 2, y + h, 1, 1 + f); g.fillRect(x + w - 3, y + h, 1, 2 - f);
+  glowRect(x - w, y - h, 2 * w, 2 * h, edge, hot ? .7 : .3);
+  text(e.v, x + 1, y - 3, hot ? K['7'] : K.v, 1);
+  if (e.nope > 0) {                                   // it did not work: a red cross over the number
+    g.fillStyle = K.i;
+    for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
+  }
+}
+
+// ---- the guns on the ship ----
+function mathArm() { mguns = mgArm(); mshots = []; }
+function mathPress(i) {
+  const s = mguns[i];
+  if (!s || scrName != 'play' || paused || P.dead) return;
+  const q = mgTake(s);
+  if (!q) { sfx('tick', .6, .6); return; }
+  mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
+  P.muz = .07; sfx('shot', 1.6 + MG.indexOf(q) * .08);
+}
+function mathStep(dt) {
+  mgTick(mguns, dt);
+  for (const m of mshots) {
+    m.t += dt;
+    if ((m.life -= dt) <= 0) { m.dead = true; continue; }
+    // a light lock-on: the nearest number above the ship within a cone pulls the round towards it
+    if (!m.tg || m.tg.dead) {
+      let bd = 1e9; m.tg = null;
+      for (const e of foes) { if (!e.num || e.dead || e.y > m.y - 4) continue; const dx = e.x - m.x, dy = e.y - m.y; if (abs(dx) > -dy * 1.1) continue; const d = dx * dx + dy * dy; if (d < bd) { bd = d; m.tg = e; } }
+    }
+    if (m.tg) { const dx = m.tg.x - m.x, dy = m.tg.y - m.y, d = hypot(dx, dy) || 1; m.vx += (dx / d * 330 - m.vx) * min(1, dt * 6); m.vy += (dy / d * 330 - m.vy) * min(1, dt * 6); }
+    grav(m.x, m.y); m.vx += GX * dt; m.vy += GY * dt;
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    if (m.x < -6 || m.x > W + 6 || m.y < TOPY - 4 || m.y > H) { m.dead = true; continue; }
+    for (const e of foes) {
+      if (!e.num || e.dead || e.ey > 0 || !hitTest(m.x, m.y, 2, e)) continue;
+      m.dead = true;
+      numStruck(e, m);
+      break;
+    }
+  }
+  prune(mshots);
+}
+function numStruck(e, m) {
+  const q = m.q, f = mgHit(e.v0, e.v, q);
+  if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
+    e.nope = .5;
+    popup(e.x, e.y - 12, f.txt + ' ×', K.i);
+    for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
+    sfx('bad', 1.5, .6);
+    return;
+  }
+  popup(e.x, e.y - 12, f.txt, numBtnCol(q));
+  e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
+  ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
+  sfx('pick', 1 + .1 * min(6, e.v0 / max(1, e.v)), .6);
+  if (f.zero) {
+    e.hp = 0; e.dead = true; NUM_T.kill(e);
+    popup(e.x, e.y - 22, '+' + f.coins + ' ¤', K.o);
+    for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  }
+}
+function drawMath() {
+  for (const m of mshots) {
+    const x = round(m.x), y = round(m.y), c = numBtnCol(m.q);
+    disc(x, y, 3, K['1']); circ(x, y, 3, c);
+    text(m.q.op, x + 1, y - 3, c, 1);
+    glow(x, y, 6, c, .7);
+    if (chance(.4)) part(x, y + 3, rnd(-6, 6), 30, .25, '7' + m.q.c, 1);
+  }
+}
+// the buttons, a column on the right edge above the console: label, the rounds left, the reload creeping up
+function drawMathHud(by) {
+  mathBtns = [];
+  const bw = 26, bh = 14, x = W - bw - 1;
+  mguns.forEach((s, i) => {
+    const y = by - 4 - (i + 1) * (bh + 2), q = s.q, c = numBtnCol(q), empty = s.ammo <= 0;
+    panel(x, y, bw, bh, empty ? K['4'] : c, K[s.kick > 0 ? '3' : '1']);
+    text(mgLabel(q), x + 4, y + 2, empty ? K['4'] : c);
+    if (!inp.touch) text(i + 1, x + bw - 3, y + 2, K['3'], 2);
+    const pw = min(2, floor((bw - 4) / s.cap) - 1);
+    for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? c : K['3']; g.fillRect(x + 2 + k * (pw + 1), y + bh - 4, pw, 2); }
+    if (s.ammo < s.cap) { g.fillStyle = c; g.fillRect(x + 2, y + bh - 2, round((bw - 4) * s.rt / q.rl), 1); }
+    mathBtns.push({ x, y: y - 1, w: bw + 1, h: bh + 2, i });
+  });
+}

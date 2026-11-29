@@ -9,7 +9,7 @@ const VERSION = '__VERSION__';
 function setScreen(n, arg) {
   if (scr && scr.leave) scr.leave();
   scr = SCR[n]; scrName = n; scrT = 0;
-  fireBtns = []; fxs.fovT = fxs.turnT = 0;
+  fireBtns = []; mathBtns = []; fxs.fovT = fxs.turnT = 0;
   if (scr.enter) scr.enter(arg);
 }
 function frame(t) {
