@@ -111,6 +111,11 @@
   a multiplier cancels into the denominator when it can and otherwise grows the numerator (3/4 × 3 = 9/4); plus and
   minus move by whole units and never across zero (7/4 - 1 = 3/4, 3/4 - 1 does nothing). Denominators are built
   from the multipliers on board, and the part a shot changed lights up.
+- **Rings.** The least common multiple as something to watch: a small number inside two or three rings of shield
+  plates. A ring of 3 is a circle cut into 3 parts, two plates and a window, and every ring turns one part per beat,
+  so its window faces the ship every 3 beats; a ring of 7, every 7. A round gets in only through all the windows at
+  once: every 21 beats for 3 and 7, but every 12 and not 24 for 4 and 6. Each ring prints its count (`2/3`, `5/7`)
+  and the enemy prints the beat under the gate. One ring at first, then pairs, pairs that share a factor, three rings.
 - **Save slots.** Three profiles on one device, picked on the title screen: each pilot has their own hangar,
   artifacts, coins, math guns, puzzle level and best score. NEW GAME takes a free slot; deleting one asks first.
   A save made before slots existed simply is slot 1 (its storage keys never move).
