@@ -30,8 +30,9 @@ function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
 function fireStep(dt) {
   P.cd -= dt;
   P.beam = null;
-  if (P.dead || !inp.fire) return;
-  if (launchAll()) P.cd = max(P.cd, .12);
+  if (P.dead) return;
+  if (inp.fire && launchAll()) P.cd = max(P.cd, .12);
+  if (!autoFire && !inp.fire) return;
   if (P.jam > 0) return;
   const w = P.wpn, id = w ? w.id : 'pulse', L = w ? w.lvl : 1, x = P.x, y = padY() - 6;
   if (id == 'laser') { P.beam = { lvl: L }; w.ammo -= dt * 15; P.muz = .05; if (w.ammo <= 0) P.wpn = null; return; }

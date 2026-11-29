@@ -61,7 +61,10 @@ function makeLogo() {
   x.beginPath(); x.moveTo(0, 0); x.lineTo(sw, 0); x.lineTo(lw, lh); x.lineTo(lw - sw, lh); x.fill();
   // O
   let ox = lw + gap;
-  x.beginPath(); x.roundRect(ox + sw / 2, sw / 2, lw - sw, lh - sw, 10); x.stroke();
+  {
+    const l = ox + sw / 2, t = sw / 2, r = l + lw - sw, b = t + lh - sw, q = 10;
+    x.beginPath(); x.moveTo(l + q, t); x.arcTo(r, t, r, b, q); x.arcTo(r, b, l, b, q); x.arcTo(l, b, l, t, q); x.arcTo(l, t, r, t, q); x.closePath(); x.stroke();
+  }
   // I
   ox += lw + gap;
   x.fillRect(ox, 0, sw, lh);

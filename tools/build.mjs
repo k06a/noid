@@ -56,7 +56,7 @@ if (DEV) {
   const opts = () => ({
     ecma: 2020,
     compress: { passes: 2, toplevel: false, unsafe_math: true, pure_getters: true, drop_debugger: true },
-    mangle: { toplevel: true },
+    mangle: { toplevel: true, reserved: ['N', 'NOID'] },   // N is the loader's entry point: no game symbol may take that name
     nameCache,
     format: { comments: false, ascii_only: false },
   });

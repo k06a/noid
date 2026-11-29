@@ -1,7 +1,8 @@
 // ---------- input: swipe to move, fire buttons, mouse, keyboard ----------
 // Touch:  drag anywhere = move the ship (relative, the finger never has to cover it).
-//         A finger that went down on a FIRE button fires while held — and still steers.
-// Mouse:  ship follows the cursor, button = fire.   Keys: arrows/AD, space, P, M.
+//         Fire is automatic. Tapping a FIRE button switches auto-fire off/on; with it off,
+//         holding the button fires (and the same finger still steers).
+// Mouse:  ship follows the cursor, button = fire.   Keys: arrows/AD, space, F (auto), P, M.
 const SENS = 1.3;
 const inp = {
   dx: 0,          // relative movement accumulated this frame (logical px)
@@ -10,9 +11,11 @@ const inp = {
   fire: false,    // fire held
   tap: null,      // {x,y} quick tap / click released this frame
   act: false,     // "do the obvious thing" (launch ball)
-  pause: false, enter: false, num: 0, any: false, blur: false,
+  pause: false, enter: false, num: 0, any: false, blur: false, autoT: 0,
   touch: false, keys: {},
 };
+let autoFire = store.get('auto', true);
+function toggleAuto() { autoFire = !autoFire; store.set('auto', autoFire); inp.autoT = 1.2; sfx('click'); }
 const ptrs = new Map();
 let fireBtns = [];   // [{x,y,r}] set by the HUD while playing
 
@@ -28,7 +31,8 @@ addEventListener('pointerdown', e => {
   audioUnlock();
   const p = toLogical(e), m = e.pointerType == 'mouse';
   if (!m) inp.touch = true; else inp.mx = p.x;
-  ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, fire: m ? e.button == 0 : onFireBtn(p) });
+  const btn = onFireBtn(p);
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, btn, fire: m ? e.button == 0 : btn });
   inp.any = true;
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
@@ -49,7 +53,7 @@ function pointerUp(e) {
   if (performance.now() - r.t < 400 && r.mv < 9) {
     const p = toLogical(e);
     inp.tap = { x: p.x, y: p.y };
-    if (!r.fire) inp.act = true;
+    if (r.btn) toggleAuto(); else inp.act = true;
   }
 }
 addEventListener('pointerup', pointerUp);
@@ -65,6 +69,7 @@ addEventListener('keydown', e => {
   if (c == 'Escape' || c == 'KeyP') inp.pause = true;
   if (c == 'Enter' || c == 'Space') inp.enter = true;
   if (c == 'KeyM') setMute(!muted);
+  if (c == 'KeyF') toggleAuto();
   if (/^(Digit|Numpad)[1-3]$/.test(c)) inp.num = +c.slice(-1);
 });
 addEventListener('keyup', e => { inp.keys[e.code] = 0; });

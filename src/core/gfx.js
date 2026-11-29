@@ -32,7 +32,7 @@ function resize() {
   const k = min(vw / MINW, vh / MINH);
   const w = clamp(floor(vw / k + .01), MINW, MAXW), h = clamp(floor(vh / k + .01), MINH, MAXH);
   SCALE = min(vw / w, vh / h);
-  const dpr = min(devicePixelRatio || 1, 2);
+  const dpr = min(devicePixelRatio || 1, 2, sqrt(2.4e6 / (w * h * SCALE * SCALE)));
   cv.style.width = round(w * SCALE) + 'px';
   cv.style.height = round(h * SCALE) + 'px';
   const bw = round(w * SCALE * dpr), bh = round(h * SCALE * dpr);

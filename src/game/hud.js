@@ -8,7 +8,7 @@ function fireButton(x, y, on) {
   circ(x, y, r, K[on ? 'j' : 'i']);
   circ(x, y, r - 2, K[on ? 'i' : 'h']);
   spr('i_' + id, x, y - 2);
-  text(T('fire'), x, y + 3, K[on ? '7' : 'j'], 1);
+  text(T(autoFire ? 'auto' : 'fire'), x, y + 3, K[on ? '7' : 'j'], 1);
   if (on) glow(x, y, r + 2, K.i, .5);
 }
 function bar(x, y, w, h, fr, col, back = K['2']) {
@@ -39,7 +39,8 @@ function drawHud() {
   const by = H - 26;
   g.fillStyle = K['0']; g.fillRect(0, by, W, 26);
   g.fillStyle = K['3']; g.fillRect(0, by, W, 1);
-  const fire = inp.fire;
+  const fire = (autoFire || inp.fire) && !P.dead && P.jam <= 0;
+  if (inp.autoT > 0) { inp.autoT -= frameDt; textS(T('auto') + ' ' + T(autoFire ? 'on' : 'off'), W / 2, by - 12, K[autoFire ? 'b' : 't'], 1); }
   fireButton(15, H - 13, fire); fireButton(W - 15, H - 13, fire);
   fireBtns = [{ x: 15, y: H - 13, r: 20 }, { x: W - 15, y: H - 13, r: 20 }];
   // hull
