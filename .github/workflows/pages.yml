@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # the job commits the built index.html back to main
   pages: write
   id-token: write
 
@@ -31,6 +31,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Keep a copy of the packed game in the repo root, so index.html is always there and current.
+      # Pushes made with GITHUB_TOKEN start no workflows, so this cannot loop.
+      - name: Commit built index.html to repo root
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp dist/index.html index.html
+          git add index.html
+          if git diff --cached --quiet; then echo "index.html is up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Build index.html for ${GITHUB_SHA::7} [skip ci]"
+          if git pull -q --rebase -X theirs origin main && git push -q origin HEAD:main; then exit 0; fi
+          git rebase --abort 2>/dev/null || true
+          echo "::warning::Could not push index.html; the next push to main refreshes it"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
