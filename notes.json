@@ -1,4 +1,7 @@
 [
+  { "v": "0.24.0",
+    "en": ["Clocks: a number enemy on a circle of twelve. Go below zero or past twelve and the hand runs round the face", "New guns -3 and -5. On a clock some guns jump over zero for ever, find the ones that land", "On a clock 4 × 3 is twelve, so it is zero; 3D picks the gun that really gets a clock there"],
+    "ru": ["Часы: числовой враг на круге из двенадцати. Ушёл ниже нуля или за двенадцать, и стрелка бежит по кругу", "Новые пушки -3 и -5. На часах некоторые пушки вечно перепрыгивают ноль, найди те, что попадают", "На часах 4 × 3 это двенадцать, то есть ноль; 3D выбирает пушку, которая действительно доведёт часы до нуля"] },
   { "v": "0.23.0",
     "en": ["New boss, the Equation: a heart or a power-up sealed inside an expression like 2(3(♥+4)-2)", "Peel it from the outside in: minus guns take a +tail, plus guns a -tail, dividers a factor, × -1 a minus sign", "Deeper brackets every round, and from round 3 it writes itself new layers"],
     "ru": ["Новый босс Уравнение: сердечко или бонус запечатаны внутри выражения вроде 2(3(♥+4)-2)", "Снимай слои снаружи внутрь: минус-пушки берут хвост с плюсом, плюс-пушки хвост с минусом, деление берёт множитель, × -1 берёт знак минус", "С каждым раундом скобок больше, а с третьего раунда оно дописывает себе новые слои"] },
