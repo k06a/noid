@@ -29,10 +29,13 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'src/manifest.json'), 'utf8'));
 const read = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
 
+// package.json is the source of truth for the version; git describe only adds detail
+// (commits since the tag, -dirty) when the latest tag is this same version. Older tags
+// must not win, or the game shows a stale version and the Update button never fires.
 let version = 'v' + pkg.version;
 try {
   const d = execSync('git describe --tags --always --dirty', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-  if (/^v\d/.test(d)) version = d;
+  if (d == version || d.startsWith(version + '-')) version = d;
 } catch { /* not a git checkout */ }
 
 // release notes (notes.json, newest first): the latest few are baked into the game and served in build.json
