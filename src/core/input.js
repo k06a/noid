@@ -8,6 +8,7 @@ const inp = {
   dx: 0, dy: 0,   // relative movement accumulated this frame (logical px)
   mx: null, my: null, // absolute target (mouse), or null
   kx: 0, ky: 0,   // keyboard axes
+  sy: 0,          // vertical scroll this frame for list screens: drag with a finger or the mouse, or the wheel
   fire: false,    // fire held
   tap: null,      // {x,y} quick tap / click released this frame
   act: false,     // "do the obvious thing" (launch ball)
@@ -39,9 +40,9 @@ addEventListener('pointerdown', e => {
 }, { passive: false });
 addEventListener('pointermove', e => {
   const p = toLogical(e), r = ptrs.get(e.pointerId);
-  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
+  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { inp.sy += p.y - r.y; r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
   if (!r) return;
-  inp.dx += (p.x - r.x) * SENS; inp.dy += (p.y - r.y) * SENS;
+  inp.dx += (p.x - r.x) * SENS; inp.dy += (p.y - r.y) * SENS; inp.sy += p.y - r.y;
   inp.mx = null;
   r.mv += abs(p.x - r.x) + abs(p.y - r.y);
   r.x = p.x; r.y = p.y;
@@ -58,6 +59,7 @@ function pointerUp(e) {
   }
 }
 addEventListener('pointerup', pointerUp);
+addEventListener('wheel', e => { inp.sy -= e.deltaY / SCALE; }, { passive: true });
 addEventListener('pointercancel', e => ptrs.delete(e.pointerId));
 addEventListener('touchend', audioUnlock);
 
@@ -92,7 +94,7 @@ function inputPoll() {
   if (inp.kx || inp.ky) inp.mx = null;
 }
 function inputEnd() {
-  inp.dx = inp.dy = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false; inp.chars = '';
+  inp.dx = inp.dy = inp.sy = 0; inp.tap = null; inp.act = false; inp.pause = false; inp.enter = false; inp.num = 0; inp.any = false; inp.blur = false; inp.chars = '';
 }
 // immediate-mode hit test for UI: was this rectangle tapped this frame?
 function tapped(x, y, w, h) {

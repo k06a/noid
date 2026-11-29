@@ -91,87 +91,108 @@ function artTile(a, x, y, on) {
   g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(x + 3 + i * 3, y + 3, 2, 1);      // pips: how many stats it carries
 }
 
+// ---- the hangar screen: ONE vertical list — ships on top, every add-on (artifact) below ----
+// All rows share the same six stat columns, so anything can be compared by running an eye down a column.
+// Tap a ship to take it; tap an add-on to fit it or take it off (the ship's slots are the limit).
 let hg = null;
+const fmtMul = v => (v < 1 ? ('' + +v.toFixed(2)).slice(1) : '' + +v.toFixed(2));      // 1.3, 1.15, .85
 SCR.hangar = {
   enter() {
     if (!shipOpen(meta.ship)) meta.ship = 0;
-    hg = { ship: meta.ship, slot: 0, sel: 0, sure: 0 };
+    hg = { ship: meta.ship, sc: 0, h: 0, sure: 0, msg: 0 };
     bgWarpT = .1; fxs.tint = [1, 1, 1];
     if (typeof musicMode == 'function') musicMode('menu');
   },
+  frame(dt) { fxStep(dt); if (hg.msg > 0) hg.msg -= dt; },
   draw() {
     bgDraw();
-    dim(.35);
-    const ox = round((W - 180) / 2), si = hg.ship, sh = SHIPS[si], open = shipOpen(si), slots = shipSlots(si), st = loadoutStats(si), cx = W / 2;
-    textS(T('hangar'), cx, 5, K.o, 1, 2);
-    // ---- ship carousel ----
-    if (button(ox + 6, 27, 16, 16, '◄', K.e, inp.keys.ArrowLeft && inp.any)) { hg.ship = (si + SHIPS.length - 1) % SHIPS.length; hg.slot = 0; hg.sel = 0; return; }
-    if (button(ox + 158, 27, 16, 16, '►', K.e, inp.keys.ArrowRight && inp.any)) { hg.ship = (si + 1) % SHIPS.length; hg.slot = 0; hg.sel = 0; return; }
-    const hw = round(14 * sh.wide), py = 32 + round(sin(scrT * 2.5) * 1.5), sx = si || '', c = SP['padCap' + sx], m = SP['padM' + sx], pc = SP['padC' + sx];
-    if (!open) g.globalAlpha = .35;
-    g.drawImage(ATLAS, m.x, m.y, 1, 7, cx - hw + 6, py, 2 * hw - 12, 7);
-    g.drawImage(ATLAS, c.x, c.y, 6, 7, cx - hw, py, 6, 7);
-    g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
-    g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
-    g.globalAlpha = 1;
-    if (open) glow(cx, py + 3, hw, K[['a', 'i', 'm', '5'][si]], .35);
-    text(sh.n[LANG], cx, 46, open ? K[['b', 'j', 'n', '6'][si]] : K.t, 1);
-    text(open ? sh.d[LANG] : T('locked') + sh.need, cx, 56, open ? K['5'] : K.i, 1);
-    // ---- what the run would start with ----
-    const rows = [[T('hull'), st.hull], [STAT.rate[LANG], '×' + st.rate.toFixed(2)], [STAT.dmg[LANG], '×' + st.dmg.toFixed(2)], [STAT.rad[LANG], '×' + st.rad.toFixed(2)], [STAT.luck[LANG], '×' + st.luck.toFixed(2)], [STAT.brl[LANG], st.brl]];
-    rows.forEach((r, i) => { const x = ox + 6 + (i % 2) * 88, y = 67 + (i >> 1) * 9; text(r[0], x, y, K.t); text(r[1], x + 80, y, K.v, 2); });
-    // ---- slots ----
-    const sw = 20, sx0 = round(cx - sh.slots * sw / 2);
-    text(T('slots') + ' ' + slots.filter(v => v).length + '/' + sh.slots, cx, 96, K.u, 1);
-    for (let i = 0; i < sh.slots; i++) {
-      const a = slots[i] ? artById(slots[i]) : null, x = sx0 + i * sw + 1;
-      artTile(a, x, 105, hg.slot == i);
-      if (hg.slot == i) { g.fillStyle = K['7']; g.fillRect(x + 6, 123, 5, 1); }
-      if (tapped(x - 1, 104, sw, 20)) { hg.slot = i; hg.sel = slots[i] || hg.sel; hg.sure = 0; sfx('tick'); }
+    dim(.4);
+    const cw = 172, ox = round((W - cw) / 2), top = 32, bot = H - 37, si = hg.ship, sh = SHIPS[si], open = shipOpen(si), slots = shipSlots(si);
+    const colX = k => ox + 28 + k * 24 + 12;              // centre of stat column k
+    const cols = (y, vals, col) => vals.forEach((v, k) => { if (v !== '') text(v, colX(k), y, col, 1); else { g.fillStyle = K['3']; g.fillRect(colX(k) - 1, y + 3, 2, 1); } });
+    textS(T('hangar'), W / 2, 4, K.o, 1, 2);
+    // column heads: the icons the artifact tiles use
+    STAT_KEYS.forEach((k, i) => spr(ART_ICON[k], colX(i), 25));
+    g.fillStyle = K['3']; g.fillRect(ox, 30, cw, 1);
+    // scroll: drag, wheel or arrow keys
+    hg.sc = clamp(hg.sc - inp.sy + inp.ky * 170 * frameDt, 0, max(0, hg.h - (bot - top)));
+    const tp = inp.tap && inp.tap.y >= top && inp.tap.y < bot;       // taps count only inside the list window
+    g.save(); g.beginPath(); g.rect(0, top, W, bot - top); g.clip();
+    let y = top + 2 - round(hg.sc);
+    const seen = h => y + h > top && y < bot;
+    text(T('shipsHdr'), ox + 2, y, K['5']); y += 10;
+    // ---- ships ----
+    for (let i = 0; i < SHIPS.length; i++) {
+      const s = SHIPS[i], op = shipOpen(i), sel = i == si, h = 24;
+      if (seen(h)) {
+        const col = K[['b', 'j', 'n', '6'][i]], sl = shipSlots(i), sx = i || '', hw = round(14 * s.wide), cx = ox + 21, py = y + 3;
+        panel(ox, y, cw, h, sel ? K['7'] : op ? K['4'] : K['3'], sel ? K['2'] : K['1']);
+        if (!op) g.globalAlpha = .4;
+        const c = SP['padCap' + sx], m = SP['padM' + sx], pc = SP['padC' + sx];
+        g.drawImage(ATLAS, m.x, m.y, 1, 7, cx - hw + 6, py, 2 * hw - 12, 7);
+        g.drawImage(ATLAS, c.x, c.y, 6, 7, cx - hw, py, 6, 7);
+        g.drawImage(ATLAS, c.x + 6, c.y, 6, 7, cx + hw - 6, py, 6, 7);
+        g.drawImage(ATLAS, pc.x, pc.y, pc.w, pc.h, cx - 4, py - 2, pc.w, pc.h);
+        g.globalAlpha = 1;
+        text(s.n[LANG], ox + 44, y + 3, op ? col : K.t);
+        if (op) {
+          // slots: one square each, filled where an add-on sits
+          for (let k = 0; k < s.slots; k++) { const a = sl[k] && artById(sl[k]), qx = ox + cw - 5 - (s.slots - k) * 7; g.fillStyle = a ? rarCol(a.r) : K['4']; g.fillRect(qx, y + 4, 5, 5); if (!a) { g.fillStyle = K['1']; g.fillRect(qx + 1, y + 5, 3, 3); } }
+          cols(y + 14, [fmtMul(s.rate), fmtMul(s.dmg), '', s.hull, '', s.barrels], sel ? K.v : K.u);
+        } else text(T('locked') + s.need, ox + 30, y + 14, K.i);
+        if (sel) { g.fillStyle = col; g.fillRect(ox + 2, y + 2, 2, h - 4); glow(cx, py + 3, hw, col, .3); }
+      }
+      if (tp && tapped(ox, y, cw, h)) { hg.ship = i; hg.sure = 0; sfx('tick'); }
+      y += h + 2;
     }
-    // ---- hold ----
-    text(T('arts') + ' ' + meta.arts.length + '/' + ART_CAP, cx, 127, K.u, 1);
-    const worn = new Set(slots);
-    meta.arts.forEach((a, i) => {
-      const x = ox + 5 + (i % 9) * 19, y = 136 + floor(i / 9) * 19;
-      artTile(a, x, y, hg.sel == a.id);
-      if (worn.has(a.id)) { g.fillStyle = K.r; g.fillRect(x + 12, y + 2, 3, 3); }      // green tag: fitted on this ship
-      if (tapped(x - 1, y - 1, 19, 19)) { hg.sel = a.id; hg.sure = 0; sfx('tick'); }
-    });
-    if (!meta.arts.length) wrapText(T('noArts'), 168).forEach((ln, i) => text(ln, cx, 146 + i * 9, K['4'], 1));
-    // ---- the selected artifact, compared with what sits in the chosen slot ----
-    const sel = hg.sel ? artById(hg.sel) : null, cur = slots[hg.slot] ? artById(slots[hg.slot]) : null, dy = 196;
-    if (sel) {
-      const col = rarCol(sel.r), isWorn = worn.has(sel.id), vs = cur && cur != sel && !isWorn ? cur : null;
-      panel(ox + 4, dy, 172, 22 + 9 * 3, col, K['1']);
-      text(artName(sel), ox + 9, dy + 3, col);
-      text(RAR[sel.r].n[LANG], ox + 9, dy + 12, K[RAR[sel.r].g]);
-      if (vs) text('VS ' + artName(vs), ox + 171, dy + 12, K['4'], 2);
-      let ly = dy + 22;
-      for (const k of STAT_KEYS) {
-        const v = sel.s[k] || 0, o = vs ? vs.s[k] || 0 : 0;
-        if (!v && !o) continue;
-        text(STAT[k][LANG], ox + 9, ly, v ? K.v : K.t);
-        text((v ? '+' + v : '0') + STAT[k][2], ox + 100, ly, v ? K.v : K.t, 2);
-        if (vs && v != o) text((v > o ? '▲' : '▼') + abs(v - o), ox + 108, ly, v > o ? K.r : K.i);      // better or worse than the slot
-        ly += 9;
+    // ---- add-ons ----
+    y += 3;
+    const used = slots.filter(v => v).length, worn = new Set(slots.filter(v => v));
+    text(T('arts') + ' ' + meta.arts.length + '/' + ART_CAP, ox + 2, y, K['5']);
+    text(T('slots') + ' ' + used + '/' + sh.slots, ox + cw - 2, y, hg.msg > 0 && floor(hg.msg * 10) % 2 ? K.i : used == sh.slots ? K.n : K.u, 2);
+    y += 10;
+    const list = meta.arts.slice().sort((a, b) => worn.has(b.id) - worn.has(a.id) || b.r - a.r || a.id - b.id);      // what is fitted comes first, right under the ships
+    for (const a of list) {
+      const h = 23, on = worn.has(a.id);
+      if (seen(h)) {
+        const col = rarCol(a.r);
+        panel(ox, y, cw, h, on ? K.r : K['3'], on ? K['2'] : K['1']);
+        artTile(a, ox + 3, y + 3, false);
+        text(artName(a), ox + 24, y + 3, col);
+        if (on) {                                          // fitted: a green tick
+          g.fillStyle = K.r;
+          g.fillRect(ox + cw - 11, y + 6, 2, 2); g.fillRect(ox + cw - 10, y + 7, 2, 2); g.fillRect(ox + cw - 9, y + 6, 2, 2); g.fillRect(ox + cw - 8, y + 5, 2, 2); g.fillRect(ox + cw - 7, y + 4, 2, 2);
+        } else text('×', ox + cw - 10, y + 2, hg.sure == a.id ? K.i : K['4']);      // scrap (tap twice)
+        cols(y + 13, STAT_KEYS.map(k => a.s[k] ? '+' + a.s[k] : ''), on ? K['7'] : K.v);
       }
-      // ---- fit / remove / scrap ----
-      const by = H - 38;
-      if (isWorn) { if (button(ox + 4, by, 84, 15, T('remove'), K.n)) { slots[slots.indexOf(sel.id)] = 0; saveMeta(); } }
-      else if (open && button(ox + 4, by, 84, 15, T('equip'), K.r)) { slots[hg.slot] = sel.id; saveMeta(); sfx('wpn'); ringFx(sx0 + hg.slot * sw + 9, 113, 4, 60, .25, col); }
-      if (!meta.eq.flat().includes(sel.id) && button(ox + 92, by, 84, 15, hg.sure ? T('sure') : T('scrap'), K.i)) {
-        if (!hg.sure) hg.sure = 1;
-        else { meta.arts.splice(meta.arts.indexOf(sel), 1); hg.sel = 0; hg.sure = 0; saveMeta(); sfx('brk'); }
+      if (tp && !on && tapped(ox + cw - 15, y, 15, 12)) {
+        if (hg.sure != a.id) { hg.sure = a.id; sfx('tick'); }
+        else if (!meta.eq.flat().includes(a.id)) { meta.arts.splice(meta.arts.indexOf(a), 1); hg.sure = 0; saveMeta(); sfx('brk'); }
+      } else if (tp && tapped(ox, y, cw, h)) {
+        hg.sure = 0;
+        if (on) { slots[slots.indexOf(a.id)] = 0; saveMeta(); sfx('tick'); }
+        else if (!open || used >= sh.slots) { hg.msg = 1.2; sfx('bad', 1.3, .5); }
+        else { slots[slots.indexOf(0)] = a.id; saveMeta(); sfx('wpn'); ringFx(ox + 11, y + 11 , 4, 60, .25, rarCol(a.r)); }
       }
-    } else if (meta.arts.length) text(T('tapArt'), cx, dy + 12, K['4'], 1);
+      y += h + 2;
+    }
+    if (!list.length) { wrapText(T('noArts'), cw - 8).forEach((ln, i) => text(ln, W / 2, y + 4 + i * 9, K['4'], 1)); y += 26; }
+    hg.h = y + round(hg.sc) - top + 2;
     fxDraw();
-    // ---- leave / launch ----
-    const ly2 = H - 19;
-    if (button(ox + 4, ly2, 60, 15, T('back'), K.e, inp.pause)) { setScreen('title'); return; }
-    if (open) {
-      if (button(ox + 68, ly2, 108, 15, T('startBtn') + ' ►', K.b, inp.enter)) { meta.ship = si; saveMeta(); startRun(); }
-    } else text(T('locked') + sh.need, ox + 122, ly2 + 4, K.i, 1);
+    g.restore();
+    if (hg.h > bot - top) {                                // scroll bar
+      const bh = max(12, (bot - top) * (bot - top) / hg.h), by = top + (bot - top - bh) * hg.sc / (hg.h - (bot - top));
+      g.fillStyle = K['2']; g.fillRect(ox + cw + 1, top, 2, bot - top);
+      g.fillStyle = K['5']; g.fillRect(ox + cw + 1, round(by), 2, round(bh));
+    }
+    // ---- what the run starts with: the chosen ship plus everything fitted, in the same columns ----
+    const st = loadoutStats(si), fy = H - 34;
+    g.fillStyle = K['3']; g.fillRect(ox, fy - 2, cw, 1);
+    if (hg.msg > 0) text(T(open ? 'full' : 'locked') + (open ? '' : sh.need), W / 2, fy + 1, K.i, 1);
+    else { text('=', ox + 11, fy + 1, K.o); cols(fy + 1, [fmtMul(st.rate), fmtMul(st.dmg), fmtMul(st.rad), st.hull, fmtMul(st.luck), min(MAX_PERM_BARRELS, st.brl)], K.o); }
+    const by2 = H - 19;
+    if (button(ox, by2, 56, 15, T('back'), K.e, inp.pause)) { setScreen('title'); return; }
+    if (open) { if (button(ox + 60, by2, cw - 60, 15, T('startBtn') + ' ►', K.b, inp.enter)) { meta.ship = si; saveMeta(); startRun(); } }
+    else text(T('locked') + sh.need, ox + 60 + (cw - 60) / 2, by2 + 4, K.i, 1);
   },
-  frame(dt) { fxStep(dt); },
 };

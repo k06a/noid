@@ -20,7 +20,7 @@ const DEMO_ARTS = `meta.cleared = 6; meta.arts = []; meta.eq = [];
 // [file, script to run in the page, seconds to wait before the shot]
 const PHONE = [
   ['iphone-title', ``, 1.4],
-  ['iphone-hangar', `${DEMO_ARTS} setScreen('hangar'); hg.sel = meta.arts[7].id; hg.slot = 1;`, 1],
+  ['iphone-hangar', `${DEMO_ARTS} setScreen('hangar');`, 1],
   ['iphone-blackhole', `NOID.start(2, 3, 5); NOID.god(); NOID.wave('hole'); giveWeapon('arrow'); P.barrels = 4;`, 4.5],
   ['iphone-dyson', `NOID.start(1, 3, 6); NOID.god(); NOID.wave('dyson'); giveWeapon('swarm'); P.barrels = 3; P.droneT = 20;`, 4.5],
   ['iphone-boss', `NOID.start(0, 2, 2, 0); NOID.god(); NOID.boss(0); giveWeapon('swarm'); P.barrels = 4;`, 9],
@@ -34,7 +34,10 @@ const PAD_TALL = [
   ['ipad-planet', `NOID.start(2, 4, 6); NOID.god(); NOID.wave('planet'); giveWeapon('arrow'); P.barrels = 5;`, 4.2],
 ];
 
+const only = process.argv[2];      // optional: retake just the shots whose name contains this
 async function shoot(list, w, h, dsf) {
+  list = only ? list.filter(q => q[0].includes(only)) : list;
+  if (!list.length) return;
   const t = await open('dist/dev.html', { touch: false, w, h, dsf, lang: 'en' });
   await t.sleep(700);
   await t.page.evaluate(BOT);
@@ -56,7 +59,7 @@ await shoot(PHONE, 393, 852, 2);          // iPhone 15 / 16
 await shoot(PAD_WIDE, 1194, 834, 1);      // iPad Pro 11", landscape
 await shoot(PAD_TALL, 834, 1194, 1);      // iPad Pro 11", portrait
 
-for (const f of fs.readdirSync(out).filter(f => f.endsWith('.png'))) {
+for (const f of fs.readdirSync(out).filter(f => f.endsWith('.png') && (!only || f.includes(only)))) {
   const p = path.join(out, f), before = fs.statSync(p).size;
   try { execFileSync('zopflipng', ['-y', p, p], { stdio: 'ignore' }); } catch { /* not installed: keep as is */ }
   console.log(f.padEnd(22), String(before).padStart(8), '->', String(fs.statSync(p).size).padStart(8));

@@ -26,7 +26,7 @@ const STR = {
   clear: ['SECTOR CLEAR', 'СЕКТОР ЗАЧИЩЕН'], waveClear: ['WAVE CLEAR', 'ВОЛНА ОТБИТА'],
   warning: ['WARNING', 'ТРЕВОГА'], incoming: ['BOSS INCOMING', 'ПРИБЛИЖАЕТСЯ БОСС'],
   kills: ['KILLS', 'УНИЧТОЖЕНО'], maxCombo: ['MAX COMBO', 'МАКС. КОМБО'], bonus: ['BONUS', 'БОНУС'], hull: ['HULL', 'КОРПУС'], repaired: ['REPAIRED', 'РЕМОНТ'],
-  hangar: ['HANGAR', 'АНГАР'], slots: ['SLOTS', 'СЛОТЫ'], arts: ['ARTIFACTS', 'АРТЕФАКТЫ'], equip: ['FIT', 'ПОСТАВИТЬ'], remove: ['REMOVE', 'СНЯТЬ'],
+  hangar: ['HANGAR', 'АНГАР'], shipsHdr: ['SHIP', 'КОРАБЛЬ'], full: ['ALL SLOTS TAKEN', 'ВСЕ СЛОТЫ ЗАНЯТЫ'], slots: ['SLOTS', 'СЛОТЫ'], arts: ['ARTIFACTS', 'АРТЕФАКТЫ'], equip: ['FIT', 'ПОСТАВИТЬ'], remove: ['REMOVE', 'СНЯТЬ'],
   scrap: ['SCRAP', 'РАЗОБРАТЬ'], sure: ['SURE?', 'ТОЧНО?'], startBtn: ['START', 'СТАРТ'], locked: ['ROUNDS TO CLEAR: ', 'ПРОЙДИ РАУНДОВ: '],
   noArts: ['BEAT BOSSES TO FIND ARTIFACTS', 'ПОБЕЖДАЙ БОССОВ, ЧТОБЫ НАЙТИ АРТЕФАКТЫ'], tapArt: ['TAP AN ARTIFACT TO COMPARE', 'КОСНИСЬ АРТЕФАКТА ДЛЯ СРАВНЕНИЯ'],
   artifact: ['ARTIFACT', 'АРТЕФАКТ'], revive: ['PHOENIX!', 'ФЕНИКС!'], phased: ['PHASED', 'СКВОЗЬ'], noRoom: ['HOLD FULL - SCRAPPED', 'НЕТ МЕСТА - РАЗОБРАН'],

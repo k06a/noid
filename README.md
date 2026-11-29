@@ -84,8 +84,9 @@
   than the one below: from a pop of sparks to lightning, a pillar of fire, prismatic waves, reality glitching,
   light from above and, at the top, the sky caving in and banging. Inside: upgrades for the rest of the run
   (revives, a ghost ship, self-healing hull, an event horizon that swallows bullets…) and artifacts.
-- **Hangar.** Four ships with different hulls, guns and numbers of artifact slots. Artifacts are kept between
-  runs and compared stat by stat (fire rate, damage, blast radius, hull, luck, barrels) before being fitted.
+- **Hangar.** One scrolling list: four ships with different hulls, guns and numbers of slots, and under them every
+  artifact found so far — kept between runs. All rows share the same stat columns (fire rate, damage, blast radius,
+  hull, luck, barrels), so comparing is a glance down a column; tap an artifact to fit it or take it off.
 - **Any screen.** The play field sizes itself to the display — phone, tablet, ultrawide — and speed view widens
   the lens and banks into the turn during warps and fire-rate boosts. A top-10 leaderboard is kept on the device.
 
