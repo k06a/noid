@@ -1,68 +1,110 @@
-// ---------- 5: THE EQUATION — an expression wrapped around a prize ----------
-// The variable is a real thing: a heart (a spare life) or a power-up, sealed inside 2(3(♥+4)+2). Every operation
-// around it is a shell of the shield, and only the outermost one can be touched, with the gun that undoes it:
-//   a tail  +5   comes off with the minus guns, in pieces if you like (-4, then -1);
-//   a tail  -3   comes off with the plus guns, or, without one that fits, the long way round: × -1 turns it
-//                into -(♥)+3, the minus guns take the +3, × -1 again flips the sign back;
-//   a factor ×6  comes off with the dividers, in pieces too (÷2, then ÷3);
-//   a minus sign comes off with × -1.
-// The rules are the ones number enemies obey: a tail never jumps across zero, a division has to be exact. And as
-// with them, a gun can also make things worse: × -1 and ×2 always apply, +1 on a +5 tail makes it +6. That is
-// algebra. So the player solves the equation backwards, from the outside in, without being told that is what it is.
-// Ordinary weapons do nothing to the shield; they are for the escorts. The model below draws nothing.
+// ---------- THE EQUATION — loot sealed inside an expression ----------
+// The variable is a real thing: the loot itself, a power-up or a heart, sits in the formula where x would be:
+// 2(3([loot]+4)-2). Every operation around it is a shell of the shield. A math round is applied to the whole
+// expression, always, and rewrites it; whether it gets simpler is up to the player:
+//   +n and -n   join the outer tail (+5 and -4 make +1, and a tail of 0 is gone) or start a new one;
+//   ÷n          takes a factor off (×6 ÷2 is ×3), divides a sum term by term when everything in it divides
+//               ((2x+4) ÷2 is x+2), and otherwise leaves a fraction behind: (x+1)/3;
+//   ×n          cancels such a fraction, and otherwise wraps the lot in one more factor;
+//   × -1        takes a minus sign off, or puts one on: -(x-3) is the same thing as -x+3.
+// So a good shot peels the outermost layer and a bad one writes a new layer on top. When the last operation of a
+// bracket is gone, the brackets burst apart and the view moves in: what is left is drawn bigger. Strip every
+// layer and the loot drops out of the formula.
+// It never gets stuck: a layer the guns on board cannot undo (a fraction, a ×3 without ÷3, one layer too many)
+// is unstable, crumbles by itself after a few seconds and throws shrapnel when it does.
+// And it is an equation: on the right stands '= 26', and every round is applied to both sides at once, so the two
+// stay equal whatever the player does. ÷2 turns 2(3x+4) = 26 into 3x+4 = 13; a division that does not come out
+// leaves a fraction on the right as well. When the loot stands alone, the number it equals is what it is worth
+// in coins. A layer that crumbles takes its inverse with it on the right, so even then the equation holds.
+// Small ones fly among the number enemies as optional loot; the big one is boss 5. The model below draws nothing.
 
-// layers, innermost first: ['+', n] (n any integer but 0), ['*', m] (m >= 2), ['~'] (a minus sign)
+// layers, innermost first: ['+', n] (a tail, n any integer but 0), ['*', m] (m >= 2), ['~'] (a minus sign),
+// ['/', d] (a fraction, d >= 2). A layer with .v set is unstable: seconds until it crumbles.
+const EQ_TOP = 99, EQ_DEEP = 8, EQ_VOL = 7;
 function eqNorm(L) {
   for (let i = 1; i < L.length;) {
     const a = L[i - 1], b = L[i];
-    if (a[0] != b[0]) { i++; continue; }
+    if (a[0] != b[0] || !a.v != !b.v) { i++; continue; }
     if (a[0] == '~') L.splice(i - 1, 2);                                   // -(-(…)) is (…)
-    else if (a[0] == '*') { a[1] *= b[1]; L.splice(i, 1); }
-    else { a[1] += b[1]; L.splice(i, 1); if (!a[1]) L.splice(i - 1, 1); }
+    else if (a[0] == '+') { a[1] += b[1]; L.splice(i, 1); if (!a[1]) L.splice(i - 1, 1); }
+    else { a[1] *= b[1]; L.splice(i, 1); }
     i = max(1, i - 1);
   }
   return L;
 }
-// one round on the outermost layer: true when it applies (and, unless dry, has been applied)
-const EQ_TAIL = 99, EQ_DEEP = 9;
-function eqShot(L, q, dry) {
-  const t = L[L.length - 1];
-  if (!t) return false;
-  if (q.op == '×') {
-    if (q.n < 0) {
-      if (dry) return true;
-      if (t[0] == '~') L.pop();
-      else if (t[0] == '*') L.push(['~']);
-      else { L.pop(); L.push(['~'], ['+', -t[1]]); }
-    } else {                                           // a factor more: always true, never a help
-      if (t[0] == '*' ? t[1] * q.n > EQ_TAIL : L.length >= EQ_DEEP) return false;
-      if (dry) return true;
-      L.push(['*', q.n]);
-    }
-    eqNorm(L);
-    return true;
-  }
-  if (q.op == '÷') { if (t[0] != '*' || t[1] % q.n) return false; if (!dry && (t[1] /= q.n) == 1) L.pop(); return true; }
-  if (t[0] != '+') return false;
-  const r = mgApply(t[1], q);                          // a tail is a number: same rules, never across zero
-  if (r === null || abs(r) > EQ_TAIL) return false;
-  if (!dry) { if (r) t[1] = r; else L.pop(); }
+const eqVol = l => { l.v = EQ_VOL; return l; };
+// the right side is a fraction [p, d], d > 0, kept in lowest terms; the same round lands on it
+function eqSide(R, op, n) {
+  let p = R[0], d = R[1];
+  if (op == '+') p += n * d; else if (op == '-') p -= n * d; else if (op == '×') p *= n; else if (n < 0) { p = -p; d = -n * d; } else d *= n;
+  const k = gcd(abs(p), d) || 1;
+  p /= k; d /= k;
+  return abs(p) > 9999 || d > 999 ? null : [p + 0, d];
+}
+const eqNum = R => R[1] == 1 ? '' + R[0] : R[0] + '/' + R[1];
+const eqVal = (L, x) => L.reduce((v, l) => l[0] == '+' ? v + l[1] : l[0] == '*' ? v * l[1] : l[0] == '/' ? v / l[1] : -v, x);
+// one round on the equation, both sides: it always applies, except when a number would leave the range (then false)
+function eqShot(L, q, R) {
+  const t = L[L.length - 1], u = L[L.length - 2], n = q.n, r = R && eqSide(R, q.op, n);
+  if (!t || (R && !r)) return false;
+  if (!eqLeft(L, q, t, u, n)) return false;
+  if (R) { R[0] = r[0]; R[1] = r[1]; }
   return true;
 }
-// how good a gun is against the outermost layer: what is left of that layer afterwards (smaller is better), or
-// null when the gun would not help. The 3D cockpit picks its round with this: it never grows a layer, and it only
-// flips a sign that is in the way (a minus sign, or a tail that none of the guns on board can shrink directly).
-function eqRank(L, q, guns) {
+function eqLeft(L, q, t, u, n) {
+  if (q.op == '+' || q.op == '-') {
+    const v = q.op == '+' ? n : -n;
+    if (t[0] == '+' && abs(t[1] + v) > EQ_TOP) return false;
+    L.push(['+', v]);
+  } else if (q.op == '×' && n < 0) {
+    if (t[0] == '~') L.pop();
+    else if (t[0] == '+') { L.pop(); L.push(['~'], ['+', -t[1]]); }
+    else L.push(['~']);
+  } else if (q.op == '×') {
+    if (t[0] == '/') {                                 // (x/6) ×2 is x/3, (x/3) ×3 is x
+      const k = gcd(t[1], n);
+      if (t[1] == k) L.pop(); else t[1] /= k;
+      if (n > k) L.push(['*', n / k]);
+    } else { if (t[0] == '*' && t[1] * n > EQ_TOP) return false; L.push(['*', n]); }
+  } else if (q.op == '÷') {
+    if (t[0] == '*') {                                 // 6(…) ÷2 is 3(…); 2(…) ÷3 is 2(…)/3
+      const k = gcd(t[1], n);
+      if (t[1] == k) L.pop(); else t[1] /= k;
+      if (n > k) L.push(eqVol(['/', n / k]));
+    } else if (t[0] == '+' && u && u[0] == '*' && !u.v && t[1] % n == 0 && u[1] % n == 0) {      // (2x+4) ÷2 is x+2
+      t[1] /= n;
+      if (u[1] == n) L.splice(L.length - 2, 1); else u[1] /= n;
+    } else { if (t[0] == '/' && t[1] * n > EQ_TOP) return false; L.push(eqVol(['/', n])); }
+  } else return false;
+  eqNorm(L);
+  return true;
+}
+// after a shot: whatever these guns could never take off again becomes unstable, and so does a layer too many
+function eqGuard(L, ids) {
+  const divs = ids.map(mgDef).filter(q => q.op == '÷').map(q => q.n);
+  for (const l of L) if (l[0] == '*' && !l.v) { let m = l[1]; for (const d of divs) while (m % d == 0) m /= d; if (m > 1) eqVol(l); }
+  if (L.length > EQ_DEEP && !L[L.length - 1].v) eqVol(L[L.length - 1]);
+}
+// time passes: an unstable layer on the outside runs down (buried ones wait their turn); when it crumbles the
+// right side gets the inverse, so the equation still holds. Returns the layer that crumbled just now, or null.
+function eqTick(L, dt, R) {
   const t = L[L.length - 1];
+  if (!t || !t.v || (t.v -= dt) > 0) return null;
+  L.pop();
+  if (R) { const r = t[0] == '+' ? eqSide(R, '-', t[1]) : t[0] == '*' ? eqSide(R, '÷', t[1]) : t[0] == '/' ? eqSide(R, '×', t[1]) : eqSide(R, '×', -1); if (r) { R[0] = r[0]; R[1] = r[1]; } }
+  return t;
+}
+// how good a gun is against the outermost layer: what is left of that layer afterwards (smaller is better), or
+// null when the gun would not help. The 3D cockpit picks its round with this: it never writes a new layer, and it
+// only flips a sign that is in the way (a minus sign, or a tail none of the guns on board can shrink directly).
+function eqRank(L, q, guns) {
+  const t = L[L.length - 1], n = q.n;
   if (!t) return null;
-  if (q.op == '×') {
-    if (q.n > 0) return null;
-    if (t[0] == '~') return 0;
-    return t[0] == '+' && !(guns || []).some(s => s.q.op != '×' && eqRank(L, s.q) !== null) ? abs(t[1]) : null;
-  }
-  if (!eqShot(L, q, true)) return null;
-  if (q.op == '÷') return t[1] / q.n;
-  const r = abs(mgApply(t[1], q));
+  if (q.op == '×' && n < 0) return t[0] == '~' ? 0 : t[0] == '+' && !(guns || []).some(s => s.q.op != '×' && eqRank(L, s.q) !== null) ? abs(t[1]) : null;
+  if (q.op == '×') return t[0] == '/' && t[1] % n == 0 ? t[1] / n : null;
+  if (q.op == '÷') return t[0] == '*' && t[1] % n == 0 ? t[1] / n : null;
+  if (t[0] != '+') return null;
+  const r = abs(t[1] + (q.op == '+' ? n : -n));
   return r < abs(t[1]) ? r : null;
 }
 // fewest rounds, roughly, to strip everything with these guns (the boss bar shows it)
@@ -71,7 +113,7 @@ function eqCost(L, ids) {
   const coins = (v, c) => { let n = 0; for (const s of c) { n += floor(v / s); v %= s; } return v ? 1e9 : n; };
   let n = 0;
   for (const l of L) {
-    if (l[0] == '~') n++;
+    if (l[0] == '~' || l[0] == '/') n++;
     else if (l[0] == '*') { let m = l[1]; for (const d of divs) while (m % d == 0) { m /= d; n++; } if (m > 1) n++; }
     else n += l[1] > 0 ? min(coins(l[1], subs), 2 + coins(l[1], adds)) : min(coins(-l[1], adds), 2 + coins(-l[1], subs));
   }
@@ -83,19 +125,19 @@ function eqLayer(prev, ids, i = 1) {
   const c = [];
   if (prev != '+' && subs.length) c.push('+', '+', '+');
   if (prev != '*' && divs.length) c.push('*', '*', '*');
-  if (prev != '~' && flip) c.push('~', '~');
+  if (prev != '~' && flip && i > 1) c.push('~');
   if (!c.length) return null;
   const k = pick(c);
   if (k == '+') {
-    const neg = adds.length ? chance(.45) : flip && chance(.3), from = neg && adds.length ? adds : subs;
+    const neg = i > 0 && (adds.length ? chance(.4) : flip && chance(.25)), from = neg && adds.length ? adds : subs;
     let n = pick(from); if (chance(.4)) n += pick(from);
     return ['+', neg ? -min(n, 12) : min(n, 12)];
   }
-  if (k == '*') { let m = pick(divs); if (i > 1 && chance(.3)) { const d = pick(divs); if (m * d <= 12) m *= d; } return ['*', m]; }
+  if (k == '*') { let m = pick(divs); if (i > 2 && chance(.3)) { const d = pick(divs); if (m * d <= 12) m *= d; } return ['*', m]; }
   return ['~'];
 }
-// a whole expression, depth layers deep: tails and factors alternate, so it nests; minus signs only for a
-// player who carries × -1. Whatever comes out can be taken apart with the guns in ids.
+// a whole expression, depth layers deep: tails and factors alternate, so it nests. The innermost layers are the
+// plainest (no minus signs next to the variable). Whatever comes out can be taken apart with the guns in ids.
 function eqMake(depth, ids) {
   const L = [];
   for (let i = 0; i < depth; i++) { const l = eqLayer(L.length ? L[L.length - 1][0] : '', ids, i); if (!l) break; L.push(l); }
@@ -106,6 +148,7 @@ function eqSegs(L, atom = 'X') {
   let s = [[atom, -1]], sum = false, bare = true;
   L.forEach((l, i) => {
     if (l[0] == '+') { s.push([(l[1] > 0 ? '+' : '-') + abs(l[1]), i]); sum = true; }
+    else if (l[0] == '/') { s = sum ? [['(', i], ...s, [')/' + l[1], i]] : [...s, ['/' + l[1], i]]; sum = false; }
     else {
       const pre = l[0] == '*' ? '' + l[1] : '-';
       s = sum || (l[0] == '*' && !bare) ? [[pre + '(', i], ...s, [')', i]] : [[pre, i], ...s];
@@ -115,154 +158,253 @@ function eqSegs(L, atom = 'X') {
   });
   return s;
 }
-const eqStr = q => eqSegs(q.L, q.atom).map(s => s[0]).join('');
-const eqTag = l => l[0] == '+' ? (l[1] > 0 ? '+' : '-') + abs(l[1]) : l[0] == '*' ? '×' + l[1] : '×-1';
-// which arm of the gun cross a layer wants: 0 minus, 1 plus, 3 dividers, 4 the sign flip in the centre (as mgArmOf).
-// The shells are coloured by it.
-const eqKind = l => l[0] == '*' ? 3 : l[0] == '~' ? 4 : l[1] < 0 ? 1 : 0;
-const EQ_COL = ['r', 'n', '', 'e', 'j'], EQ_DIM = ['p', 'k', '', 'c', 'g'];
+const eqStr = q => eqSegs(q.L, q.atom).map(s => s[0]).join('') + (q.R ? '=' + eqNum(q.R) : '');
+const eqTag = l => l[0] == '+' ? (l[1] > 0 ? '+' : '-') + abs(l[1]) : l[0] == '*' ? '×' + l[1] : l[0] == '/' ? '÷' + l[1] : '×-1';
+// which arm of the gun cross a layer wants: 0 minus, 1 plus, 2 multiply, 3 divide, 4 the sign flip in the centre
+// (as mgArmOf). The layers are coloured by it.
+const eqKind = l => l[0] == '*' ? 3 : l[0] == '/' ? 2 : l[0] == '~' ? 4 : l[1] < 0 ? 1 : 0;
+const EQ_COL = ['r', 'n', 'm', 'e', 'j'], EQ_DIM = ['p', 'k', 'k', 'c', 'g'];
 
-// ---- the view on the 2D field ----
-EK.eq = { s: 'eGrunt', hp: 1, sc: 0, hw: 10, hh: 9, drop: 0, ramp: '7onba9', free: 1 };
-const eqHW = n => 10 + 4 * n, eqHH = n => 9 + 4 * n;
-function eqIcon(id, x, y) {
-  if (id == 'life') { text('♥', x + .5, y - 3, K[floor(timeNow * 3) % 2 ? 'i' : 'j'], 1); glow(x, y, 6, K.i, .7); return; }
-  const u = DROPS[id];
-  if (u.c == 'g') { panel(x - 8, y - 6, 17, 12, K[GUN_COL[u.k]], K['1']); text(GUN_SIGN[u.k] + u.n, x + .5, y - 4, K[GUN_COL[u.k]], 1); return; }
-  spr(u.c == 'w' ? 'chipW' : 'chipU', x, y, floor(timeNow * 5) % 2); spr('i_' + id, x, y);
+// ---- the view on the 2D field: the formula is the body, the loot sits in it where the variable is ----
+EK.eq = { s: 'eGrunt', hp: 1, sc: 0, hw: 30, hh: 16, drop: 0, ramp: '7onba9', free: 1 };
+// What the variable is, and what it equals. The loot is the thing itself, the number is how much of it:
+//   a gun upgrade is drawn as its plate with the sign only ('+', '×', '»') and x is the number that belongs on it,
+//   so '+' = 2 pays out the +2 barrels plate; any other power-up comes x times; a heart is x spare lives.
+// The answers stay small. Hearts only come out of the boss, and only while lives are short or now and then.
+function eqLoot(big) {
+  if (big && (P.perk.revive < 2 || (P.perk.revive < 5 && chance(.3)))) return { id: 'life', fam: null, x: P.perk.revive < 1 ? 2 : 1 };
+  const id = pickDrop(), u = DROPS[id];
+  if (u.c == 'g') return { id, fam: u.k, x: u.n };
+  return { id, fam: null, x: big ? rndi(1, 3) : chance(.3) ? 2 : 1 };
+}
+// layers that keep the right side within three digits for this x
+function eqBuild(depth, ids, x) {
+  let L = [];
+  for (let t = 0; t < 30; t++) { L = eqMake(depth, ids); if (abs(eqVal(L, x)) <= 999) break; }
+  return L;
+}
+function eqState(e, depth, ids, boss, loot = eqLoot(!!boss), L = eqBuild(depth, ids, loot.x)) {
+  e.eq = { L, R: [eqVal(L, loot.x), 1], x: loot.x, prize: loot.id, fam: loot.fam, atom: loot.id == 'life' ? '♥' : loot.fam ? GUN_SIGN[loot.fam] : '★', op: null,
+    ids, boss, depth: L.length, br: 0, ghost: 0, gk: 0, gw: 0, gh: 0, warn: 0, lay: null };
+  eqLay(e);
+  return e.eq;
+}
+// where everything sits. The boss writes itself as big as the field allows, so with every layer that comes off
+// the rest grows: that is the view moving in. Frames nest around the text, one per layer, 3 px apart.
+function eqLay(e) {
+  const q = e.eq, segs = eqSegs(q.L, q.atom), n = q.L.length, rt = '= ' + eqNum(q.R);
+  const slot = sc => (sc > 1 ? 24 : 12) + 2 * sc, pad = sc => sc > 1 ? 5 : 4;
+  const wid = sc => { let w = 0; for (const [t, i] of segs) w += i < 0 ? slot(sc) : (textW(t) + 1) * sc; return w - sc; };
+  const all = sc => wid(sc) + 2 * (pad(sc) + 3 * n) + 3 * sc + textW(rt) * sc;       // frames round the left side, then '= 26'
+  let sc = q.boss ? 3 : 1;
+  while (sc > 1 && all(sc) > W - 8) sc--;
+  const tot = wid(sc), iw = ceil(tot / 2) + pad(sc), rw = textW(rt) * sc, full = all(sc);
+  let ax = 0;
+  for (const [t, i] of segs) { if (i < 0) { ax += slot(sc) / 2 - sc; break; } ax += (textW(t) + 1) * sc; }
+  // lx: centre of the left side, rx: where the right side starts, both from the middle of the whole thing
+  const lx = round(-full / 2 + iw + 3 * n), rx = lx + iw + 3 * n + 3 * sc;
+  q.lay = { segs, rt, sc, tot, rw, lx, rx, slot: slot(sc), k: sc > 1 ? 2 : 1, ax: lx + ax - tot / 2, iw, ih: ceil(7 * sc / 2) + pad(sc) + (sc < 3 ? 1 : 0) + (sc == 2 ? 3 : 0) };
+  e.hw = ceil(full / 2); e.hh = q.lay.ih + 3 * n;
+  return q.lay;
+}
+// the loot as it looks when it falls: the same chip and icon, k times the size
+function eqIcon(q, x, y, k = 1) {
+  const id = q.prize;
+  if (id == 'life') { text('♥', x - 5 * k + .5, y - 7 * k + 1, K[floor(timeNow * 3) % 2 ? 'i' : 'j'], 0, 2 * k); glow(x, y, 6 * k, K.i, .7); return; }
+  const u = DROPS[id], bl = floor(timeNow * 5) % 2;
+  g.save(); g.translate(x, y); g.scale(k, k);
+  if (q.fam) { const c = K[GUN_COL[q.fam]]; panel(-6, -6, 13, 12, bl ? K['7'] : c, K['1']); text(GUN_SIGN[q.fam], .5, -4, bl ? K.o : c, 1); }      // the plate without its number
+  else { spr(u.c == 'w' ? 'chipW' : 'chipU', 0, 0, bl); spr('i_' + id, 0, 0); }
+  g.restore();
+  glow(x, y, 6 * k, K[q.fam ? GUN_COL[q.fam] : u.c == 'w' ? 'l' : '9'], .6);
+}
+function eqFrame(x, y, w, h, c, thick) {
+  g.fillStyle = c;
+  g.fillRect(x - w + 2, y - h, 2 * w - 4, 1); g.fillRect(x - w + 2, y + h - 1, 2 * w - 4, 1);
+  g.fillRect(x - w, y - h + 2, 1, 2 * h - 4); g.fillRect(x + w - 1, y - h + 2, 1, 2 * h - 4);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.fillRect(x + sx * (w - 1) - (sx > 0), y + sy * (h - 1) - (sy > 0), 1, 1);
+  if (thick) {
+    g.fillRect(x - w + 3, y - h + 1, 2 * w - 6, 1); g.fillRect(x - w + 3, y + h - 2, 2 * w - 6, 1);
+    g.fillRect(x - w + 1, y - h + 3, 1, 2 * h - 6); g.fillRect(x + w - 2, y - h + 3, 1, 2 * h - 6);
+  }
 }
 function drawEq(e) {
-  const q = e.eq, L = q.L, n = L.length, jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : 0;
-  const x = round(e.x) + jx, y = round(e.y), pul = .5 + .5 * sin(e.t * 5), top = n - 1;
-  // the shells, outermost first: the one that can be hit burns, the rest wait in the dark
-  for (let i = top; i >= 0; i--) {
-    const w = eqHW(i + 1), h = eqHH(i + 1), k = eqKind(L[i]), out = i == top;
-    const c = out ? (e.nope > 0 ? K.i : e.ok > 0 ? K['7'] : K[EQ_COL[k]]) : K[EQ_DIM[k]];
-    if (out) { g.globalAlpha = .82; g.fillStyle = K['0']; g.fillRect(x - w + 1, y - h + 1, 2 * w - 2, 2 * h - 2); g.globalAlpha = 1; }
-    g.fillStyle = c;
-    g.fillRect(x - w + 2, y - h, 2 * w - 4, 1); g.fillRect(x - w + 2, y + h - 1, 2 * w - 4, 1);
-    g.fillRect(x - w, y - h + 2, 1, 2 * h - 4); g.fillRect(x + w - 1, y - h + 2, 1, 2 * h - 4);
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.fillRect(x + sx * (w - 1) - (sx > 0), y + sy * (h - 1) - (sy > 0), 1, 1);
-    if (out) {
-      g.fillRect(x - w + 3, y - h + 1, 2 * w - 6, 1); g.fillRect(x - w + 3, y + h - 2, 2 * w - 6, 1);
-      g.fillRect(x - w + 1, y - h + 3, 1, 2 * h - 6); g.fillRect(x + w - 2, y - h + 3, 1, 2 * h - 6);
-      glowRect(x - w, y - h, 2 * w, 2 * h, c, .25 + pul * .3 + (q.warn > 0 ? .4 : 0));
-    }
+  const q = e.eq, L = q.L, n = L.length, lay = q.lay, sc = lay.sc, big = !!q.boss, jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : 0;
+  const cx = round(e.x) + jx, x = cx + lay.lx, y = round(e.y), pul = .5 + .5 * sin(e.t * 5), top = n - 1, blink = floor(e.t * 8) % 2;
+  const lc = (i, dim) => L[i].v && blink ? K.i : K[(dim ? EQ_DIM : EQ_COL)[eqKind(L[i])]];
+  const fw = lay.iw + 3 * n, fh = lay.ih + 3 * n;
+  g.globalAlpha = .85; g.fillStyle = K['0']; g.fillRect(cx - e.hw - 2, y - fh + 1, 2 * e.hw + 4, 2 * fh - 2); g.globalAlpha = 1;
+  // a frame that has just come off flies past us, outwards
+  if (q.ghost > 0) { const p = 1 - q.ghost / .35, d = round(p * 16); g.globalAlpha = 1 - p; eqFrame(cx + q.gx, y, q.gw + d, q.gh + d, K[EQ_COL[q.gk]], big); g.globalAlpha = 1; }
+  // one frame per layer round the left side, outermost last: that one burns, the rest wait in the dark
+  for (let i = 0; i < n; i++) {
+    const out = i == top, w = lay.iw + 3 * (i + 1), h = lay.ih + 3 * (i + 1), c = out ? (e.ok > 0 ? K['7'] : lc(i)) : lc(i, 1);
+    eqFrame(x, y, w, h, c, out && big);
+    if (out) glowRect(x - w, y - h, 2 * w, 2 * h, c, .25 + pul * .3 + (q.warn > 0 ? .4 : 0));
   }
-  // the cell in the middle, and the variable alive inside it
-  panel(x - 10, y - 9, 20, 18, K[n ? 't' : '7'], K['1']);
-  eqIcon(q.prize, x, y + round(sin(e.t * 2.4) * 1.5));
-  if (!n) return;
-  const w = eqHW(n), h = eqHH(n), k = eqKind(L[top]), col = e.nope > 0 ? K.i : K[EQ_COL[k]];
-  // the tag of the outermost layer, big: this is what has to be undone now
-  const tag = eqTag(L[top]), tw = textW(tag) * 2 + 7, ty = y + h + 2;
+  if (!n) eqFrame(x, y, fw, fh, K['7']);
+  // the left side: the outermost layer in its colour, what is inside it dimmed, the loot itself in the variable's place
+  const col = n ? lc(top) : K['7'], x0 = x - round(lay.tot / 2), ly = y - floor(7 * sc / 2);
+  let tx = x0;
+  for (const [t, i] of lay.segs) {
+    if (i < 0) { eqIcon(q, tx + round(lay.slot / 2) - sc, y + round(sin(e.t * 2.4) * (big ? 1.5 : 1)), lay.k); tx += lay.slot; continue; }
+    text(t, tx, ly, i == top ? (e.ok > 0 ? K['7'] : col) : L[i] && L[i].v && blink ? K.i : K.u, 0, sc);
+    tx += (textW(t) + 1) * sc;
+  }
+  // the right side: '= 26'. It takes every round too, and flashes when it does
+  text(lay.rt, cx + lay.rx, ly, e.ok > 0 ? K['7'] : K.o, 0, sc);
+  // the round that has just landed, written under both sides at once
+  if (q.op && q.op.t > 0) {
+    const p = 1 - q.op.t / .8, oy = y + fh + (big ? 24 : 4) + round(p * 6), os = big ? 2 : 1;
+    g.globalAlpha = min(1, q.op.t * 4);
+    text(q.op.txt, x, oy, q.op.c, 1, os); text(q.op.txt, cx + lay.rx + lay.rw / 2 + 2 * sc, oy, q.op.c, 1, os);
+    g.globalAlpha = 1;
+  }
+  // bare brackets, nothing left to hold them: they stand for a moment, then fly apart
+  if (q.br > 0) {
+    const p = clamp(1 - q.br / .4, 0, 1), bs = sc + 1, off = round(p * 10 * sc), up = round(p * (2 - p) * 13 * sc), bc = K[floor(e.t * 16) % 2 ? '7' : EQ_COL[q.gk]];
+    const by = y - floor(7 * bs / 2) - up;
+    g.globalAlpha = p < .7 ? 1 : 1 - (p - .7) / .3;
+    textS('(', max(2, x - fw - 4 * bs - off), by, bc, 0, bs); textS(')', min(W - 2 - 3 * bs, x + fw + 2 + off), by, bc, 0, bs);
+    g.globalAlpha = 1;
+    if (p > 0 && p < 1) for (const sd of [-1, 1]) if (chance(.7)) part(x + sd * (fw + off + 3), by + 7, sd * rnd(10, 40), rnd(10, 50), .3, '7' + EQ_COL[q.gk], 1);
+  }
+  if (!n || !big) return;
+  // the tag of the outermost layer: this is what stands in the way right now
+  const tag = eqTag(L[top]), tw = textW(tag) * 2 + 7, ty = y + fh + 2;
   panel(x - ceil(tw / 2), ty, tw, 19, e.ok > 0 ? K['7'] : col, K['1']);
   text(tag, x + .5, ty + 3, e.ok > 0 ? K['7'] : col, 1, 2);
   g.fillStyle = col; g.fillRect(x - 1, ty - 2, 2, 2);
-  if (e.nope > 0) { g.fillStyle = K.i; for (let i = -6; i <= 6; i++) { g.fillRect(x + i, ty + 9 + i, 2, 1); g.fillRect(x + i, ty + 9 - i, 2, 1); } }
-  // the whole expression above: the outermost layer in its colour, everything inside it dimmed
-  const segs = eqSegs(L, q.atom), tw1 = textW(segs.map(s => s[0]).join('')), sc = tw1 * 2 <= W - 10 ? 2 : 1, tot = tw1 * sc;
-  let tx = clamp(x - round(tot / 2), 4, W - 4 - tot);
-  const ly = y - h - 5 - 7 * sc;
-  g.globalAlpha = .8; g.fillStyle = K['0']; g.fillRect(tx - 3, ly - 2, tot + 6, 7 * sc + 4); g.globalAlpha = 1;
-  for (const [t, i] of segs) {
-    text(t, tx, ly, i < 0 ? K[q.prize == 'life' ? 'i' : 'n'] : i == top ? col : K.u, 0, sc);
-    tx += (textW(t) + 1) * sc;
-  }
 }
 const EQ_T = { kill() { }, draw: drawEq };
 
-// pieces of a shell fly off along its outline
-function eqBurst(e, n, k) {
-  const w = eqHW(n), h = eqHH(n), ramp = '7' + EQ_COL[k] + EQ_DIM[k];
-  for (let i = 0; i < 26; i++) {
+// pieces of a frame fly off along its outline
+function eqBurst(e, k, x = e.x + e.eq.lay.lx, w = e.eq.lay.iw + 3 * e.eq.L.length, h = e.hh) {
+  const ramp = '7' + EQ_COL[k] + EQ_DIM[k];
+  for (let i = 0; i < (e.eq.boss ? 34 : 14); i++) {
     const a = rnd(TAU), cx = cos(a), sy = sin(a), m = min(w / (abs(cx) + .01), h / (abs(sy) + .01));
-    part(e.x + cx * m, e.y + sy * m, cx * rnd(30, 90), sy * rnd(30, 90) - 10, rnd(.3, .7), ramp, chance(.4) ? 2 : 1, 60, 1);
+    part(x + cx * m, e.y + sy * m, cx * rnd(30, 90), sy * rnd(30, 90) - 10, rnd(.3, .7), ramp, chance(.4) ? 2 : 1, 60, 1);
   }
-  ringFx(e.x, e.y, w, 70, .3, K[EQ_COL[k]], 1);
+  ringFx(x, e.y, w, 70, .3, K[EQ_COL[k]], 1);
 }
-// a math round lands on the shield (called from numStruck, in 2D and from the 3D cockpit alike)
-function eqStruck(e, m) {
-  const q = e.eq, L = q.L, g0 = m.q, c = numBtnCol(g0), b = q.boss;
-  if (!L.length || b.intro) return;
-  const n0 = L.length, t0 = L[n0 - 1], k0 = eqKind(t0), v0 = t0[1];
-  if (!eqShot(L, g0)) {                               // the wrong gun for this layer: nothing happens, and it shows
-    e.nope = .5;
-    popup(e.x, e.y + eqHH(n0) + 26, eqTag(t0) + ' ' + mgLabel(g0) + ' ×', K.i);
-    for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
-    sfx('bad', 1.5, .6);
-    b.miss();
-    return;
+// every step: animation clocks, and an unstable layer crumbling (a ring of shrapnel from the boss, a shot from a capsule)
+function eqStep(e, dt) {
+  const q = e.eq, n0 = q.L.length;
+  if (q.br > 0) q.br -= dt;
+  if (q.ghost > 0) q.ghost -= dt;
+  if (q.op) q.op.t -= dt;
+  const l = eqTick(q.L, dt, q.R);
+  if (l) {
+    eqBurst(e, eqKind(l), undefined, q.lay.iw + 3 * n0); sfx('bad', .8, .6); e.nope = .4;
+    q.op = { txt: eqTag(l) + ' ×', c: K.i, t: .8 };
+    if (q.boss) ringShots(e.x, e.y, 8, 55); else aimShot(e.x, e.y + e.hh, 70, .05);
+    eqLay(e);
   }
-  const n1 = L.length, py = e.y + eqHH(n0) + 26;
-  e.flash = .09; e.ok = .25;
-  const lab = l => l[0] == '+' ? (l[1] > 0 ? '+' : '') + l[1] : eqTag(l);
-  if (g0.op == '×') popup(e.x, py, mgLabel(g0), c);
-  else popup(e.x, py, lab([t0[0], v0]) + ' ' + g0.op + ' ' + g0.n + ' = ' + (L[n0 - 1] === t0 ? lab(t0) : g0.op == '÷' ? '1' : '0'), c);
-  if (n1 < n0) { eqBurst(e, n0, k0); sfx('clear', 1.3 + .08 * (q.depth - n1), .7); shake(1.5); }
-  else if (n1 > n0) { ringFx(e.x, e.y, eqHW(n1) + 14, -60, .25, K.j, 1); sfx('zap'); }
-  else { ringFx(e.x, e.y, 3, 50, .2, c); sfx('pick', 1.2, .6); }
-  if (!n1) b.free();
+  if (n0 && !q.L.length) eqFree(e);
+}
+// a math round lands on the equation (called from numStruck, in 2D and from the 3D cockpit alike)
+function eqStruck(e, m) {
+  const q = e.eq, L = q.L, g0 = m.q, c = numBtnCol(g0);
+  if (!L.length || (q.boss && q.boss.intro)) return;
+  const n0 = L.length, t0 = L[n0 - 1], k0 = eqKind(t0), c0 = eqCost(L, q.ids), x0 = q.lay.lx, w0 = q.lay.iw + 3 * n0, h0 = e.hh;
+  const had = q.lay.segs.some(s => s[1] == n0 - 1 && s[0].includes('('));      // the outer layer holds a pair of brackets
+  if (!eqShot(L, g0, q.R)) { e.nope = .3; q.op = { txt: 'MAX', c: K.i, t: .8 }; sfx('tick', .6, .6); return; }      // a number would leave the range
+  eqGuard(L, q.ids);
+  eqLay(e);
+  const n1 = L.length, c1 = eqCost(L, q.ids), off = !L.includes(t0);
+  e.flash = .09; e.ok = .2;
+  q.op = { txt: mgLabel(g0), c, t: .8 };
+  if (off && n1 < n0) {                               // a layer is gone: its frame bursts and we move in
+    eqBurst(e, k0, e.x + x0, w0, h0); q.ghost = .35; q.gk = k0; q.gx = x0; q.gw = w0; q.gh = h0;
+    if (had) q.br = .65;
+    sfx('clear', 1.3 + .08 * max(0, q.depth - n1), .7); if (q.boss) shake(1.5);
+  } else if (c1 > c0) { ringFx(e.x + q.lay.lx, e.y, w0 + 16, -60, .25, K[EQ_COL[eqKind(L[n1 - 1])]], 1); sfx('zap'); }      // it grew
+  else { ringFx(e.x + q.lay.lx, e.y, 3, 50, .2, c); sfx('pick', 1.2, .6); }
+  if (!n1) eqFree(e);
+}
+// what the solved equation pays: the plate with the number that came out, or the power-up that many times
+const eqPay = q => q.fam ? [q.fam + q.x] : Array(q.x).fill(q.prize);
+// the last layer is gone: the loot stands alone, equal to its number, and drops out of the very spot it sat in
+function eqFree(e) {
+  const q = e.eq, before = MG.filter(mgOpen).length, coins = q.boss ? 2 + 2 * q.depth : 1 + q.depth, ax = e.x + q.lay.ax;
+  meta.zeroed = (meta.zeroed | 0) + 1; meta.coins += coins; saveMeta();
+  popup(e.x, e.y - e.hh - 12, q.atom + ' = ' + eqNum(q.R) + '   +' + coins + ' ¤', K.o, q.boss ? 1 : 0);
+  for (const u of MG.filter(mgOpen).slice(before)) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  if (q.boss) return q.boss.free(ax);
+  e.hp = 0; e.dead = true;
+  award(80 * q.depth, e.x, e.y);
+  boom(e.x, e.y, 1.5, '7onba9', true);
+  eqPay(q).forEach((id, i) => { spawnDrop(ax + i * 6, e.y, id); drops[drops.length - 1].vx = (i - (q.x - 1) / 2) * 26; });
 }
 
-function bossEquation() {
+// ---- loot capsules among the number enemies: one layer at first, optional, gone when the wave is over ----
+function eqSpawn(depth = roundN < 3 ? 1 : roundN < 6 ? 2 : 3, loot, L) {
   const ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();
-  const depth = clamp(1 + roundN + (sector && sector.lvl > 5 ? 1 : 0), 2, 7), L = eqMake(depth, ids);
-  // what x is: a heart while lives are short (and now and then anyway), else a power-up. It is the whole reward.
-  const prize = P.perk.revive < 2 || (P.perk.revive < 5 && chance(.3)) ? 'life' : pickDrop();
+  const e = mkNum(0, W / 2, fieldY(.3 + .3 * random()));
+  e.T = EQ_T; e.noreq = true;
+  eqState(e, depth, ids, null, loot, L);
+  if (!e.eq.L.length) { e.dead = true; return null; }
+  e.amp = rnd(8, max(9, W / 2 - e.hw - 6));
+  return e;
+}
+// called for every new wave: not in the very first one, and not every time
+function eqWave() { if (!(roundN == 1 && waveN == 1) && chance(.5)) eqSpawn(); }
+
+// ---- 5: the boss ----
+function bossEquation(loot0, L0) {
+  const ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();
+  // it starts plain and only later reaches three or four brackets: 2 layers in round 1, one more every second round
+  const depth = clamp(2 + floor(roundN / 2), 2, 6);
   const e = mkFoe('eq', W / 2, -80);
   e.elite = false; e.sh = 0; e.T = EQ_T; e.num = true; e.v = e.v0 = 0; e.nope = 0; e.ok = 0; e.ey = 1;
-  const hp = max(1, eqCost(L, ids));
-  const b = { id: 5, name: T('bs5'), hp, max: hp, t: 0, x: W / 2, y: -80, intro: true, at: 3, seq: 0, noDrops: true, core: e, fly: null,
-    grow: clamp(roundN - 2, 0, 2), gt: 15 };
-  const q = e.eq = { L, prize, atom: prize == 'life' ? '♥' : '★', boss: b, depth: L.length, warn: 0 };
+  const b = { id: 5, name: T('bs5'), hp: 1, max: 1, t: 0, x: W / 2, y: -80, intro: true, at: 3, seq: 0, noDrops: true, core: e, fly: null,
+    grow: roundN > 5 ? 1 : 0, gt: 18 };
+  const q = eqState(e, depth, ids, b, loot0, L0), L = q.L;
+  b.hp = b.max = max(1, eqCost(L, ids));
   showBanner(b.name, T('eqHint'), K.n, 2.2);
-  b.miss = () => { if (roundN > 1 && !P.dead) later(.25, () => { if (boss == b && !e.dead) aimShot(e.x, e.y + e.hh, 74, .04, 2); }); };
-  b.free = () => {                                   // the last layer is gone: x flies to the ship
+  b.free = ax => {                                   // the loot flies from its place in the formula to the ship
     b.hp = 0;
-    b.fly = { t: runT, x: e.x, y: e.y };
-    const before = MG.filter(mgOpen).length, coins = 3 + 2 * q.depth;
-    meta.zeroed = (meta.zeroed | 0) + 1; meta.coins += coins; saveMeta();
-    popup(e.x, e.y - 22, (q.atom) + ' ' + T('eqFree') + '  +' + coins + ' ¤', K.o, 1);
-    for (const u of MG.filter(mgOpen).slice(before)) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+    b.fly = { t: runT, x: ax, y: e.y, k: q.lay.k };
     later(.8, () => {
       b.fly = null;
       if (P.dead) return;
-      if (q.prize == 'life') { P.perk.revive++; popup(P.x, padY() - 14, '+1 ♥', K.i, 1); sfx('wpn', 1.4); ringFx(P.x, padY(), 4, 90, .3, K.i, 1); glowFx(P.x, padY(), 18, K.i, .35); }
-      else collect({ id: q.prize });
+      if (q.prize == 'life') { P.perk.revive += q.x; popup(P.x, padY() - 14, '+' + q.x + ' ♥', K.i, 1); sfx('wpn', 1.4); ringFx(P.x, padY(), 4, 90, .3, K.i, 1); glowFx(P.x, padY(), 18, K.i, .35); }
+      else for (const id of eqPay(q)) collect({ id });
     });
   };
   b.update = dt => {
     b.t += dt;
-    const n = L.length, ty = 53 + eqHH(n);
+    const ty = 50 + e.hh;
     if (b.intro) { b.y += (ty - b.y) * min(1, dt * 1.6) + dt * 6; if (b.y >= ty - .5) b.intro = false; }
-    else b.y += (ty - b.y) * min(1, dt * 3);
-    b.x = W / 2 + sin(b.t * .42) * max(0, W / 2 - eqHW(n) - 8);
-    e.x = b.x; e.y = b.y; e.hw = eqHW(n); e.hh = eqHH(n); e.ey = b.intro ? 1 : 0;
+    else b.y += (ty - b.y) * min(1, dt * 4);
+    b.x = W / 2 + sin(b.t * .42) * max(0, W / 2 - e.hw - 5);
+    e.x = b.x; e.y = b.y; e.ey = b.intro ? 1 : 0;
     if (e.nope > 0) e.nope -= dt;
     if (e.ok > 0) e.ok -= dt;
+    if (!b.intro) eqStep(e, dt);
+    const n = L.length;
     if (n) { b.hp = max(1, eqCost(L, ids)); b.max = max(b.max, b.hp); }
     if (b.intro || !n) return;
     const ph = b.hp < b.max * .35 ? 2 : b.hp < b.max * .7 ? 1 : 0;
-    // from round 3 it writes itself a new layer now and then; the shield glows before it does
+    // late in a run it writes itself one more layer; the frame glows before it does
     if (q.warn > 0) {
       if ((q.warn -= dt) <= 0) {
-        const l = L.length < 8 && eqLayer(L[L.length - 1][0], ids, 2);
-        if (l) { L.push(l); popup(e.x, e.y - eqHH(L.length) - 22, T('eqWrap') + ' ' + eqTag(l), K[EQ_COL[eqKind(l)]], 1); ringFx(e.x, e.y, eqHW(L.length) + 20, -70, .3, K[EQ_COL[eqKind(l)]], 1); sfx('charge', 1.2, .6); }
+        const l = L.length < EQ_DEEP && eqLayer(L[L.length - 1][0], ids, 2);
+        if (l && eqShot(L, { op: l[0] == '+' ? '+' : '×', n: l[0] == '~' ? -1 : l[1] }, q.R)) { eqLay(e); popup(e.x, e.y - e.hh - 12, T('eqWrap'), K[EQ_COL[eqKind(l)]], 1); ringFx(e.x, e.y, e.hw + 20, -70, .3, K[EQ_COL[eqKind(l)]], 1); sfx('charge', 1.2, .6); }
       }
-    } else if (b.grow > 0 && (b.gt -= dt) <= 0) { b.grow--; b.gt = 17; q.warn = 1.3; sfx('warn', 1.5, .4); }
+    } else if (b.grow > 0 && (b.gt -= dt) <= 0) { b.grow--; b.gt = 18; q.warn = 1.3; sfx('warn', 1.5, .4); }
     if ((b.at -= dt) <= 0) {
       const a = b.seq++ % 3, by = e.y + e.hh + 22;
       if (a == 0) {
         for (let i = 0; i < 2 + ph; i++) later(i * .2, () => { if (boss == b && !e.dead) aimShot(e.x, e.y + e.hh + 22, 80, .06); });
-        b.at = bcd(2.2 - ph * .3);
+        b.at = bcd(2.4 - ph * .3);
       } else if (a == 1) {
         const k = 5 + ph * 2;
         for (let i = 0; i < k; i++) { const an = PI / 2 + (i - (k - 1) / 2) * .22; eshot(e.x, by, cos(an) * 60, sin(an) * 60, 2); }
-        sfx('ebul'); b.at = bcd(2.4 - ph * .3);
+        sfx('ebul'); b.at = bcd(2.6 - ph * .3);
       } else {
         for (let i = 0; i < 1 + ph; i++) { const m = mkFoe('mini', e.x + (i - ph / 2) * 14, by); m.vx = (i - ph / 2) * 40; }
-        sfx('spawn'); b.at = bcd(2.6 - ph * .3);
+        sfx('spawn'); b.at = bcd(2.8 - ph * .3);
       }
     }
   };
@@ -270,8 +412,7 @@ function bossEquation() {
     if (!b.fly) return;
     const p = clamp((runT - b.fly.t) / .8, 0, 1), s = p * p * (3 - 2 * p);
     const x = b.fly.x + (P.x - b.fly.x) * s, y = b.fly.y + (padY() - 8 - b.fly.y) * s - sin(p * PI) * 24;
-    glow(x, y, 9, K[q.prize == 'life' ? 'i' : 'n'], .8);
-    eqIcon(q.prize, round(x), round(y));
+    eqIcon(q, round(x), round(y), p < .5 ? b.fly.k : 1);
     if (chance(.6)) part(x, y, rnd(-10, 10), rnd(-10, 10), .3, q.prize == 'life' ? '7ji' : '7on', 1);
   };
   b.pts = () => [[b.x, b.y], [b.x - 14, b.y - 8], [b.x + 14, b.y - 8], [b.x - 10, b.y + 10], [b.x + 10, b.y + 10]];
