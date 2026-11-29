@@ -17,12 +17,12 @@ const WPN = {
 const MAX_BARRELS = 16, MAX_SHOTS = 300, SHOT_VOID = {};
 const railTrails = [];
 const gunBarrels = () => min(MAX_BARRELS, P.barrels * (P.bmulT > 0 ? P.bmul : 1));
-const gunRate = () => P.rmulT > 0 ? P.rmul : 1;
+const gunRate = () => (P.rmulT > 0 ? P.rmul : 1) * P.perk.rate;
 
 function giveWeapon(id) {
   const w = P.wpn;
   if (w && w.id == id) w.lvl = min(3, w.lvl + 1);
-  else P.wpn = { id, lvl: 1, ammo: 0 };
+  else P.wpn = { id, lvl: min(3, 1 + P.perk.wl), ammo: 0 };
   P.wpn.ammo = WPN[id].ammo * (1 + .3 * (P.wpn.lvl - 1));
   P.wpn.max = P.wpn.ammo;
   P.cd = min(P.cd, .15);
@@ -38,7 +38,7 @@ function shot(k, x, y, vx, vy, dmg, r = 1.5, life = 4) {
 function volley(n, fn) {
   const w = min(P.w - 8, (n - 1) * 5), fan = min(.5, .055 * (n - 1));
   for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) - .5 : 0; fn(P.x + t * w, t * fan); }
-  if (P.droneT > 0 && fn.length > 1) { fn(P.x - P.w / 2 - 8, 0); fn(P.x + P.w / 2 + 8, 0); }      // wingmen join every volley
+  if ((P.droneT > 0 || P.perk.drones) && fn.length > 1) { fn(P.x - P.w / 2 - 8, 0); fn(P.x + P.w / 2 + 8, 0); }      // wingmen join every volley
 }
 
 function fireStep(dt) {

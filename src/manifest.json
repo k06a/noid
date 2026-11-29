@@ -1,7 +1,16 @@
 {
   "chunks": [
-    { "name": "core",  "files": ["core/util.js", "core/gfx.js", "core/font.js", "core/postfx.js", "core/audio.js", "core/input.js", "core/bg.js", "core/i18n.js", "core/main.js"] },
-    { "name": "game",  "files": ["game/sprites.js", "game/fx.js", "game/world.js", "game/bodies.js", "game/player.js", "game/weapons.js", "game/drops.js", "game/stations.js", "game/dyson.js", "game/enemies.js", "game/diff.js", "game/waves.js", "game/hud.js", "game/screens.js"] },
-    { "name": "late",  "files": ["late/bosses.js", "late/music.js"] }
+    {
+      "name": "core",
+      "files": ["core/util.js", "core/gfx.js", "core/font.js", "core/postfx.js", "core/audio.js", "core/input.js", "core/bg.js", "core/i18n.js", "core/main.js"]
+    },
+    {
+      "name": "game",
+      "files": ["game/sprites.js", "game/fx.js", "game/world.js", "game/bodies.js", "game/player.js", "game/weapons.js", "game/drops.js", "game/stations.js", "game/dyson.js", "game/enemies.js", "game/diff.js", "game/waves.js", "game/hud.js", "game/screens.js"]
+    },
+    {
+      "name": "late",
+      "files": ["late/bosses.js", "late/loot.js", "late/music.js"]
+    }
   ]
 }

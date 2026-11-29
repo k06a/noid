@@ -26,7 +26,7 @@ const STR = {
   clear: ['SECTOR CLEAR', 'СЕКТОР ЗАЧИЩЕН'], waveClear: ['WAVE CLEAR', 'ВОЛНА ОТБИТА'],
   warning: ['WARNING', 'ТРЕВОГА'], incoming: ['BOSS INCOMING', 'ПРИБЛИЖАЕТСЯ БОСС'],
   kills: ['KILLS', 'УНИЧТОЖЕНО'], maxCombo: ['MAX COMBO', 'МАКС. КОМБО'], bonus: ['BONUS', 'БОНУС'], hull: ['HULL', 'КОРПУС'], repaired: ['REPAIRED', 'РЕМОНТ'],
-  next: ['CONTINUE', 'ДАЛЬШЕ'],
+  next: ['CONTINUE', 'ДАЛЬШЕ'], salvage: ['SALVAGE', 'ТРОФЕИ'], tapCap: ['TAP A CAPSULE', 'КОСНИСЬ КАПСУЛЫ'],
   launch: ['TAP TO LAUNCH', 'КОСНИСЬ ДЛЯ ЗАПУСКА'], launchKb: ['SPACE TO LAUNCH', 'ПРОБЕЛ - ЗАПУСК'],
   fire: ['FIRE', 'ОГОНЬ'], auto: ['AUTO', 'АВТО'],
   collapse: ['COLLAPSE', 'КОЛЛАПС'], ringDown: ['RING DOWN', 'КОЛЬЦО СБИТО'], ignite: ['IGNITED', 'ПОДЖОГ'],

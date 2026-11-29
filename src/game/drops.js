@@ -12,7 +12,7 @@ const DROPS = {
   smart: { c: 'u', w: 4 }, drone: { c: 'u', w: 5 },
   shrink: { c: 'c', w: 1 }, fast: { c: 'c', w: 1 }, drain: { c: 'c', w: 1 }, jam: { c: 'c', w: 1 },
 };
-const MAX_PERM_BARRELS = 8, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
+const MAX_PERM_BARRELS = 10, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: 'm', bp: 'r', rx: 'i' }, GUN_SIGN = { bx: '×', bp: '+', rx: '»' };
 const DROP_IDS = Object.keys(DROPS);
 let dropMeter = 0, dropNeed = .6;
 

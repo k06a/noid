@@ -25,6 +25,10 @@ gravity bends the ball, every bullet and every falling bonus. Pixel art, retro-f
   homing seekers, shield projectors, rams, healers, spinners and thieves that snatch falling bonuses.
 - Speed view: during warps and fire-rate boosts the lens widens, and steering banks the whole view into the turn.
 
+- Every boss leaves three space capsules to open by hand. Five rarities — common, rare, epic, legendary, cosmic —
+  each revealed by a climb of ever wilder effects; what is inside (barrels, fire rate, hull, wingmen forever,
+  burning balls…) lasts for the rest of the run.
+
 A top-10 leaderboard with names is kept on the device.
 
 ## Build

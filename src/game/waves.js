@@ -191,6 +191,7 @@ function nextWave() {
     return;
   }
   waveState = 0;
+  if (P.perk.guard) P.shield = min(3, P.shield + 1);
   buildWave();
   showBanner(T('wave') + ' ' + waveN + '/' + WAVES_PER_ROUND, roundN == 1 && waveN == 1 ? T(inp.touch ? 'h2' : 'h2k') : null);
 }
@@ -244,5 +245,5 @@ function directorStep(dt) {
 // the boss module calls this when its death animation is over
 function roundCleared() {
   if (P.dead) return;
-  setScreen('clear');
+  setScreen(SCR.loot ? 'loot' : 'clear');      // capsules first, then the summary
 }

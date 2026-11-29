@@ -120,7 +120,7 @@ function award(pts, x, y, kill = true) {
     if (combo > maxCombo) maxCombo = combo;
     if (combo % 10 == 0) { popup(x, y - 8, 'COMBO ×' + combo, K.i); sfx('combo', 1 + combo / 60); }
   }
-  const m = (1 + min(combo, 60) * .08) * (D ? D.score : 1) * (P.x2 > 0 ? P.smul : 1);
+  const m = (1 + min(combo, 60) * .08) * (D ? D.score : 1) * (P.x2 > 0 ? P.smul : 1) * P.perk.score;
   const v = round(pts * m / 5) * 5;
   score += v;
   if (pts >= 150) popup(x, y, '+' + v, K.n);

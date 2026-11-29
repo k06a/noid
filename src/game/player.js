@@ -2,7 +2,11 @@
 const P = { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 };
 let godMode = false, windX = 0;
 
+// what boss capsules have given this run: multipliers and switches that outlive rounds
+const newPerks = () => ({ rate: 1, wide: 1, drones: 0, score: 1, balls: 0, guard: 0, bdmg: 0, fire: 0, wl: 0 });
+P.perk = newPerks();
 function resetPlayer() {
+  P.perk = newPerks();
   Object.assign(P, { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 });
 }
 const wideK = () => W / 180;                 // how much wider than the narrowest field we are
@@ -25,7 +29,7 @@ const PWR_SLOW = 3;
 function paddleStep(dt) {
   for (const k of ['inv', 'jam', 'shrink', 'fast', 'squash', 'muz']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
   for (const k of ['wide', 'magnet', 'slow', 'x2', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt / PWR_SLOW);
-  const tw = 28 * pow(wideK(), .5) * D.pad * (P.wide > 0 ? P.wk : 1) * (P.shrink > 0 ? .62 : 1);
+  const tw = 28 * pow(wideK(), .5) * D.pad * P.perk.wide * (P.wide > 0 ? P.wk : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
 }
 
@@ -40,6 +44,7 @@ function serveBall() {
   const b = newBall(P.x, P.y - 6, 0, 0);
   b.stuck = true; b.off = 0;
   launchBall(b);                              // no waiting on the ship: the ball only sticks with the magnet power-up
+  for (let i = 0; i < P.perk.balls && balls.length < 10; i++) { const a2 = (i % 2 ? 1 : -1) * (.35 + .2 * (i >> 1)), sp = ballSpeed(); newBall(b.x, b.y, sin(a2) * sp, -cos(a2) * sp); }
   ringFx(b.x, b.y, 2, 60, .25, K.b); glowFx(b.x, b.y, 10, K.a, .3);
 }
 function launchBall(b) {
@@ -84,6 +89,7 @@ function ballStep(b, dt) {
     return;
   }
   b.idle += dt;
+  if (P.perk.fire) b.fire = max(b.fire, .5);
   if (b.fire > 0) b.fire -= dt / PWR_SLOW;
   if (b.noorb > 0) b.noorb -= dt;
   if (b.boost > 0) b.boost -= dt;
@@ -168,7 +174,7 @@ function ballStep(b, dt) {
     if (b.fire > 0 && !s.inv && !s.shd && !(s.sh > 0)) {      // fireball burns straight through what it kills
       damage(s, 3, b); b.idle = 0;
       if (s.dead) continue;
-    } else if (damage(s, b.boost > 0 ? 2 : 1, b)) b.idle = 0;
+    } else if (damage(s, (b.boost > 0 ? 2 : 1) + P.perk.bdmg, b)) b.idle = 0;
     b.x += nx * pen; b.y += ny * pen;
     const dn = b.vx * nx + b.vy * ny;
     if (dn < 0) { b.vx -= 2 * dn * nx; b.vy -= 2 * dn * ny; }
@@ -243,7 +249,7 @@ function drawPaddle() {
   const nb = gunBarrels();
   if (nb > 1) { g.fillStyle = K[P.bmulT > 0 ? 'n' : '7']; volley(nb, bx => g.fillRect(round(bx), ty - 1, 1, 1)); }
   if (P.jam > 0 && floor(timeNow * 6) % 2) text('×', x - 2, ty - 10, K.i);
-  if (P.droneT > 0 && (P.droneT > 3 || floor(timeNow * 8) % 2)) for (const sd of [-1, 1]) { const dx = x + sd * (hw + 8), dy = ty + 2 + round(sin(timeNow * 5 + sd) * 1.5); spr('drone', dx, dy); glow(dx, dy + 2, 3, K.m, .5); }
+  if (P.perk.drones || P.droneT > 0 && (P.droneT > 1 || floor(timeNow * 8) % 2)) for (const sd of [-1, 1]) { const dx = x + sd * (hw + 8), dy = ty + 2 + round(sin(timeNow * 5 + sd) * 1.5); spr('drone', dx, dy); glow(dx, dy + 2, 3, K.m, .5); }
   // thrusters
   const fl = floor(timeNow * 20) % 2;
   g.fillStyle = K[fl ? 'm' : 'n'];

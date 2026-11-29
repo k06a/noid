@@ -11,6 +11,7 @@ await t.page.evaluate(type => {
   setInterval(() => {
     if (scrName != lastScr) { __log.push(Math.round(performance.now() / 100) / 10 + 's ' + scrName + ' r' + roundN + ' hp' + Math.round(P.hp) + ' score' + score + (sector ? ' ' + sector.id : '')); lastScr = scrName; }
     if (scrName == 'choose') { inp.num = type < 0 ? 1 + Math.floor(Math.random() * 3) : offers.findIndex(o => o.type == type) + 1; return; }
+    if (scrName == 'loot') { if (Math.random() < .04) inp.enter = true; return; }
     if (scrName == 'clear') { inp.enter = true; return; }
     if (scrName != 'play') return;
     const b = balls.filter(b => !b.stuck && !b.hole && b.vy > 0).sort((a, b) => b.y - a.y)[0];
