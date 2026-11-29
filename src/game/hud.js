@@ -19,10 +19,10 @@ function drawHud() {
   }
   { const nl = waveState == 0 ? numsLeft() : 0; if (nl) { text(nl + ' ÷', W / 2, 14, K.o, 1); } }      // math tasks still open in this wave
   // lives: the ship in hand plus the spares
-  if (!P.dead) { const n = P.perk.revive + 1, lx = W - 42; if (n > 4) text('♥' + n, lx, 2, K.i, 2); else for (let i = 0; i < n; i++) text('♥', lx - i * 7, 2, K.i, 2); }
+  if (!P.dead) { const n = P.perk.revive + 1, lx = FP3D_ENTRY ? W - 42 : W - 14; if (n > 4) text('♥' + n, lx, 2, K.i, 2); else for (let i = 0; i < n; i++) text('♥', lx - i * 7, 2, K.i, 2); }
   // pause button
   g.fillStyle = K.u; g.fillRect(W - 10, 2, 2, 7); g.fillRect(W - 6, 2, 2, 7);
-  if (typeof fpEnter == 'function') { panel(W - 37, 1, 18, 10, K.b, K['1']); text('3D', W - 28, 2, K.b, 1); }      // first-person 3D
+  if (FP3D_ENTRY && typeof fpEnter == 'function') { panel(W - 37, 1, 18, 10, K.b, K['1']); text('3D', W - 28, 2, K.b, 1); }      // first-person 3D
   // boss bar
   if (boss && boss.max) {
     const fr = max(0, boss.hp) / boss.max;
