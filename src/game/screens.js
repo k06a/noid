@@ -35,7 +35,7 @@ function drawWorld() {
 function dim(a = .72) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
 
 SCR.play = {
-  enter() { paused = false; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },
+  enter() { paused = scrName == 'play' && notesArg && notesArg.back == 'play' ? true : false; notesArg = null; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },
   frame(dt) {
     if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
@@ -70,8 +70,10 @@ SCR.play = {
       if (button(x, y, bw, 15, T('resume'), K.b, inp.enter)) paused = false;
       if (button(x, y + 20, bw, 15, T('sound') + ' ' + T(muted ? 'off' : 'on'), K.e)) setMute(!muted);
       if (button(x, y + 40, bw, 15, T('quit'), K.i)) { fxs.tint = [1, 1, 1]; setScreen('title'); }
-      text(sector.id + '  ' + T(TYPE_KEY[sector.type]), W / 2, y + 66, K[TYPE_COL[sector.type]], 1);
-      sector.mods.forEach(([mi, t], j) => text(modName(mi, t), W / 2, y + 77 + j * 9, K.u, 1));
+      const uy = update ? 20 : 0;
+      if (update && button(x, y + 60, bw, 15, T('update') + ' ' + update.version, K.n)) { showNotes(true, 'play'); return; }
+      text(sector.id + '  ' + T(TYPE_KEY[sector.type]), W / 2, y + 66 + uy, K[TYPE_COL[sector.type]], 1);
+      sector.mods.forEach(([mi, t], j) => text(modName(mi, t), W / 2, y + 77 + uy + j * 9, K.u, 1));
     }
   },
 };

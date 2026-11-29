@@ -26,6 +26,7 @@ function frame(t) {
   scrT += dt;
   fxUpdate(dt);
   bgUpdate(dt);
+  if ((updCheckT -= dt) <= 0) { updCheckT = 180; if (scrName != 'play') checkUpdate(); }      // look for a new build every few minutes, never mid-fight
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   gg.setTransform(1, 0, 0, 1, 0, 0);
@@ -152,9 +153,68 @@ SCR.title = {
     const by = H - 27;
     if (button(6, by, 30, 13, LANG ? 'РУС' : 'ENG', K.e)) { LANG ^= 1; store.set('lang', LANG); }
     if (button(round(W / 2) - 22, by, 44, 13, T('top'), K.n)) { setScreen('board'); return; }
+    if (update) {                         // a newer build is on the server
+      const lab = T('update') + ' ' + update.version, bw = textW(lab) + 14, bx = round((W - bw) / 2), on = floor(t * 3) % 2;
+      glowRect(bx, by - 21, bw, 15, K.n, .25 + .2 * on);
+      if (button(bx, by - 21, bw, 15, lab, on ? K.o : K.n)) { showNotes(true, 'title'); return; }
+    }
+    if (tapped(round(W / 2) - 34, H - 13, 68, 13)) { sfx('click'); showNotes(false, 'title'); return; }      // the version line opens "what's new"
+    const seenVer = store.get('seenVer', null);
+    if (seenVer != VERSION) { if (seenVer && semver(seenVer) < semver(VERSION)) { showNotes(false, 'title'); return; } store.set('seenVer', VERSION); }      // first start after an update
     if (button(W - 60, by, 54, 13, T('sound') + ' ' + T(muted ? 'off' : 'on'), muted ? K.t : K.e)) setMute(!muted);
     text(VERSION, W / 2, H - 10, K['4'], 1);
     if (inp.tap || inp.enter) { wantStart = true; sfx('select'); inp.tap = null; }
+  },
+};
+
+// ---- updates: is there a newer build on the server? what changed? ----
+const NOTES = __NOTES__;                 // newest first: [{v, en: [...], ru: [...]}]
+const semver = v => { const m = /(\d+)\.(\d+)\.(\d+)/.exec(v || ''); return m ? m[1] * 1e6 + m[2] * 1e3 + +m[3] : 0; };
+let update = null, updCheckT = 20, notesArg = null, notesSc = 0, notesH = 0;
+function checkUpdate() {
+  if (!/^https?:/.test(location.protocol)) return;
+  fetch('build.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && semver(j.version) > semver(VERSION)) update = { version: j.version, notes: (j.notes || []).filter(n => semver(n.v) > semver(VERSION)) };
+  }).catch(() => { });
+}
+// reload past every cache: a new query string makes it a new address
+function doUpdate() { location.replace(location.pathname + '?v=' + encodeURIComponent(update.version) + '&t=' + Date.now()); }
+function showNotes(upd, back) {
+  const seen = store.get('seenVer', VERSION);
+  setScreen('notes', { upd, back, list: upd ? update.notes : NOTES.filter((n, i) => i == 0 || semver(n.v) > semver(seen) || i < 4) });
+}
+SCR.notes = {
+  enter(a) { notesArg = a; notesSc = 0; store.set('seenVer', VERSION); },
+  draw() {
+    bgDraw(); dim2(.6);
+    const a = notesArg, cw = min(W - 12, 230), ox = round((W - cw) / 2), top = 36, bot = H - 42, hd = T(a.upd ? 'updAvail' : 'whatsNew');
+    textS(hd, W / 2, 6, a.upd ? K.n : K.o, 1, textW(hd) * 2 > W - 8 ? 1 : 2);
+    text(a.upd ? VERSION + '  ►  ' + update.version : VERSION, W / 2, 24, K.u, 1);
+    g.fillStyle = K['3']; g.fillRect(ox, top - 3, cw, 1); g.fillRect(ox, bot + 2, cw, 1);
+    notesSc = clamp(notesSc - inp.sy + inp.ky * 170 * frameDt, 0, max(0, notesH - (bot - top)));
+    g.save(); g.beginPath(); g.rect(0, top, W, bot - top); g.clip();
+    let y = top + 2 - round(notesSc);
+    for (const n of a.list) {
+      text('V' + n.v, ox, y, semver(n.v) > semver(VERSION) ? K.n : K.b); y += 10;
+      for (const item of n[LANG ? 'ru' : 'en'] || []) {
+        g.fillStyle = K.i; g.fillRect(ox + 2, y + 3, 2, 2);
+        for (const ln of wrapText(item, cw - 10)) { text(ln, ox + 8, y, K.v); y += 9; }
+        y += 2;
+      }
+      y += 5;
+    }
+    notesH = y + round(notesSc) - top;
+    g.restore();
+    // the switch: notes in the other language (the whole game follows)
+    // RU / EN switch: two halves, the lit one is the language shown
+    if (tapped(ox, H - 38, 52, 15)) { LANG ^= 1; store.set('lang', LANG); sfx('click'); }
+    panel(ox, H - 38, 52, 15, K.e, K['1']);
+    g.fillStyle = K.e; g.fillRect(ox + (LANG ? 2 : 26), H - 36, 24, 11);
+    text('РУС', ox + 14, H - 34, LANG ? K['0'] : K.e, 1); text('ENG', ox + 38, H - 34, LANG ? K.e : K['0'], 1);
+    if (a.upd) {
+      if (button(ox + 56, H - 38, cw - 56, 15, T('updNow'), K.n, inp.enter)) { doUpdate(); return; }
+      if (button(ox, H - 19, cw, 15, T('later'), K.t, inp.pause)) setScreen(a.back);
+    } else if (button(ox + 56, H - 38, cw - 56, 15, T('gotIt'), K.b, inp.enter || inp.pause)) setScreen(a.back);
   },
 };
 
@@ -203,6 +263,8 @@ function dim2(a) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, 
 window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; } };
 
 addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updCheckT = min(updCheckT, 2); });
+checkUpdate();
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 {
   const l = document.getElementById('l');

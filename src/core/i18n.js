@@ -5,6 +5,8 @@ const STR = {
   start: ['TAP TO START', 'КОСНИСЬ, ЧТОБЫ НАЧАТЬ'],
   startKb: ['CLICK OR PRESS SPACE', 'КЛИК ИЛИ ПРОБЕЛ'],
   loading: ['LOADING', 'ЗАГРУЗКА'],
+  update: ['UPDATE', 'ОБНОВЛЕНИЕ'], updAvail: ['UPDATE AVAILABLE', 'ДОСТУПНО ОБНОВЛЕНИЕ'], whatsNew: ["WHAT'S NEW", 'ЧТО НОВОГО'],
+  updNow: ['UPDATE NOW', 'ОБНОВИТЬ'], later: ['LATER', 'ПОЗЖЕ'], gotIt: ['OK', 'ПОНЯТНО'],
   best: ['BEST', 'РЕКОРД'], top: ['TOP 10', 'ТОП 10'], yourName: ['ENTER YOUR NAME', 'ВВЕДИ ИМЯ'], back: ['BACK', 'НАЗАД'],
   empty: ['NO SCORES YET', 'ПОКА ПУСТО'], pilot: ['PILOT', 'ПИЛОТ'], place: ['PLACE', 'МЕСТО'],
   sound: ['SOUND', 'ЗВУК'],

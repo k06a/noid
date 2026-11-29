@@ -23,7 +23,7 @@ export async function open(file = 'dist/dev.html', { w = 360, h = 640, dsf = 2, 
   await page.evaluateOnNewDocument(l => { try { localStorage.setItem('noid_lang', l == 'ru' ? '1' : '0'); } catch (e) { } }, lang);
   if (process.env.NO_DS) await page.evaluateOnNewDocument(() => { delete window.DecompressionStream; });   // exercise the inflate fallback
   const [f, hash] = file.split('#');
-  await page.goto(pathToFileURL(path.join(root, f)).href + (hash ? '#' + hash : ''));
+  await page.goto(/^https?:/.test(file) ? file : pathToFileURL(path.join(root, f)).href + (hash ? '#' + hash : ''));
   fs.mkdirSync(path.join(root, 'shots'), { recursive: true });
   const shot = async name => { const p = path.join(root, 'shots', name + '.png'); await page.screenshot({ path: p }); return p; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));

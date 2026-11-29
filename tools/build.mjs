@@ -35,7 +35,10 @@ try {
   if (/^v\d/.test(d)) version = d;
 } catch { /* not a git checkout */ }
 
-const subst = s => s.replaceAll('__VERSION__', version);
+// release notes (notes.json, newest first): the latest few are baked into the game and served in build.json
+const notes = JSON.parse(fs.readFileSync(path.join(root, 'notes.json'), 'utf8')).slice(0, 8);
+if (notes[0].v != pkg.version) console.warn(`! notes.json starts at ${notes[0].v} but package.json says ${pkg.version}`);
+const subst = s => s.replaceAll('__VERSION__', version).replace('__NOTES__', () => JSON.stringify(notes));
 const chunks = manifest.chunks.map(c => ({
   name: c.name,
   src: subst(c.files.map(f => `// ---- ${f}\n${read(f)}`).join('\n')),
@@ -87,7 +90,7 @@ for (const f of ['icon-180.png', 'icon-512.png', 'preview.png']) fs.copyFileSync
 if (!DEV) {
   const bytes = Buffer.byteLength(html), gz = zlib.gzipSync(html, { level: 9 }).length;
   fs.writeFileSync(path.join(root, 'dist', 'build.json'), JSON.stringify({
-    version, bytes, gzip: gz, kb: +(bytes / 1024).toFixed(1), gzipKb: +(gz / 1024).toFixed(1),
+    version, bytes, gzip: gz, kb: +(bytes / 1024).toFixed(1), gzipKb: +(gz / 1024).toFixed(1), notes,
     chunks: report.map(([name, src, min, zopfli]) => ({ name, src, min, zopfli })),
   }));
 }
