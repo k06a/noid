@@ -1551,6 +1551,11 @@ Object.assign(window.NOID, {
     F3.f = vnorm(vmul(vsub(bh.c, F3.p), away ? -1 : 1)); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u);
     return { al: +bh.al.toFixed(2), g: +bh.g.toFixed(2) };
   },
+  // test: one hole, pinned in place (a lone hole drifts, several chase each other; the dive check wants a fixed target)
+  fpHoleStill() { let n = 0; for (const b of bodies) if (b.kind == 'hole' && !b.dead) { if (n++) b.dead = true; else { b.free = false; b.vx = b.vy = 0; } } return n; },
+  // test: full throttle with the nose on the nearest hole, the way a pilot dives into a moving one
+  fpChase() { fpHole(); const bh = F3.bh; if (!bh) return null; F3.hold = 0; F3.thr = 1; F3.f = vnorm(vsub(bh.c, F3.p)); F3.u = vnorm(vcross(vcross(F3.f, v3(0, 1, 0)), F3.f)); F3.r = vcross(F3.f, F3.u); return +(bh.r / bh.rs).toFixed(2); },
+  fpHoles() { return bodies.filter(b => b.kind == 'hole' && !b.dead).map(b => +hypot(b.vx, b.vy).toFixed(1)); },
   fpHoleInfo() { const b = F3.bh; return b ? { r: +(b.r / b.rs).toFixed(2), al: +b.al.toFixed(2), td: +F3.td.toFixed(2), warps: F3.warps || 0 } : null; },
   fpDist(kind) { const b = bodies.find(q => q.kind == kind && !q.dead); return b ? round(vlen(vsub(F3.p, bodyPos(b)))) : null; },
   fpNums() { return foes.filter(e => e.num).map(e => [e.v, e.dead]); },
