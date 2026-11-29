@@ -1,7 +1,10 @@
 [
-  { "v": "0.27.0",
+  { "v": "0.28.0",
     "en": ["Rings: a number inside rings of shield plates. A ring of 3 shows its window every 3 beats, a ring of 7 every 7", "A shot gets in only through all the windows at once: every 21 beats for 3 and 7, every 12 and not 24 for 4 and 6", "Each ring shows its count and the enemy counts the beats; later come pairs that share a factor and three rings"],
     "ru": ["Кольца: число внутри колец из щитов. Кольцо из 3 частей открывает окно каждые 3 такта, из 7 частей каждые 7", "Выстрел проходит только через все окна сразу: каждые 21 такт для 3 и 7, каждые 12, а не 24, для 4 и 6", "Каждое кольцо показывает свой счёт, а враг считает такты; дальше идут пары с общим делителем и три кольца"] },
+  { "v": "0.27.0",
+    "en": ["Fractions: a number enemy with a denominator in the way. Reduce it, multiply the denominator away, then finish the whole number", "They come once ×2 or ×3 is on board, with denominators built from those multipliers, and pay more coins", "The guns do true arithmetic: 6/8 ÷ 2 reduces to 3/4, 3/4 × 2 = 3/2, 7/4 - 1 = 3/4; the part a shot changed lights up"],
+    "ru": ["Дроби: числовой враг, которому мешает знаменатель. Сократи, домножь знаменатель до единицы и добей целое число", "Появляются, когда на борту есть ×2 или ×3, знаменатели собраны из этих множителей, монет платят больше", "Пушки считают честно: 6/8 ÷ 2 сокращается до 3/4, 3/4 × 2 = 3/2, 7/4 - 1 = 3/4; изменённая часть дроби подсвечивается"] },
   { "v": "0.26.0",
     "en": ["The Equation is a real equation now: 2(3x+4) = 26, and every shot lands on both sides at once", "No shot is wasted: a good one peels a layer, a bad one writes a new one. Brackets burst apart and you move in", "The loot itself sits where x is, and the answer is how much of it you get. Small equations fly in the waves as loot capsules"],
     "ru": ["Уравнение стало настоящим: 2(3x+4) = 26, и каждый выстрел ложится сразу на обе стороны", "Пустых выстрелов нет: удачный снимает слой, неудачный дописывает новый. Скобки разлетаются, и ты уходишь внутрь", "На месте x сидит сам лут, а ответ говорит, сколько его достанется. Маленькие уравнения летают в волнах как капсулы с лутом"] },

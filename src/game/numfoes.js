@@ -5,6 +5,8 @@
 // with a red cross. At exactly 0 the enemy dies and pays coins. The rules and the guns live in mathguns.js.
 // A clock is a number on a circle of twelve: the same guns, but a result that leaves the face is carried round it
 // instead of being refused, the hand sweeps past twelve and the bells ring. Some guns keep jumping over zero.
+// A fraction carries its numerator over its denominator. The goal is still 0, so the denominator has to go first:
+// reduce it, multiply it away, then finish the whole number that is left. The part a shot changed lights up.
 EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .15, ramp: '7onba9', free: 1 };
 let mguns = [], mshots = [];
 const numBtnCol = q => K[q.c];
@@ -23,9 +25,20 @@ function mkClock(v, x, cy) {
   numSize(e);
   return e;
 }
-// what waits in the queue is a number, { c: hour } for a clock, or { r: [parts of each ring], v } for a ringed number
-const numMake = (it, x, cy) => it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : mkNum(it, x, cy);
-function numSize(e) { if (e.mod) { e.hw = 10; e.hh = 10; return; } const tr = numTier(e.v); e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
+function mkFrac(v, d, x, cy) {
+  const e = mkNum(v, x, cy);
+  e.dn = d > 1 ? d : 0; e.v0 = v * d; e.chg = 0; e.chT = 0;      // it pays for the denominator too
+  numSize(e);
+  return e;
+}
+// what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
+// or { r: [parts of each ring], v } for a ringed number
+const numMake = (it, x, cy) => it.r ? mkRing(it.r, it.v, x, cy) : it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
+function numSize(e) {
+  if (e.mod) { e.hw = 10; e.hh = 10; return; }
+  const tr = numTier(e.v);
+  if (e.dn) { e.hw = max(7 + tr, ceil(max(textW(e.v), textW(e.dn)) / 2) + 4 + tr); e.hh = 10 + 2 * (tr > 0); return; }
+  e.hw = max(6 + tr, ceil(textW(e.v) / 2) + 4 + tr); e.hh = 6 + (tr > 0) + (tr > 2); }
 // a handful per wave; their numbers grow with the round and the sector's threat
 // The numbers are the wave's math tasks, and the wave lasts until every one of them is zeroed. They come in turns:
 // a few on the field, the rest queued and arriving as the field empties. While any task is open, packs of ordinary
@@ -37,7 +50,10 @@ function spawnNums() {
   const n = clamp(3 + floor(roundN / 2) + (sector.type == 0 ? 1 : 0) + (chance(.4) ? 1 : 0), 3, 8), ids = mgLoadout();
   const lvl = roundN + floor((sector.lvl || 1) / 3) + (waveN - 1) * .5;
   numQueue = [];
-  for (let i = 0; i < n; i++) numQueue.push(ringsOn() && chance(RING_SHARE) ? ringItem(ids) : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(lvl + i * .35 + (chance(D.elite) ? 2 : 0), ids));      // each next one a little bigger
+  for (let i = 0; i < n; i++) {
+    const l = lvl + i * .35 + (chance(D.elite) ? 2 : 0), fr = chance(MG_FRAC) && mgFraction(l, ids);      // each next one a little bigger
+    numQueue.push(ringsOn() && chance(RING_SHARE) ? ringItem(ids) : fr ? { f: fr } : mgClocksOn() && chance(.3) ? { c: mgClock() } : mgNumber(l, ids));
+  }
   for (let i = 0, k = NUM_FIELD(); i < k; i++) numMake(numQueue.shift(), W * (i + 1) / (k + 1), fieldY(.25 + .45 * random()));
   numT = 2; packT = 12; packN = 0;
 }
@@ -65,6 +81,7 @@ function numMove(e, dt) {
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
+  if (e.chT > 0) e.chT -= dt;
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
   const mw = e.rings ? e.r + 20 : e.hw;                // a ringed number keeps its counts on the field too
@@ -141,7 +158,15 @@ function drawNum(e) {
     if (tr > 2) { glow(x - 4, ey, 3, K.i, .7); glow(x + 4, ey, 3, K.i, .7); }
   }
   glowRect(x - w, y - h, 2 * w, 2 * h, edge, hot ? .7 : tr > 2 ? .12 : .3);
-  text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
+  if (e.dn) {                                         // numerator, bar, denominator: the part just changed burns in the gun's colour
+    const ty = y - h + 2 + 2 * (tr > 0), ink = tr > 2 ? K.o : K.v, lit = e.chT > 0 ? e.chg : 0, on = floor(e.chT * 12) % 2 ? K['7'] : e.okc;
+    const bw = max(textW(e.v), textW(e.dn)) + 2;
+    text(e.v, x, ty, lit & 1 ? on : ink, 1);
+    g.fillStyle = edge; g.fillRect(x - ceil(bw / 2), ty + 8, bw, 1);
+    text(e.dn, x, ty + 10, lit & 2 ? on : ink, 1);
+    if (lit & 1) glow(x, ty + 3, 7, e.okc, .5);
+    if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
+  } else text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
     for (let i = -4; i <= 4; i++) { g.fillRect(x + i, y + i, 1, 1); g.fillRect(x + i, y - i, 1, 1); }
@@ -213,7 +238,7 @@ function mathStep(dt) {
 }
 function numStruck(e, m) {
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod), up = e.mod ? 21 : e.rings ? e.r + 22 : 12;      // the words go above the bells
+  const q = m.q, f = mgHit(e.v0, e.v, q, e.mod, e.dn || 1), up = e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells
   if (!f.ok) {                                        // 4 ÷ 3, 2 - 4: nothing happens, and it shows
     e.nope = .5;
     popup(e.x, e.y - up, f.txt + ' ×', K.i);
@@ -223,6 +248,14 @@ function numStruck(e, m) {
   }
   popup(e.x, e.y - up, f.txt, numBtnCol(q));
   if (e.mod) clockSet(e, e.v, f.r, q);
+  if (e.dn) {
+    e.chg = f.ch; e.chT = .7;
+    if (f.d < 2) {                                    // the denominator is gone: the bar snaps and a whole number is left
+      for (let i = 0; i < 10; i++) part(e.x + rnd(-e.hw, e.hw), e.y + 2, rnd(-50, 50), rnd(10, 60), rnd(.25, .5), '7' + q.c, 1);
+      sfx('select', 1.3, .5);
+    }
+    e.dn = f.d > 1 ? f.d : 0;
+  }
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
