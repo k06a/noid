@@ -314,7 +314,7 @@ SCR.loot = {
       return { c, lines, own: tight ? 1 : own.length, h: 13 + lines.length * 9 };
     };
     let cards = done.map(c => card(c, false));
-    if (cards.reduce((s, q) => s + q.h + 3, 0) > H - 26 - y0) cards = done.map(c => card(c, true));      // not enough room: one line each
+    if (cards.reduce((s, q) => s + q.h + 3, 0) > uiFoot() - UI.G - y0) cards = done.map(c => card(c, true));      // not enough room: one line each
     let ly = y0;
     for (const q of cards) {
       const col = rarCol(q.c.r);
@@ -325,7 +325,7 @@ SCR.loot = {
       if (q.c.art && q.h >= 31) artTile(q.c.art, lx + lw - 21, ly + q.h - 20, false);
       ly += q.h + 3;
     }
-    if (!left && caps.every(c => c.st == 3 && c.t > .7) && button((W - 96) / 2, min(H - 22, ly + 4), 96, 16, T('next'), K.b, inp.enter)) setScreen('clear');
+    if (!left && caps.every(c => c.st == 3 && c.t > .7) && footBar(null, [T('next'), inp.enter])) setScreen('clear');
   },
 };
 Object.assign(window.NOID, { loot(r) { lootForce = r || null; setScreen('loot'); } });

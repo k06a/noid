@@ -2,7 +2,7 @@
   "chunks": [
     {
       "name": "core",
-      "files": ["core/util.js", "core/gfx.js", "core/font.js", "core/postfx.js", "core/audio.js", "core/input.js", "core/bg.js", "core/i18n.js", "core/main.js"]
+      "files": ["core/util.js", "core/gfx.js", "core/font.js", "core/postfx.js", "core/audio.js", "core/input.js", "core/bg.js", "core/i18n.js", "core/ui.js", "core/main.js"]
     },
     {
       "name": "game",

@@ -34,13 +34,13 @@ function drawWorld() {
   drawFog();
   g.restore(); gg.restore();
 }
-function dim(a = .72) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+const dim = (a = .72) => dim2(a);
 
 SCR.play = {
   enter() { paused = scrName == 'play' && notesArg && notesArg.back == 'play' ? true : false; notesArg = null; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },
   frame(dt) {
     if (pzUp()) { gameSpeed = 1; pzFrame(dt); return; }
-    if (!P.dead && (inp.pause || tapped(W - 20, 0, 20, 13, RTL) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
+    if (!P.dead && (inp.pause || tapped(W - 24, 0, 24, UI.T, RTL) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
     if (!P.dead && typeof fpEnter == 'function' && FP3D_ENTRY && (tapped(W - 40, 0, 20, 13, RTL) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
     gameSpeed = slowMo * (P.slow > 0 ? .5 : 1) * (D.flux ? 1 + sin(waveT * .9) * .07 * D.flux : 1);
@@ -72,15 +72,21 @@ SCR.play = {
       dim();
       mirOn();
       textS(T('pause'), W / 2, H * .3, K.o, 1, 2);
-      const bw = 96, x = (W - bw) / 2, y = round(H * .3) + 30;
-      if (button(x, y, bw, 15, T('resume'), K.b, inp.enter)) paused = false;
-      if (button(x, y + 20, bw, 15, T('sound') + ' ' + T(muted ? 'off' : 'on'), K.e)) setMute(!muted);
-      if (button(x, y + 40, bw, 15, langOf(LID).name, K.n)) langOpen();      // the language can change in the middle of a run
-      if (button(x, y + 60, bw, 15, T('quit'), K.i)) { fxs.tint = [1, 1, 1]; setScreen('title'); }
-      const uy = update ? 40 : 20;
-      if (update && button(x, y + 80, bw, 15, T('update') + ' ' + update.version, K.n)) { showNotes(true, 'play'); return; }
-      text(sector.id + '  ' + T(TYPE_KEY[sector.type]), W / 2, y + 66 + uy, K[TYPE_COL[sector.type]], 1);
-      sector.mods.forEach(([mi, t], j) => text(modName(mi, t), W / 2, y + 77 + uy + j * 9, K.u, 1));
+      // one stack: the way on first, the settings under it, and the way out last and apart from the rest
+      const bw = 120, x = round((W - bw) / 2), st = UI.H + UI.G;
+      let y = round(H * .3) + 28;
+      if (btn(x, y, bw, T('resume'), B_MAIN, { hot: inp.enter })) paused = false;
+      y += st;
+      if (btn(x, y, bw, T('sound') + ' ' + T(muted ? 'off' : 'on'), B_QUIET)) setMute(!muted);
+      y += st;
+      if (btn(x, y, bw, langOf(LID).name, B_QUIET)) langOpen();      // the language can change in the middle of a run
+      y += st;
+      if (update) { if (btn(x, y, bw, T('update') + ' ' + update.version, B_NEWS)) { showNotes(true, 'play'); return; } y += st; }
+      y += UI.GG - UI.G;
+      if (btn(x, y, bw, T('quit'), B_DANGER)) { fxs.tint = [1, 1, 1]; setScreen('title'); }
+      y += UI.H + UI.GG + UI.G;
+      text(sector.id + '  ' + T(TYPE_KEY[sector.type]), W / 2, y, K[TYPE_COL[sector.type]], 1);
+      sector.mods.forEach(([mi, t], j) => text(modName(mi, t), W / 2, y + 11 + j * 9, K.u, 1));
       mirOff();
     }
     if (pzUp()) pzDraw();
@@ -128,10 +134,9 @@ SCR.choose = {
     bgDraw();
     textS(T('round') + ' ' + roundN, W / 2, 5, K.o, 1, 2);
     text(T('choose'), W / 2, 23, K.u, 1);
-    if (chosen < 0 && button(4, 4, 34, 13, T('menu'), K.e, inp.pause)) { clearWorld(); setScreen('title'); return; }
     const land = W > H, y0 = 34, gap = 5;                     // landscape: the three cards stand side by side
     const cw = land ? min(190, floor((W - 16 - gap * 2) / 3)) : min(W - 16, 196);
-    const ch = land ? min(176, H - y0 - 22) : min(76, floor((H - y0 - 20) / 3) - 4);
+    const ch = land ? min(176, H - y0 - UI.H - UI.M - UI.GG) : min(76, floor((H - y0 - UI.H - UI.M - UI.G) / 3) - 4);
     const x0 = round((W - (land ? cw * 3 + gap * 2 : cw)) / 2);
     for (let i = 0; i < 3; i++) {
       const o = offers[i], col = K[TYPE_COL[o.type]], ap = clamp(scrT * 4 - i * .5, 0, 1), sl = round((1 - smooth(ap)) * (land ? H : W));
@@ -143,9 +148,12 @@ SCR.choose = {
       if (chosen < 0 && ap >= 1 && (tapped(x, y, cw, ch) || inp.num == i + 1)) { chosen = i; chooseT = scrT; sfx('select'); flash(.25, [1, 1, 1]); }
     }
     const bw = land ? cw * 3 + gap * 2 : cw;
-    spr('i_repair', x0 + 3, H - 9);
-    bar(x0 + 9, H - 11, 50, 4, P.hp / P.max, K.b);
-    text(score, x0 + bw, H - 12, K.v, 2);
+    // the foot: the way back at the start side, and beside it what the run has (hull, score)
+    const fy = uiFoot(), fx = x0 + UI.BACK + UI.GG;
+    spr('i_repair', fx + 3, fy + 9);
+    bar(fx + 9, fy + 7, 50, 4, P.hp / P.max, K.b);
+    text(score, x0 + bw, fy + 5, K.v, 2);
+    if (chosen < 0 && btn(x0, fy, UI.BACK, T('menu'), B_PLAIN, { hot: inp.pause })) { clearWorld(); setScreen('title'); return; }
     if (chosen >= 0 && scrT - chooseT > .5) startRound(offers[chosen]);
   },
 };
@@ -174,19 +182,21 @@ SCR.clear = {
       const ry = y + 40 + i * 13;
       text(r[0], W / 2 - 60, ry, K.u); text(r[1], W / 2 + 60, ry, i == 4 ? K.n : K.v, 2);
     });
-    if (scrT > 1.5 && button((W - 96) / 2, y + 116, 96, 16, T('next'), K.b, inp.enter || (inp.tap && scrT > 2))) { roundN++; setScreen('choose'); }
+    if (scrT > 1.5 && footBar(null, [T('next'), inp.enter || (inp.tap && scrT > 2)])) { roundN++; setScreen('choose'); }
   },
 };
 
 let overInfo = null;
 const NAME_MAX = 8;
 // on-screen keyboard for a pilot's name (leaderboard entry, renaming a save); a physical keyboard types straight in.
-// Draws the field at fy and the keys from y0; returns true when OK is pressed.
-function nameKeys(o, fy, y0) {
+// The keys stand on the foot of the screen, under the thumbs: the field, the letters, a row for erasing and the
+// other alphabet, then the foot bar (the way back if there is one, OK). Returns 'go' on OK, 'back', or ''.
+function nameKeys(o, back) {
   const cyr = { ru: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789-', uk: 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ0123456789', be: 'АБВГДЕЁЖЗІЙКЛМНОПРСТУЎФХЦЧШЫЬЭЮЯ0123456789-' };
   const ru = !!cyr[LID] != !!o.alt, keys = ru ? cyr[LID] || cyr.ru : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';      // o.alt: the other alphabet
-  const cols = ru ? 11 : 9, kw = 15, kh = 14, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2);
-  panel(W / 2 - 42, fy, 84, 17, K.b, K['1']);
+  const cols = ru ? 11 : 9, kw = floor(UI.W / cols), kh = 16, rows = ceil(keys.length / cols), x0 = round((W - cols * kw) / 2);
+  const by = uiFoot() - UI.G - UI.H, y0 = by - UI.G - rows * kh, fy = y0 - UI.GG - UI.H;
+  panel(W / 2 - 42, fy, 84, UI.H, K['7'], K['2']);
   text(o.name + (floor(scrT * 3) % 2 && o.name.length < NAME_MAX ? '_' : ''), W / 2 - textW(o.name) / 2, fy + 5, K['7']);
   for (const ch of inp.chars) {
     if (ch == '\b') o.name = o.name.slice(0, -1);
@@ -195,21 +205,20 @@ function nameKeys(o, fy, y0) {
   for (let i = 0; i < keys.length; i++) {
     const kx = x0 + (i % cols) * kw, ky = y0 + floor(i / cols) * kh;
     if (tapped(kx, ky, kw, kh) && o.name.length < NAME_MAX) { o.name += keys[i]; sfx('tick'); }
-    g.fillStyle = K['2']; g.fillRect(kx + 1, ky + 1, kw - 2, kh - 2);
-    text(keys[i], kx + kw / 2, ky + 4, K.v, 1);
+    g.fillStyle = K[held(kx, ky, kw, kh) ? '4' : '2']; g.fillRect(kx + 1, ky + 1, kw - 2, kh - 2);
+    text(keys[i], kx + kw / 2, ky + 5, K.v, 1);
   }
-  const by = y0 + rows * kh + 6;
-  o.by = by; o.x0 = x0; o.kw = cols * kw;
-  if (button(x0, by, 44, 16, '◄ DEL', K.i)) o.name = o.name.slice(0, -1);
-  if (button(x0 + 46, by, cols * kw - 108, 16, ru ? 'ABC' : 'АБВ', K.e)) o.alt = !o.alt;
-  return button(x0 + cols * kw - 60, by, 60, 16, 'OK', K.b, inp.enter);
+  const ux = uiX(), hw = (UI.W - UI.G) / 2;
+  if (btn(ux, by, hw, '◄ DEL')) o.name = o.name.slice(0, -1);
+  if (btn(ux + hw + UI.G, by, hw, ru ? 'ABC' : 'АБВ')) o.alt = !o.alt;
+  return footBar(back ? [T('back'), inp.pause] : null, ['OK', inp.enter]);
 }
 function nameEntry() {
   const o = overInfo;
   textS(T('over'), W / 2, 8, K.i, 1, 2);
   text(T('score') + ' ' + score, W / 2, 28, K.o, 1);
   text(T('place') + ' ' + (o.rank + 1) + '  -  ' + T('yourName'), W / 2, 42, K.n, 1);
-  if (nameKeys(o, 54, 80)) {
+  if (nameKeys(o)) {
     o.name = o.name.trim() || T('pilot');
     store.set('name', o.name);
     o.hi = lbAdd(o.name, score, roundN, sector ? sector.type : 0);
@@ -226,12 +235,13 @@ SCR.rename = {
     const o = renameInfo;
     bgDraw(); dim(.7);
     textS(T('pilotName'), W / 2, 14, K.o, 1, 2);
-    if (nameKeys(o, 44, 72)) {
+    const r = nameKeys(o, true);
+    if (r == 'go') {
       const n = o.name.trim();
       if (n) store.set('name', n); else store.del('name');      // no name: the card falls back to PILOT and its number
       sfx('select'); setScreen('hangar'); return;
     }
-    if (button(o.x0, o.by + 20, o.kw, 15, T('back'), K.e, inp.pause)) setScreen('hangar');
+    if (r == 'back') setScreen('hangar');
   },
 };
 SCR.over = {
@@ -252,11 +262,9 @@ SCR.over = {
     text(T('score') + ' ' + score + '   ' + T('round') + ' ' + roundN + (sector ? ' ' + sector.id : ''), W / 2, 28, K.o, 1);
     if (overInfo.isNew && floor(scrT * 4) % 2) text(T('newBest'), W / 2, 38, K.n, 1);
     drawBoard(50, overInfo.hi);
-    text(VERSION, W / 2, H - 10, K['4'], 1);
     if (scrT < .8) return;
-    const by = 50 + 13 + LB_MAX * 11 + 6, bw = min(84, (W - 20) / 2);
-    if (button(W / 2 - bw - 3, by, bw, 16, T('again'), K.b, inp.enter)) { clearWorld(); setScreen('hangar'); }
-    else if (button(W / 2 + 3, by, bw, 16, T('menu'), K.e)) { clearWorld(); setScreen('title'); }
+    const r = footBar([T('menu'), inp.pause], [T('again'), inp.enter]);
+    if (r) { clearWorld(); setScreen(r == 'go' ? 'hangar' : 'title'); }
   },
 };
 
