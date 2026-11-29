@@ -35,7 +35,7 @@ addEventListener('pointerdown', e => {
   const p = toLogical(e), m = e.pointerType == 'mouse';
   if (!m) inp.touch = true; else { inp.mx = p.x; inp.my = p.y; }
   const mb = mathBtns.find(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
-  if (mb) mathPress(mb.i);
+  if (mb) mathPress(mb.i, mb.side);
   const btn = !mb && onFireBtn(p);
   ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, btn, mb: !!mb, fire: mb ? false : m ? e.button == 0 : btn });
   inp.any = true;

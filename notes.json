@@ -1,4 +1,7 @@
 [
+  { "v": "0.15.0",
+    "en": ["Three lives: losing the hull costs one and brings the ship back whole", "Math guns on both edges; the side you press stays bright, for left or right hand"],
+    "ru": ["Три жизни: потеря корпуса забирает одну и возвращает корабль целым", "Матем. пушки с обеих сторон; сторона, которую жмёшь, яркая: для левши и правши"] },
   { "v": "0.14.0",
     "en": ["3D button: fly your ship in first person through the same sector", "Voxel world, five guns, a compass to the enemies, a zone you cannot leave"],
     "ru": ["Кнопка 3D: лети на корабле от первого лица по тому же сектору", "Воксельный мир, пять пушек, компас до врагов, зона, из которой не улететь"] },

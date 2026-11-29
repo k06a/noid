@@ -64,7 +64,7 @@ const REWARDS = [
   [3, 'EXTRA BALL EVERY SERVE', 'ЛИШНИЙ ШАР ПРИ ПОДАЧЕ', () => { P.perk.balls++; splitBalls(); }, () => P.perk.balls < 3],
   [3, 'FIRE RATE +60%', 'ТЕМП +60%', () => { P.perk.rate *= 1.6; }],
   [3, 'BARRIER EVERY WAVE', 'БАРЬЕР КАЖДУЮ ВОЛНУ', () => { P.perk.guard = 1; P.shield = min(3, P.shield + 1); }, () => !P.perk.guard],
-  [4, 'PHOENIX: ONE REVIVE', 'ФЕНИКС: ОДНО ВОЗРОЖДЕНИЕ', () => { P.perk.revive++; }, () => P.perk.revive < 3],
+  [4, 'PHOENIX: ONE REVIVE', 'ФЕНИКС: ОДНО ВОЗРОЖДЕНИЕ', () => { P.perk.revive++; }, () => P.perk.revive < 5],
   [4, 'FIRE RATE +80%', 'ТЕМП +80%', () => { P.perk.rate *= 1.8; }],
   [4, 'DAMAGE +50%', 'УРОН +50%', () => { P.perk.dmg *= 1.5; }],
   [4, '+4 BARRELS', '+4 СТВОЛА', () => addBarrels(4), () => P.barrels < MAX_PERM_BARRELS - 2],
@@ -78,7 +78,7 @@ const REWARDS = [
   [6, 'TIME LORD: POWER-UPS LAST TWICE AS LONG', 'ВЛАСТЕЛИН ВРЕМЕНИ: УСИЛЕНИЯ ДЛЯТСЯ ВДВОЕ ДОЛЬШЕ', () => { P.perk.plong *= 2; }, () => P.perk.plong < 4],
   [7, 'BLESSING: RATE AND DAMAGE +50%, HULL +50, WIDER SHIP', 'БЛАГОСЛОВЕНИЕ: ТЕМП И УРОН +50%, КОРПУС +50, КОРАБЛЬ ШИРЕ', () => { P.perk.rate *= 1.5; P.perk.dmg *= 1.5; P.perk.wide *= 1.15; addHull(50, 999); }],
   [7, 'DIVINE SHIELD: THE HULL HEALS ITSELF', 'БОЖЕСТВЕННЫЙ ЩИТ: КОРПУС ВОССТАНАВЛИВАЕТСЯ САМ', () => { P.perk.regen += 1.5; }, () => P.perk.regen < 3],
-  [7, 'RESURRECTION: THREE REVIVES', 'ВОСКРЕШЕНИЕ: ТРИ ВОЗРОЖДЕНИЯ', () => { P.perk.revive += 3; }, () => P.perk.revive < 4],
+  [7, 'RESURRECTION: THREE REVIVES', 'ВОСКРЕШЕНИЕ: ТРИ ВОЗРОЖДЕНИЯ', () => { P.perk.revive += 3; }, () => P.perk.revive < 6],
   [8, 'SINGULARITY: FIRE RATE, DAMAGE, BARRELS, HULL AND SCORE ×2', 'СИНГУЛЯРНОСТЬ: ТЕМП, УРОН, СТВОЛЫ, КОРПУС И ОЧКИ ×2', () => { P.perk.rate *= 2; P.perk.dmg *= 2; P.perk.score *= 2; addBarrels(P.barrels); addHull(P.max, 9999); }],
   [8, 'EVENT HORIZON: ENEMY BULLETS NEAR THE SHIP ARE SWALLOWED', 'ГОРИЗОНТ СОБЫТИЙ: ПУЛИ ВРАГОВ ВОЗЛЕ КОРАБЛЯ ПОГЛОЩАЮТСЯ', () => { P.perk.horizon = 1; P.perk.rate *= 1.5; }, () => !P.perk.horizon],
 ];

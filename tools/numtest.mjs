@@ -40,6 +40,15 @@ console.log('coins', before, '->', JSON.stringify(after));
   console.log('touch press ammo', a0, '->', a1, 'auto', auto0, auto1);
   if (a1 != a0 - 1 || auto1 != auto0) { console.error('touch press did not fire'); process.exit(1); }
 }
+// both edges carry the guns; pressing the left column makes it the active hand
+{
+  const [lx, ly, n] = await ev(() => { const b = mathBtns.find(b => b.side == 0); return [b.x + b.w / 2, b.y + b.h / 2, mathBtns.length]; });
+  await t.tap(lx, ly); await t.sleep(300);
+  const hand = await ev(() => mgHand);
+  console.log('buttons', n, 'hand after left tap', hand, 'lives', await ev(() => P.perk.revive + 1));
+  await t.shot('num-lefthand');
+  if (hand != 0 || n != 4) { console.error('left-hand column broken'); process.exit(1); }
+}
 // hangar
 await ev(() => { meta.coins = 40; meta.zeroed = 11; saveMeta(); setScreen('hangar'); });
 await t.sleep(500);

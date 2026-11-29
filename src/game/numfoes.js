@@ -62,9 +62,10 @@ function drawNum(e) {
 
 // ---- the guns on the ship ----
 function mathArm() { mguns = mgArm(); mshots = []; }
-function mathPress(i) {
+function mathPress(i, side) {
   const s = mguns[i];
   if (!s || scrName != 'play' || paused || P.dead) return;
+  if (side !== undefined && side != mgHand) { mgHand = side; store.set('hand', side); }
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
   mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
@@ -122,9 +123,19 @@ function drawMath() {
   }
 }
 // the buttons, a column on the right edge above the console: label, the rounds left, the reload creeping up
+// The column is drawn on both edges: the side last pressed is the player's hand and shows in full, the other one
+// fades but still works (left- and right-handed play). The choice is remembered.
+let mgHand = store.get('hand', 1);
 function drawMathHud(by) {
   mathBtns = [];
-  const bw = 26, bh = 14, x = W - bw - 1;
+  for (const side of [0, 1]) {
+    g.globalAlpha = side == mgHand ? 1 : .3;
+    mathColumn(by, side);
+    g.globalAlpha = 1;
+  }
+}
+function mathColumn(by, side) {
+  const bw = 26, bh = 14, x = side ? W - bw - 1 : 1;
   mguns.forEach((s, i) => {
     const y = by - 4 - (i + 1) * (bh + 2), q = s.q, c = numBtnCol(q), empty = s.ammo <= 0;
     panel(x, y, bw, bh, empty ? K['4'] : c, K[s.kick > 0 ? '3' : '1']);
@@ -133,6 +144,6 @@ function drawMathHud(by) {
     const pw = min(2, floor((bw - 4) / s.cap) - 1);
     for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? c : K['3']; g.fillRect(x + 2 + k * (pw + 1), y + bh - 4, pw, 2); }
     if (s.ammo < s.cap) { g.fillStyle = c; g.fillRect(x + 2, y + bh - 2, round((bw - 4) * s.rt / q.rl), 1); }
-    mathBtns.push({ x, y: y - 1, w: bw + 1, h: bh + 2, i });
+    mathBtns.push({ x: x - (side ? 0 : 1), y: y - 1, w: bw + 1, h: bh + 2, i, side });
   });
 }
