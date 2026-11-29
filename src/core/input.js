@@ -20,6 +20,7 @@ let autoFire = store.get('auto', true);
 function toggleAuto() { autoFire = !autoFire; store.set('auto', autoFire); inp.autoT = 1.2; sfx('click'); }
 const ptrs = new Map();
 let fireBtns = [];   // [{x,y,r}] set by the HUD while playing
+let mathBtns = [];   // [{x,y,w,h,i}] the math-gun buttons: a press fires that gun at once
 
 function toLogical(e) {
   const r = cv.getBoundingClientRect();
@@ -33,8 +34,10 @@ addEventListener('pointerdown', e => {
   audioUnlock();
   const p = toLogical(e), m = e.pointerType == 'mouse';
   if (!m) inp.touch = true; else { inp.mx = p.x; inp.my = p.y; }
-  const btn = onFireBtn(p);
-  ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, btn, fire: m ? e.button == 0 : btn });
+  const mb = mathBtns.find(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
+  if (mb) mathPress(mb.i);
+  const btn = !mb && onFireBtn(p);
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, t: performance.now(), mv: 0, m, btn, mb: !!mb, fire: mb ? false : m ? e.button == 0 : btn });
   inp.any = true;
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
@@ -55,7 +58,7 @@ function pointerUp(e) {
   if (performance.now() - r.t < 400 && r.mv < 9) {
     const p = toLogical(e);
     inp.tap = { x: p.x, y: p.y };
-    if (r.btn) toggleAuto(); else inp.act = true;
+    if (r.btn) toggleAuto(); else if (!r.mb) inp.act = true;
   }
 }
 addEventListener('pointerup', pointerUp);
@@ -78,7 +81,7 @@ addEventListener('keydown', e => {
   if (c == 'Enter' || c == 'Space') inp.enter = true;
   if (c == 'KeyM') setMute(!muted);
   if (c == 'KeyF') toggleAuto();
-  if (/^(Digit|Numpad)[1-3]$/.test(c)) inp.num = +c.slice(-1);
+  if (/^(Digit|Numpad)[1-4]$/.test(c)) inp.num = +c.slice(-1);
 });
 addEventListener('keyup', e => { inp.keys[e.code] = 0; });
 addEventListener('blur', () => { inp.keys = {}; ptrs.clear(); inp.blur = true; });

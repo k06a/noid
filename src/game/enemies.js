@@ -167,7 +167,8 @@ function foeStep(e, dt) {
   } else if (e.st == 2) {                                // fly back to the slot
     const tx = f.x + e.fx, ty = f.y + e.fy, dx = tx - e.x, dy = ty - e.y, d = hypot(dx, dy);
     if (d < 3) e.st = 0; else { const s = min(d, 115 * dt); e.x += dx / d * s; e.y += dy / d * s; }
-  } else if (k == 'weaver') {
+  } else if (k == 'num') numMove(e, dt);
+  else if (k == 'weaver') {
     if (e.ey > 0) e.ey = max(0, e.ey - dt * 70);
     e.x = W / 2 + sin(e.t * .85 * D.espd + e.ph) * (W / 2 - 14);
     e.y = e.cy + sin(e.t * 1.9) * 12 - e.ey;

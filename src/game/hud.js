@@ -68,7 +68,9 @@ function drawHud() {
   if (w) bar(hx + 9, by + 20, hw - 9, 2, w.ammo / w.max, K[WPN[id].col]);
   else { g.fillStyle = K['9']; for (let i = 0; i < hw - 9; i += 3) g.fillRect(hx + 9 + i, by + 20, 2, 2); }
   drawPowerColumn(by);
-  if (balls.length > 1) { spr('ball', W - 6, by - 6); text('×' + balls.length, W - 10, by - 9, K.f, 2); }
+  drawMathHud(by);
+  const bx = mguns.length ? W - 32 : W - 6;
+  if (balls.length > 1) { spr('ball', bx, by - 6); text('×' + balls.length, bx - 4, by - 9, K.f, 2); }
 }
 // Left edge, growing upwards from the console: every power-up in effect, with a bar that drains as it runs out.
 const pwrMax = {};

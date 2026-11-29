@@ -56,7 +56,8 @@ const ART_CAP = 27;
 
 let meta = (() => {
   const m = store.get('meta', null) || {};
-  return { ship: m.ship | 0, arts: Array.isArray(m.arts) ? m.arts : [], eq: Array.isArray(m.eq) ? m.eq : [], nid: m.nid || 1, cleared: m.cleared | 0 };
+  return { ship: m.ship | 0, arts: Array.isArray(m.arts) ? m.arts : [], eq: Array.isArray(m.eq) ? m.eq : [], nid: m.nid || 1, cleared: m.cleared | 0,
+    mg: Array.isArray(m.mg) ? m.mg : ['d2'], mag: m.mag && typeof m.mag == 'object' ? m.mag : {}, coins: m.coins | 0, zeroed: m.zeroed | 0 };
 })();
 function saveMeta() { store.set('meta', meta); }
 const shipOpen = si => meta.cleared >= SHIPS[si].need;
@@ -120,11 +121,11 @@ const fmtMul = v => (v < 1 ? ('' + +v.toFixed(2)).slice(1) : '' + +v.toFixed(2))
 SCR.hangar = {
   enter() {
     if (!shipOpen(meta.ship)) meta.ship = 0;
-    hg = { ship: meta.ship, sc: 0, h: 0, sure: 0, msg: 0 };
+    hg = { ship: meta.ship, sc: 0, h: 0, sure: 0, msg: 0, gm: 0, gk: '' };
     bgWarpT = .1; fxs.tint = [1, 1, 1];
     if (typeof musicMode == 'function') musicMode('menu');
   },
-  frame(dt) { fxStep(dt); if (hg.msg > 0) hg.msg -= dt; },
+  frame(dt) { fxStep(dt); if (hg.msg > 0) hg.msg -= dt; if (hg.gm > 0) hg.gm -= dt; },
   draw() {
     bgDraw();
     dim(.4);
@@ -171,6 +172,40 @@ SCR.hangar = {
       if (tp && !fog && tapped(ox, y, cw, h)) { hg.ship = i; hg.sure = 0; sfx('tick'); }
       y += h + 2;
     }
+    // ---- math guns: earned by zeroing numbers, four go into a run, magazines bought with coins ----
+    y += 3;
+    const lo = mgLoadout(), say = k => { hg.gk = k; hg.gm = 1.4; sfx('bad', 1.3, .5); };
+    text(T('mguns') + ' ' + lo.length + '/' + MG_SLOTS, ox + 2, y, K['5']);
+    text(meta.coins + ' ¤', ox + cw - 2, y, K.o, 2);
+    y += 10;
+    let mo = 0;
+    while (mo < MG.length && mgOpen(MG[mo])) mo++;
+    for (let i = 0, n = min(MG.length, mo + SHIP_AHEAD); i < n; i++) {
+      // the same reveal as the ships: earned guns, the next one with what it takes, the one after as a shadow
+      const q = MG[i], op = mgOpen(q), fog = !op && i > mo, on = lo.includes(q.id), h = 18, c = K[q.c], bx = ox + cw - 40;
+      const full = mgMag(q) >= MAG_MAX, price = mgPrice(q), can = !full && meta.coins >= price;
+      if (seen(h)) {
+        panel(ox, y, cw, h, on ? K.r : op ? K['4'] : K['3'], on ? K['2'] : K['1']);
+        g.globalAlpha = op ? 1 : fog ? .25 : .5;
+        text(fog ? '?' : mgLabel(q), ox + 5, y + 2, c, 0, 2);
+        g.globalAlpha = 1;
+        if (op) {
+          text(T('mgRl') + q.rl + T('sec'), ox + 34, y + 2, on ? K.v : K.u);
+          for (let k = 0; k < MAG_MAX; k++) { g.fillStyle = k < mgMag(q) ? c : K['3']; g.fillRect(ox + 34 + k * 4, y + 12, 3, 3); }
+          if (full) text('MAX', bx + 18, y + 6, K['5'], 1);
+          else { panel(bx, y + 3, 37, 12, can ? K.o : K['4'], K['1']); text('+' + price + ' ¤', bx + 19, y + 5, can ? K.o : K['4'], 1); }
+        } else {
+          g.globalAlpha = fog ? .5 : 1; spr('lock', ox + cw - 9, y + 9); g.globalAlpha = 1;
+          text(fog ? '???' : T('mgNeed') + (meta.zeroed | 0) + '/' + q.need, ox + 34, y + 6, fog ? K['4'] : K.i);
+        }
+      }
+      if (tp && op && !full && tapped(bx, y, 40, h)) { if (mgBuyMag(q)) { sfx('wpn'); ringFx(bx + 18, y + 9, 4, 60, .25, K.o); } else say('noCoins'); }
+      else if (tp && tapped(ox, y, cw, h)) {
+        if (!op) sfx('bad', 1.3, .5);
+        else { const r = mgToggle(q.id); if (r == 'on') { sfx('wpn'); ringFx(ox + 16, y + 9, 4, 60, .25, c); } else if (r == 'off') sfx('tick'); else say(r == 'full' ? 'mgFull' : 'mgFixed'); }
+      }
+      y += h + 2;
+    }
     // ---- add-ons ----
     y += 3;
     const used = slots.filter(v => v).length, worn = new Set(slots.filter(v => v));
@@ -214,7 +249,8 @@ SCR.hangar = {
     // ---- what the run starts with: the chosen ship plus everything fitted, in the same columns ----
     const st = loadoutStats(si), fy = H - 34;
     g.fillStyle = K['3']; g.fillRect(ox, fy - 2, cw, 1);
-    if (hg.msg > 0) text(T(open ? 'full' : 'locked') + (open ? '' : sh.need), W / 2, fy + 1, K.i, 1);
+    if (hg.gm > 0) text(T(hg.gk), W / 2, fy + 1, K.i, 1);
+    else if (hg.msg > 0) text(T(open ? 'full' : 'locked') + (open ? '' : sh.need), W / 2, fy + 1, K.i, 1);
     else { text('=', ox + 11, fy + 1, K.o); cols(fy + 1, [fmtMul(st.rate), fmtMul(st.dmg), fmtMul(st.rad), st.hull, fmtMul(st.luck), min(MAX_PERM_BARRELS, st.brl)], K.o); }
     const by2 = H - 19;
     if (button(ox, by2, 56, 15, T('back'), K.e, inp.pause)) { setScreen('title'); return; }

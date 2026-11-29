@@ -145,6 +145,7 @@ function buildWave() {
   }
   usedArch.push(name);
   ARCH[name][4]();
+  spawnNums();
   // modifiers that add scenery
   for (let i = 0; i < D.bodies; i++) {
     for (let n = 0; n < 12; n++) {
@@ -178,6 +179,7 @@ function startRound(offer) {
   P.x = W / 2;
   bgNebula(offer.type * 1000 + offer.lvl * 37 + roundN * 7 + 3);
   setScreen('play');
+  mathArm();
   nextWave();
   serveBall();
 }
@@ -193,7 +195,7 @@ function nextWave() {
   waveState = 0;
   if (P.perk.guard) P.shield = min(3, P.shield + 1);
   buildWave();
-  showBanner(T('wave') + ' ' + waveN + '/' + WAVES_PER_ROUND, roundN == 1 && waveN == 1 ? T(inp.touch ? 'h2' : 'h2k') : null);
+  showBanner(T('wave') + ' ' + waveN + '/' + WAVES_PER_ROUND, roundN == 1 && waveN <= 2 ? T(waveN == 1 ? (inp.touch ? 'numHint' : 'numHintK') : inp.touch ? 'h2' : 'h2k') : null);
 }
 function waveCleared() {
   waveState = 1; clearT = 0;
