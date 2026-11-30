@@ -49,6 +49,7 @@ function boom(x, y, size = 1, ramp = 'vonmlk', quiet = false) {
 }
 
 function fxStep(dt) {
+  payStep(dt);
   for (const p of ptc) {
     if (p.gv && bodies.length) { grav(p.x, p.y); p.vx += GX * dt * p.gv; p.vy += GY * dt * p.gv; }
     if (p.dr) { const k = 1 - min(1, p.dr * dt); p.vx *= k; p.vy *= k; }

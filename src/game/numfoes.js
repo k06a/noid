@@ -203,7 +203,7 @@ const NUM_T = {
     ringFx(e.x, e.y, 3, 90, .3, K['7'], 1);
     hullShed(e);
   },
-  draw: drawNum,
+  draw(e) { drawNum(e); payDraw(e); },
 };
 // The bigger the number, the nastier the thing carrying it. Five looks, by the value it holds right now:
 // a harmless plate, then horns and eyes, then fangs, then claws and a dark aura, then a spiked horror that
@@ -362,7 +362,10 @@ function numStruck(e, m) {
     for (const o of bad) { o.nope = .5; popup(o.x, o.y - numUp(o), mgFormula(o.v, q, o.mod, o.dn || 1).txt + ' ×', K.i); }
     for (let i = 0; i < 6; i++) part(m.x, m.y, rnd(-60, 60), rnd(20, 70), rnd(.2, .4), '7ihg', 1, 0, 1);
     sfx('bad', 1.5, .6);
-  } else for (const o of grp) numTake(o, q);
+  } else {
+    const paid = grp.map(o => numTake(o, q));         // the whole group changes first, then whoever reached 0 is paid
+    for (const p of paid) if (p) p();
+  }
   if (smUp()) smShot();
 }
 const numUp = e => e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells, the rings, the bar
@@ -384,10 +387,13 @@ function numTake(e, q) {
   e.hp = 0; e.dead = true;
   const t = e.sk, best = t && (t.left === undefined || --t.left <= 0) && skDone(t) >= 1;      // the shortest way, no mistake: a star
   if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
-  if (e.rings) { const b = ceil(e.L / 4) + e.rings.length; f.coins += b; meta.coins += b; saveMeta(); }      // the wait is paid for
   NUM_T.kill(e);
-  popup(e.x, e.y - up - 10, '+' + f.coins + ' ¤' + (best ? ' ★' : ''), K.o);
   for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  return () => {                                      // what the steps have left of the reward (pay.js)
+    const c = payNow(e);
+    meta.coins += c - f.coins; saveMeta(); payFly(e, c);
+    popup(e.x, e.y - up - 10, '+' + c + ' ¤' + (best ? ' ★' : ''), K.o);
+  };
 }
 const smUp = () => scrName == 'smart';                // the smart round (late/smart.js) is on: calm rules
 // the chain between linked numbers: beads of light running from one to the next; it flares in the gun's colour when
