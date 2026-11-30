@@ -36,9 +36,9 @@ if (gen.shapes < 2000) fail('too few different shapes: ' + gen.shapes);
 
 await ev(() => { meta.hullSeen = 9; meta.zeroed = 0; meta.mg = ['d2', 's2', 'a1', 'd3']; saveMeta(); NOID.god(); NOID.start(0, 1, 1); });
 await t.sleep(2500);
-// the two numbers that open a run come without a ship
+// every task comes in armour, the numbers that open a run too
 const first = await ev(() => foes.filter(e => e.num).map(e => !!e.hull));
-if (!first.length || first.some(Boolean)) fail('the opening numbers of a run should be bare: ' + first);
+if (!first.length || !first.every(Boolean)) fail('the opening numbers of a run should be armoured: ' + first);
 
 // one ship alone, standing still above the player
 const lone = (v, n, seed) => ev((v, n, seed) => {
@@ -136,6 +136,61 @@ const lv = await ev(() => { clearInterval(window.__hold); return window.__grp.ma
 console.log('linked after ÷2', lv.join());
 if (lv.join() != '6,9') fail('a round into the open ship of a linked pair should land on both: ' + lv);
 await shot('hull-linked');
+
+// ---- shells: a ring, an inequality, a capsule and the equation boss are boxed in, and the box bursts when breached ----
+await ev(() => { meta.zeroed = 999; waveState = 5; });
+const shellOf = (it, L) => ev((it, L) => {
+  numQueue = []; packT = 1e9; reinfLeft = 0; for (const s of solids) s.dead = true; for (const b of bodies) b.dead = true; looseParts.length = 0;
+  shots.length = 0; balls.length = 0; clearInterval(window.__hold); window.__hold = setInterval(() => { shots.length = 0; balls.length = 0; eshots.length = 0; }, 8);
+  const e = window.__e = it == 'boss' ? (NOID.eq(L, undefined, true), boss.core) : NOID.shell(it, L), h = window.__h = e.hull;
+  if (!h) return null;
+  e.cd = 99; e.amp = 0; e.cx = e.x = W / 2; P.x = e.x;
+  for (const p of h.parts) p.cd = 1e9;
+  const xs = h.parts.map(p => p.cx), ys = h.parts.map(p => p.cy);
+  return { shell: h.shell, need: h.need, parts: h.parts.length, wc: h.wc, hc: h.hc, wide: 2 * h.mw, fits: 2 * h.mw <= W,
+    closed: Array.from({ length: h.wc }, (_, x) => h.map.has(hullKey(x, h.hc)) && h.map.has(hullKey(x, -1))).every(Boolean) };
+}, it, L);
+const task = () => ev(() => { const e = window.__e; return e.eq ? eqStr(e.eq) : e.rings ? e.rings.map(k => k.hp ?? k.left ?? 0).join() + '|' + e.v : e.v; });
+for (const [name, it, L, gun] of [['ring', { r: [3, 4], v: 6 }, null, 'd2'], ['inequality', { iq: { lo: 5, hi: 9, ls: true, hs: true }, v: 24 }, null, 'd2'], ['capsule', 'eq', [['+', 1]], 's1'], ['boss', 'boss', [['+', 1], ['*', 2]], 'd2']]) {
+  const b = await shellOf(it, L);
+  console.log('shell', name, JSON.stringify(b));
+  if (!b || !b.shell) fail(name + ' should come in a shell');
+  if (!b.closed || !b.fits) fail(name + ': the shell should close over the task and fit the field');
+  await t.sleep(name == 'boss' ? 3500 : 300);
+  const before = await task();
+  await fire(gun);
+  let s = await until(s => !s.rounds);
+  if (await task() != before || !(await ev(() => !!window.__e.hull))) fail(name + ': a round at a sealed shell should change nothing: ' + before + ' -> ' + await task() + ' ' + JSON.stringify(s));
+  if (!s.pops.includes(await ev(() => T('armour')))) fail(name + ': the blocked round should say why');
+  // breach it: the plates under the task go one by one, and with the last of them the whole shell comes off
+  const left = await ev(() => { const h = window.__h, out = []; for (let i = 0; i < h.need; i++) { damage(h.parts.find(p => !p.dead && p.adj && p.cy == h.hc), 99, null); out.push(!!window.__e.hull); } return out; });
+  if (left.slice(0, -1).some(v => !v) || left[left.length - 1]) fail(name + ': the shell should burst with plate ' + b.need + ', got ' + left);
+  s = await state();
+  if (!s.loose || !s.pops.includes(await ev(() => T('coreOpen')))) fail(name + ': a breached shell should fly apart and say so: ' + JSON.stringify(s));
+  await ev(() => { clearInterval(window.__hold); });
+  if (name == 'ring') continue;                       // its gate has its own test (ringtest)
+  await t.sleep(700); await fire(gun);
+  await until(s => !s.rounds);
+  await t.sleep(200);
+  const after = await task();
+  console.log('  ', before, '->', after);
+  if (after == before) fail(name + ': with the shell off the task should take a round');
+}
+// pictures: the boss in its shell, then a ring, an inequality and a capsule side by side
+const calm = async () => { for (let i = 0; i < 60 && !(await ev(() => fxs.ab < .15 && fxs.zm < .005 && fxs.fl < .03 && fxs.fov < .08 && fxs.shake < .3 && !banner && !pops.length)); i++) await t.sleep(80); };
+await shellOf('boss', [['+', 1], ['*', 2], ['+', -3]]);
+await t.sleep(4000); await calm(); await shot('hull-boss');
+await ev(() => {
+  if (boss) { boss.cleanup && boss.cleanup(); boss = null; }
+  for (const s of solids) s.dead = true; looseParts.length = 0; banner = null;
+  const put = (e, x, y) => { e.cd = 99; e.amp = 0; e.ph = 0; e.cx = e.x = x; e.cy = y; for (const p of e.hull.parts) p.cd = 1e9; return e; };
+  const r = put(NOID.shell({ r: [3, 4], v: 6 }), 0, TOPY + 52); r.cx = r.x = r.hull.mw + 3;
+  const q = put(NOID.shell({ iq: { lo: 5, hi: 9, ls: true, hs: true }, v: 24 }), 0, TOPY + 48); q.cx = q.x = W - q.hull.mw - 3;
+  put(NOID.shell('eq', [['+', 1], ['*', 2]]), W / 2, TOPY + 140);
+  damage(q.hull.parts.find(p => !p.dead && p.adj && p.cy == q.hull.hc), 99, null);      // one plate already shot away
+});
+await t.sleep(1500); await calm(); await shot('hull-tasks');
+await ev(() => { meta.zeroed = 0; });
 
 // the sheet: twelve ships at growing budgets (the number in the core is the budget), then a real wave of round 4
 await ev(() => {

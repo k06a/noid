@@ -306,12 +306,13 @@ Object.assign(window.NOID, {
     ARCH[name][4]();
   },
   boss(id) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; spawnBoss(id); },
-  eq(L, loot) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; boss = bossEquation(loot, L); return eqStr(boss.core.eq); },
-  eqFoe(L, loot) { const e = eqSpawn(1, loot, L); e.ey = 0; return eqStr(e.eq); },
+  eq(L, loot, hull) { NOID.wave('inv'); for (const s of solids) s.dead = true; waveN = WAVES_PER_ROUND + 1; waveState = 3; boss = bossEquation(loot, L, !hull); return eqStr(boss.core.eq); },
+  eqFoe(L, loot) { const e = eqSpawn(1, loot, L, true); e.ey = 0; return eqStr(e.eq); },
   god(v = true) { godMode = v; },
   num(v = 12) { return mkNum(v, W / 2, fieldY(.3)).v; },
   clock(v = 5) { return mkClock(v, W / 2, fieldY(.3)).v; },
   hull(v = 12, n, seed) { const e = mkNum(v, W / 2, fieldY(.3)); mkHull(e, n, seed); return e; },
+  shell(it, L) { const e = it == 'eq' ? eqSpawn(1, undefined, L) : numMake(it, W / 2, fieldY(.35)); e.ey = 0; return e; },      // a ring, an inequality or a capsule in its armour
   ship(n, seed, wc, hc, mh) { return shipText(shipGen(n, seed, wc, hc, mh)); },
   ring(ps = [3, 4], v = 1) { return mkRing(ps, v, W / 2, fieldY(.3)); },
   frac(v = 3, d = 4) { const e = mkFrac(v, d, W / 2, fieldY(.3)); return mgFrS(e.v, e.dn); },

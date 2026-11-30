@@ -133,6 +133,7 @@ const IQ_T = {
 // with the allowed stretch lit, a hollow ring on a strict bound and a solid dot on one that is included, the way
 // it is drawn at school. A bead rides the line at the current value and little lights run the way home pulls.
 function drawIneq(e) {
+  if (e.hull) hullDraw(e);
   const c = e.iq, jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : 0, x = round(e.x) + jx, y = round(e.y);
   const w = max(8, ceil(textW(e.v) / 2) + 3), h = 6, hot = e.flash > 0 || e.ok > 0, open = e.open, pul = .5 + .5 * sin(e.t * 6);
   const main = e.nope > 0 ? K.i : open ? K.r : K.e, dim = open ? K.q : K.d, gp = round(e.gap * 4);

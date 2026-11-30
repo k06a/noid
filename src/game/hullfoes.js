@@ -1,14 +1,17 @@
-// ---------- armoured ships: a hull of parts built round a number ----------
-// A number enemy can arrive inside a ship. The ship is a small grid of parts round the core; ordinary fire and the
+// ---------- armoured ships: a hull of parts built round a task ----------
+// Every maths enemy arrives inside a ship. The ship is a small grid of parts round the core; ordinary fire and the
 // ball chew through the parts, and arithmetic only works on the core. Two stages for one enemy: shoot a way in,
 // then think.
-//   - The core is sealed until one plate that touches it is gone. Sealed, it shows its number dimmed behind shutters
+//   - The core is sealed until one plate that touches it is gone. Sealed, it shows its number behind a riveted frame
 //     and math rounds clink off it. Open, it is an ordinary number, but a round still has to fly in through the hole.
 //   - A part cut off from the core breaks away and blows, so the joints are worth aiming at.
 //   - Linked numbers each get their own, slimmer ship. The link carries a round past armour: open one core, and what
 //     lands on it lands on the whole group, sealed members too.
 //   - Guns shoot at the ship and engines carry the hull: knock a gun off and that fire stops, knock the engines off
 //     and the ship crawls.
+//   - A bigger task (rings, an inequality, an equation capsule, the equation boss) is boxed in a shell: plates all
+//     round it, the task in plain sight inside. A shell has no hole to aim through; a few plates next to the task
+//     gone, and the rest of it bursts off.
 // The shape generator (shipGen) grows the left half of the ship cell by cell from the core and mirrors it, so
 // whatever comes out reads as a ship. Every ship rolls a few genes from its seed: how far the wings reach and how
 // they sweep, how long the nose and the tail are, whether it has forward prongs. Each new cell is the free neighbour
@@ -27,19 +30,26 @@ const HULL_DROP = .02;             // what an ordinary part adds to the drop met
 const hullKey = (x, y) => (y + 32) * 64 + x + 32;
 
 // n: parts to spend; wc x hc: the core's box in cells; maxHalf: how many cells a wing may reach from the core's edge
-function shipGen(n, seed, wc = 2, hc = 2, maxHalf = 4) {
+// wrap: a shell, every cell round the core is laid before the shape grows (a big task is boxed in on all sides)
+function shipGen(n, seed, wc = 2, hc = 2, maxHalf = 4, wrap) {
   const R = mulberry(seed), mid = (wc - 1) / 2, my = (hc - 1) / 2, half = floor(mid), cells = new Map();
   const inCore = (x, y) => x >= 0 && x < wc && y >= 0 && y < hc, has = (x, y) => cells.has(hullKey(x, y));
   const depth = n < 10 ? 1 : n < 18 ? 2 : 3, x0 = -maxHalf, y0 = -3, y1 = hc + 2;
   let count = 0;
   const put = (x, y) => { for (const X of x == wc - 1 - x ? [x] : [x, wc - 1 - x]) { cells.set(hullKey(X, y), { x: X, y, k: 'H', adj: false }); count++; } };
   for (let x = 0; x <= half; x++) put(x, hc);                     // the belly: the side the player shoots from starts closed
+  if (wrap) {
+    for (let x = 0; x <= half; x++) put(x, -1);
+    if (maxHalf > 0) for (let y = 0; y < hc; y++) put(-1, y);
+    n = max(n, count + wrap);
+  }
+  const cutX = max(0, mid - 1.5), cutY = max(0, my - 1);          // a wide core counts as a narrow one when the shape grows
   const G = {
     span: .3 + R() * .7, sweep: R() * 2.4 - 1.2, wy: R() * 2 - 1, nose: R(), tail: R(),
     claw: R() < .4 ? 1.5 + R.i(0, max(0, maxHalf - 2)) : 0,
   };
   const fit = (x, y) => {
-    const dx = mid - x, dy = y - my;                              // out from the axis, and forward (towards the player)
+    const dx = max(0, mid - x - cutX), dy = sign(y - my) * max(0, abs(y - my) - cutY);                              // out from the axis, and forward (towards the player)
     const wing = 2.2 * G.span - abs(dy - G.wy - G.sweep * dx) * 1.3 - dx * (1 - G.span) * .9;
     const spine = 1.6 - dx * 1.6 - (dy > 0 ? dy * (1.3 - G.nose) : -dy * (1.3 - G.tail)) * .8;
     const claw = G.claw && abs(dx - G.claw) < .6 && dy > 0 ? 1.8 - dy * .35 : -9;
@@ -97,8 +107,8 @@ const HULL_T = {
     h.map.delete(hullKey(p.cx, p.cy));
     if (k.gun) h.guns--;
     if (k.eng) h.engs--;
-    if (p.adj && !h.open) hullOpen(h);
-    h.check(p);
+    if (p.adj && !h.open && ++h.gone >= h.need) hullOpen(h);
+    if (h.own) h.check(p);
   },
   hurt(p) { sfx('hit', .9 + min(combo, 24) * .03); },
   // attached parts are drawn by their core, under its plate. A core that went without being zeroed (a debug hook,
@@ -106,12 +116,17 @@ const HULL_T = {
   draw(p) { if (p.loose) drawHullPart(p); else if (!p.st.own || p.st.own.dead) p.dead = true; },
 };
 
-function mkHull(e, n = hullBudget(), seed = rndi(1, 1e9), tight) {
-  const wc = clamp(ceil((2 * e.hw - 1) / HS), 2, 4), hc = clamp(ceil((2 * e.hh - 1) / HS), 2, 3);
-  const plan = shipGen(n, seed, wc, hc, tight ? 2 : clamp(floor(W * .19 / HS - wc / 2), 2, 6)), mid = (wc - 1) / 2, my = (hc - 1) / 2;
+// box: a shell round a task bigger than a number: { hw, hh, oy } is what it must clear (oy: its centre below e.y).
+// A shell has no hole to aim through: when enough of its plates are gone (need) the rest of it bursts off, and the
+// rings, the band or the brackets inside are played as they always were
+function mkHull(e, n = hullBudget(), seed = rndi(1, 1e9), tight, box) {
+  const bw = box ? box.hw : e.hw, bh = box ? box.hh : e.hh, oy = box ? box.oy || 0 : 0;
+  const wc = clamp(ceil((2 * bw - 1) / HS), 2, box ? 26 : 4), hc = clamp(ceil((2 * bh - 1) / HS), 2, box ? 12 : 3);
+  const reach = box ? clamp(floor((W / 2 - 4 - wc * HS / 2) / HS), 0, 2) : tight ? 2 : clamp(floor(W * .19 / HS - wc / 2), 2, 6);
+  const plan = shipGen(n, seed, wc, hc, reach, box ? max(2, round(n / 3)) : 0), mid = (wc - 1) / 2, my = (hc - 1) / 2;
   const h = e.hull = {
-    own: e, wc, hc, mid, my, seed, parts: [], map: new Map(), open: false, guns: 0, engs: 0, eng0: 0, mt: e.t, say: 0, mw: 0, up: 0, dn: 0, total: 0,
-    partAt(wx, wy) { return this.map.get(hullKey(round((wx - e.x) / HS + mid), round((wy - e.y) / HS + my))) || null; },
+    own: e, wc, hc, mid, my, seed, bw, bh, oy, shell: !!box, need: box ? 2 + (roundN > 2) + (roundN > 5) : 1, gone: 0, parts: [], map: new Map(), open: false, guns: 0, engs: 0, eng0: 0, mt: e.t, say: 0, mw: 0, up: 0, dn: 0, total: 0,
+    partAt(wx, wy) { return this.map.get(hullKey(round((wx - e.x) / HS + mid), round((wy - e.y - oy) / HS + my))) || null; },
     // flood from the plates that touch the core; whatever is not reached breaks away
     check(from) {
       const seen = new Set(), q = [];
@@ -135,11 +150,11 @@ function mkHull(e, n = hullBudget(), seed = rndi(1, 1e9), tight) {
     h.parts.push(p); h.map.set(hullKey(c.x, c.y), p); solids.push(p);
     if (k.gun) h.guns++;
     if (k.eng) h.engs++;
-    h.mw = max(h.mw, abs(c.x - mid) * HS + HS / 2); h.up = max(h.up, (my - c.y) * HS + HS / 2); h.dn = max(h.dn, (c.y - my) * HS + HS / 2);
+    h.mw = max(h.mw, abs(c.x - mid) * HS + HS / 2); h.up = max(h.up, (my - c.y) * HS + HS / 2 - oy); h.dn = max(h.dn, (c.y - my) * HS + HS / 2 + oy);
   }
   h.eng0 = h.engs; h.total = h.parts.length;
-  e.cy = max(e.cy, TOPY + 12 + h.up);                       // the whole ship stays on the field
-  e.amp = min(e.amp, max(8, W / 2 - h.mw - 6));
+  if (e.cy != null) e.cy = max(e.cy, TOPY + 12 + h.up);     // the whole ship stays on the field (a boss flies itself)
+  if (e.amp != null) e.amp = min(e.amp, max(box ? 0 : 8, W / 2 - h.mw - 6));
   hullStep(e, 0);
   if ((meta.hullSeen | 0) < 3 && scrName == 'play') { meta.hullSeen = (meta.hullSeen | 0) + 1; saveMeta(); popup(W / 2, fieldY(.12), T('hullHint'), K.n, 1); }
   return h;
@@ -173,6 +188,7 @@ function hullOpen(h) {
   for (let i = 0; i < 10; i++) part(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), rnd(-50, 50), rnd(-50, 50), rnd(.25, .5), '7onut', 1);
   popup(e.x, e.y - h.up - 8, T('coreOpen'), K.n);
   sfx('select', 1.4, .6);
+  if (h.shell) { sfx('collapse', 1.2, .6); hullShed(e); }
 }
 // how fast the ship flies: its engines carry it, and without them it crawls
 const hullSpeed = h => !h.eng0 ? 1 : min(1.35, .45 + .3 * h.engs);
@@ -182,7 +198,7 @@ function hullStep(e, dt) {
   if (h.say > 0) h.say -= dt;
   const live = e.ey <= 0 && dt > 0;
   for (const p of h.parts) {
-    p.x = e.x + (p.cx - h.mid) * HS; p.y = e.y + (p.cy - h.my) * HS;
+    p.x = e.x + (p.cx - h.mid) * HS; p.y = e.y + h.oy + (p.cy - h.my) * HS;
     if (p.flash > 0) p.flash -= dt;
     if (live && p.K.gun && (p.cd -= dt) <= 0) { p.cd = rnd(3.4, 6) / D.fire / (1 + roundN * .04); aimShot(p.x, p.y + 4, 66, .07); }
   }
@@ -194,7 +210,7 @@ function hullShot(e, m) {
   let hit = null;
   for (const p of h.parts) if (!p.dead && hitTest(m.x, m.y, 2, p)) { hit = p; break; }
   if (hit) hit.flash = .06;
-  else if (!h.open && hitTest(m.x, m.y, 2, e)) e.nope = .3;
+  else if (!h.open && abs(m.x - e.x) < h.bw + 2 && abs(m.y - e.y - h.oy) < h.bh + 2) e.nope = .3;
   else return false;
   for (let i = 0; i < 5; i++) part(m.x, m.y, rnd(-50, 50), rnd(10, 60), rnd(.15, .35), '7uts', 1, 0, 1);
   if (h.say <= 0) { h.say = 1.2; popup(e.x, e.y - h.up - 8, T('armour'), K.u); }
@@ -212,12 +228,11 @@ function drawHullPart(p) {
   if (k.eng && !p.loose) glow(p.x, p.y - 3, 3, K.m, .5);
 }
 function hullDraw(e) { for (const p of e.hull.parts) if (!p.dead) drawHullPart(p); }
-// shutters over a sealed core: the number shows through, dimmed, so the sum can be planned while the guns work
+// shutters over a sealed core: the number stays bright behind them, so the sum can be planned while the guns work
 function hullSeal(e) {
   const x = round(e.x), y = round(e.y), w = e.hw, h = e.hh, c = K[e.nope > 0 ? 'i' : 't'];
-  g.globalAlpha = .5; g.fillStyle = K['1']; g.fillRect(x - w, y - h - 1, 2 * w, 2 * h + 2); g.globalAlpha = 1;
   g.fillStyle = c;
   g.fillRect(x - w + 1, y - h, 2 * w - 2, 1); g.fillRect(x - w + 1, y + h - 1, 2 * w - 2, 1);      // the frame goes grey
   g.fillRect(x - w, y - h + 1, 1, 2 * h - 2); g.fillRect(x + w - 1, y - h + 1, 1, 2 * h - 2);
-  g.fillRect(x - w + 2, y - h + 2, 2 * w - 4, 1); g.fillRect(x - w + 2, y + h - 3, 2 * w - 4, 1);  // and two slats close over the number
+  for (const i of [-1, 1]) for (const j of [-1, 1]) g.fillRect(x + i * (w - 2) - (i > 0), y + j * (h - 2) - (j > 0), 1, 1);      // and is riveted shut
 }

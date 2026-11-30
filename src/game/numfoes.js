@@ -60,15 +60,21 @@ function mkFrac(v, d, x, cy) {
 }
 // what waits in the queue is a number, { c: hour } for a clock, { f: [numerator, denominator] } for a fraction
 // { r: [parts of each ring], v } for a ringed number or { iq: band, v } for an inequality (ineq.js)
-// A number, a clock or a fraction arrives inside a ship of parts, see hullfoes.js (rings and the shield of an
-// inequality are armour already). bare: no ship, for the numbers that open a run; tight: a slimmer ship, for the
+// Every one of them arrives inside a ship of parts, see hullfoes.js: a number, a clock or a fraction in a hull with a
+// hole to shoot through, a ring or an inequality boxed in a shell. bare: no ship, for the smart round; tight: a slimmer ship, for the
 // members of a linked group that fly side by side
 const mgAboard = () => mguns.length ? mguns.map(s => s.q.id) : mgLoadout();      // the guns on board, not ones earned since
 // Every task made here is watched for the skill model (skill.js): its kind and the shortest answer there is
 function numMake(it, x, cy, bare, tight) {
   const ids = mgAboard();
-  if (it.iq) { const e = mkIneq(it, x, cy); e.sk = skTask('iq', iqPar(it.v, it.iq, ids)); return e; }
-  if (it.r) { const e = mkRing(it.r, it.v, x, cy); e.sk = skTask('ring', mgPar(it.v, ids)); return e; }
+  const shell = n => max(4, round(hullBudget() * .5));
+  if (it.iq) { const e = mkIneq(it, x, cy); e.sk = skTask('iq', iqPar(it.v, it.iq, ids)); if (!bare && hullWanted()) mkHull(e, shell(), undefined, false, { hw: 23, hh: 22 }); return e; }
+  if (it.r) {
+    const e = mkRing(it.r, it.v, x, cy), up = e.r + (it.r.length > 2 ? 12 : 2), dn = e.r + 7;      // the counts beside the rings and the gate under them stay inside
+    e.sk = skTask('ring', mgPar(it.v, ids));
+    if (!bare && hullWanted()) mkHull(e, shell(), undefined, false, { hw: e.r + 16, hh: (up + dn) / 2, oy: (dn - up) / 2 });
+    return e;
+  }
   const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
   e.sk = skTask(it.c ? 'clock' : it.f ? 'frac' : 'num', mgPar(e.v, ids, e.mod | 0, e.dn || 1));
   if (!bare && hullWanted()) mkHull(e, tight ? max(3, round(hullBudget() * .7)) : hullBudget(), undefined, tight);
@@ -136,7 +142,7 @@ function spawnNums() {
   }
   waveTasks = numQueue.reduce((s, q) => s + q.length, 0);
   // the field fills at once: a group, or as many lone tasks as it holds. The numbers that open a run come without a ship
-  for (let on = 0; numQueue.length && (!on || on + numQueue[0].length <= NUM_FIELD());) { const q = numQueue.shift(); on += q.length; numGroup(q, undefined, 0, roundN == 1 && waveN == 1); }
+  for (let on = 0; numQueue.length && (!on || on + numQueue[0].length <= NUM_FIELD());) { const q = numQueue.shift(); on += q.length; numGroup(q); }
   numT = 1.2; packT = 12; packN = 0;
 }
 const numsAlive = () => { let n = 0; for (const e of foes) if (e.num && !e.eq && !e.dead) n++; return n; };
@@ -159,7 +165,7 @@ function numDirector(dt) {
   popup(W / 2, 30, T('reinf'), K.i, 1); sfx('warn', 1.3, .5);
 }
 function numMove(e, dt) {
-  if (e.eq) eqStep(e, dt);                            // a loot capsule: an expression around a power-up (late/equation.js)
+  if (e.eq && !e.hull) eqStep(e, dt);                            // a loot capsule: an expression around a power-up (late/equation.js)
   if (e.ey > 0) e.ey = max(0, e.ey - dt * 60);
   if (e.nope > 0) e.nope -= dt;
   if (e.ok > 0) e.ok -= dt;
@@ -167,8 +173,8 @@ function numMove(e, dt) {
   if (e.midT > 0 && (e.midT -= dt) <= 0) numSettle(e);
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
-  const h = e.hull, mw = e.rings ? e.r + 20 : h ? h.mw : e.hw;      // a ringed number keeps its counts on the field too
-  e.x = clamp(e.cx + sin((h && !e.lk ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);      // a ship flies on its engines (linked ones keep step with each other)
+  const h = e.hull, mw = max(e.rings ? e.r + 20 : e.hw, h ? h.mw : 0);      // a ringed number keeps its counts on the field too
+  e.x = clamp(e.cx + sin((h && !e.lk && !h.shell ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);      // a ship flies on its engines (linked ones keep step with each other)
   e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
   if (e.lkT > 0) e.lkT -= dt;
   if (e.iq) iqTick(e, dt);
@@ -340,8 +346,8 @@ function mathStep(dt) {
     if (m.x < -6 || m.x > W + 6 || m.y < TOPY - 4 || m.y > H) { m.dead = true; continue; }
     for (const e of foes) {
       if (!e.num || e.dead || e.ey > 0) continue;
-      if (e.rings) { if (ringShot(e, m)) { m.dead = true; break; } continue; }      // plates first (ringfoes.js)
       if (e.hull && hullShot(e, m)) { m.dead = true; break; }                       // armour, or a sealed core (hullfoes.js)
+      if (e.rings) { if (ringShot(e, m)) { m.dead = true; break; } continue; }      // then the plates of its rings (ringfoes.js)
       if (!hitTest(m.x, m.y, 2, e)) continue;
       m.dead = true;
       numStruck(e, m);

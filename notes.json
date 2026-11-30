@@ -1,4 +1,7 @@
 [
+  { "v": "0.43.0",
+    "en": ["Every maths task now comes in armour: rings, inequalities, loot capsules and the equation boss are boxed in a shell of plates, and the very first numbers of a run fly in small ships too", "The task is in plain sight from the start: while the guns and the ball break the armour, you plan the order of the solution. A few plates next to it gone, and the shell bursts off", "A sealed number is no longer dimmed, only framed"],
+    "ru": ["Теперь в броне приходит каждая математическая задача: кольца, неравенства, капсулы с добычей и босс-уравнение закрыты оболочкой из плит, и самые первые числа забега тоже летят в маленьких кораблях", "Задача видна сразу: пока пушки и мяч ломают броню, продумываешь порядок решения. Выбито несколько плит рядом с ней, и оболочка разлетается", "Запечатанное число больше не затемняется, остаётся только рамка"] },
   { "v": "0.42.0",
     "en": ["Rescue puzzles: out of time is no longer the end. An ANSWER button shows the right answer with its working, then an easier puzzle is asked, and so on until you solve one or give up", "A puzzle solved after a shown answer gives one life instead of two", "The graph puzzle has its axes labelled X and Y"],
     "ru": ["Задачи спасения: если время вышло, это ещё не конец. Кнопка ОТВЕТ покажет правильный ответ с решением, затем будет задача попроще, и так пока не решишь или не сдашься", "Задача, решённая после показанного ответа, даёт одну жизнь вместо двух", "В задаче с графиком подписаны оси X и Y"] },
