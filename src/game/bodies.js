@@ -283,9 +283,10 @@ function bodyStep(b, dt) {
       const s = solids[i];
       if (s.body || s.dead || s.ghost || s.inv || s.ob == b || (s.orb && s.orb.c == b)) continue;
       if (hole && ((s.ob && s.ob.kind == 'hole') || (s.orb && s.orb.c.kind == 'hole'))) continue;      // escorts of a neighbouring hole know how to skirt this one
-      const dx = s.x - b.x, dy = s.y - b.y, rr = b.r + (s.r || min(s.hw, s.hh)) * .8 + (hole ? 2 : 0);
+      const dx = s.x - b.x, dy = s.y - b.y, rr = b.r + (s.r || min(s.hw, s.hh)) * .8 + (hole ? slingable(s) ? 5 + b.r * .8 : 2 : 0);
       if (dx * dx + dy * dy > rr * rr) continue;
       if (hole) {
+        if (slingCatch(b, s, dx, dy)) continue;                                  // a ship is not eaten at once: it is whirled round first
         for (let k = 0; k < 5; k++) part(s.x + rnd(-3, 3), s.y + rnd(-3, 3), -dx * 2 + rnd(-20, 20), -dy * 2 + rnd(-20, 20), rnd(.3, .6), '7onm', 1, 1.5, 0);
         damage(s, s.hp > 50 ? 3 : 99, null); sfx('suck', 1.5, .3);
       } else { damage(s, 2, null); sparks(s.x, s.y, 4, 'vuts', 50, .3); }
