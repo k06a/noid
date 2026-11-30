@@ -133,7 +133,7 @@ function eqLayer(prev, ids, i = 1) {
     let n = pick(from); if (chance(.4)) n += pick(from);
     return ['+', neg ? -min(n, 12) : min(n, 12)];
   }
-  if (k == '*') { let m = pick(divs); if (i > 2 && chance(.3)) { const d = pick(divs); if (m * d <= 12) m *= d; } return ['*', m]; }
+  if (k == '*') return ['*', pick(divs)];             // a factor is always one prime: exactly what one divider takes off
   return ['~'];
 }
 // a whole expression, depth layers deep: tails and factors alternate, so it nests. The innermost layers are the
