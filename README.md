@@ -188,6 +188,10 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
   artifacts, coins, math guns, puzzle level, best score and name (renamed from the hangar). Only pilots that exist
   are listed; deleting one asks first. A save made before this existed simply is the first pilot (its storage keys
   never move).
+- **Updates keep your progress.** A save is never reset by a new version: every build reads older saves field by
+  field and carries along what it does not know. A run in flight is kept too: each wave starts from a checkpoint in
+  the save, so UPDATE NOW in the pause menu (or any reload) comes back to the same round and wave with the score,
+  lives, hull, weapon and perks; the title shows a waiting run on its save (`► ROUND 4-2`). QUIT ends the run.
 - **Inequalities.** Later still comes a number behind a shield, with a condition written on it: `x > 20`,
   `0 < x < 8`, `5 < x ≤ 9`. It cannot be zeroed. The math guns only move its number, and while the number is inside
   the band the shield stands open and the ordinary guns, the ball and blasts hurt it like any invader; outside,
@@ -268,6 +272,7 @@ npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
 node tools/slottest.mjs     # save slots: an old save is the first pilot; new game, rename, switch and delete never touch another one (needs npm run dev)
+node tools/runtest.mjs      # progress across updates: an old save loses nothing, a run in flight comes back after a reload (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself

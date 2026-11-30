@@ -58,18 +58,22 @@ const ART_OF = { rate: ['OF HASTE', 'ТЕМПА'], dmg: ['OF POWER', 'МОЩИ']
 const ART_ICON = { rate: 'i_arc', dmg: 'i_fire', rad: 'i_smart', hull: 'i_shield', luck: 'i_x2', brl: 'i_pulse' };
 const ART_CAP = 27;
 
-// the profile in the active save slot; read again whenever the slot changes
+// the profile in the active save slot; read again whenever the slot changes.
+// A save outlives the build that wrote it, in both directions: every field this build knows is read with a default
+// and put right in place (never reset), and whatever it does not know (a field of a newer build, met when a cached
+// older page loads) is carried along untouched instead of being dropped at the next write.
 let meta;
 function loadMeta() {
-  const m = store.get('meta', null) || {};
+  const m0 = store.get('meta', null), m = m0 && typeof m0 == 'object' && !Array.isArray(m0) ? m0 : {};
   let arts = Array.isArray(m.arts) ? m.arts : [];
   if (Array.isArray(m.eq)) {      // saves from before v0.33 fitted artifacts ship by ship: what the current ship wore goes first, the rest by rarity
     const worn = (Array.isArray(m.eq[m.ship | 0]) ? m.eq[m.ship | 0] : []).filter(v => v), at = a => { const i = worn.indexOf(a.id); return i < 0 ? 99 : i; };
     arts = arts.slice().sort((a, b) => at(a) - at(b) || b.r - a.r || a.id - b.id);
   }
-  meta = { ship: m.ship | 0, arts, nid: m.nid || 1, cleared: m.cleared | 0,
+  meta = { ...m, ship: m.ship | 0, arts, nid: m.nid || 1, cleared: m.cleared | 0,
     mg: Array.isArray(m.mg) ? m.mg : ['d2'], mag: m.mag && typeof m.mag == 'object' ? m.mag : {}, coins: m.coins | 0, zeroed: m.zeroed | 0, ringSeen: m.ringSeen | 0, lk: m.lk | 0, hullSeen: m.hullSeen | 0, sk: skLoad(m.sk, m),
     pz: { s: +(m.pz && m.pz.s) || 0, a: m.pz && m.pz.a && typeof m.pz.a == 'object' ? m.pz.a : {}, h: m.pz && Array.isArray(m.pz.h) ? m.pz.h : [], n: m.pz && m.pz.n | 0, ok: m.pz && m.pz.ok | 0 } };      // rescue puzzles: skill, per-kind correction, recent kinds, asked, solved
+  delete meta.eq;
   if (!m.sk && meta.zeroed) skSeen();                 // a pilot from before the skill model has met these kinds already
 }
 loadMeta();

@@ -201,6 +201,7 @@ function startRound(offer) {
 }
 function nextWave() {
   waveN++; waveT = 0; clearT = 0;
+  runSave(1);                                 // every wave starts from a checkpoint (run.js)
   bgWarpT = 0;
   if (waveN > WAVES_PER_ROUND) {
     waveState = 2;
@@ -266,5 +267,6 @@ function directorStep(dt) {
 // the boss module calls this when its death animation is over
 function roundCleared() {
   if (P.dead) return;
+  runSave(0, roundN + 1);                     // the round is won: from here a reload lands on the next sector choice
   setScreen(SCR.loot ? 'loot' : 'clear');      // capsules first, then the summary
 }

@@ -30,7 +30,7 @@ function frame(t) {
   scrT += dt;
   fxUpdate(dt);
   bgUpdate(dt);
-  if ((updCheckT -= dt) <= 0) { updCheckT = 180; if (scrName != 'play' && scrName != 'fp') checkUpdate(); }      // look for a new build every few minutes, never mid-fight
+  if ((updCheckT -= dt) <= 0) { updCheckT = 180; if (scrName != 'fp' && (scrName != 'play' || paused)) checkUpdate(); }      // look for a new build every few minutes, never mid-fight (a paused run may ask: it survives the update)
   MIR = false;
   g.setTransform(HR, 0, 0, HR, 0, 0);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -128,7 +128,7 @@ function slotInfo(s) {
   const m = store.get('meta', null, s), b = store.get('best', null, s), n = store.get('name', null, s);
   if (m === null && b === null && n === null) return null;
   const o = m && typeof m == 'object' ? m : {};
-  return { ship: o.ship | 0, cleared: o.cleared | 0, coins: o.coins | 0, best: b | 0, name: n ? ('' + n).slice(0, 8) : '' };
+  return { ship: o.ship | 0, cleared: o.cleared | 0, coins: o.coins | 0, best: b | 0, name: n ? ('' + n).slice(0, 8) : '', run: typeof runPeek == 'function' ? runPeek(s) : null };
 }
 // make a slot the active one; the profile in memory always follows the slot
 function slotUse(s) { slot = s; store.set('slot', s); if (typeof loadMeta == 'function') loadMeta(); }
@@ -167,7 +167,8 @@ function slotCard(s, q, x, y, w, on) {
   if (on) { g.fillStyle = col; g.fillRect(x + 2, y + 2, 2, h - 4); }
   fit(w - 46 - 44); text(q.name || T('pilot') + ' ' + (s + 1), x + 46, y + 3, col);
   if (q.best) text(q.best, x + w - 5, y + 3, K.n, 2);
-  fit(w - 46 - 34); text(T('round') + ' ' + q.cleared, x + 46, y + 12, on ? K.v : K.u);
+  const r = q.run;                    // a run in flight waits in this save: where it stands, instead of the rounds cleared
+  fit(w - 46 - 34); text(r ? '► ' + T('round') + ' ' + r.rn + (r.st ? '-' + (r.wn > 3 ? '☠' : r.wn) : '') : T('round') + ' ' + q.cleared, x + 46, y + 12, r ? K.n : on ? K.v : K.u);
   text(q.coins + ' ¤', x + w - 5, y + 12, K.o, 2);
 }
 // NEW GAME: the same card with a plus where the ship would be, and one pip per save the device can hold
@@ -187,6 +188,7 @@ function delCell(x, y) {
 let wantStart = false, ttl = null;
 SCR.title = {
   enter() {
+    if (typeof runEnd == 'function') runEnd();      // back at the title from a run: that run is over
     wantStart = false; bgWarpT = 0; if (!nebCv) bgNebula(7); if (typeof musicMode == 'function') musicMode('menu');
     ttl = { del: -1, msg: 0, ui: null };
     if (!slotInfo(slot)) { let n = 0; while (n < SLOTS && !slotInfo(n)) n++; if (n < SLOTS) slotUse(n); }      // never sit on a slot that is gone while another one holds a profile
@@ -217,7 +219,8 @@ SCR.title = {
     const hi = store.get('best', 0);
     if (hi && sy > 60) textS(T('best') + ' ' + hi, W / 2, UI.M, K.n, 1);
     const ready = __have() >= 2;
-    if (wantStart && ready) { wantStart = false; setScreen('hangar'); return; }
+    if (wantStart && ready) { wantStart = false; if (!runResume()) setScreen('hangar'); return; }      // a save with a run in flight flies on, any other opens the hangar
+    if (!wantStart && !modal && ready && info[slot] && info[slot].run && info[slot].run.go) wantStart = true;      // the page was reloaded for an update in the middle of a run: straight back in
     const kb = !inp.touch, go = () => { wantStart = true; sfx('select'); inp.tap = null; };
     const fresh = () => { if (freeSlot >= 0) { slotNew(freeSlot); go(); } else { ttl.msg = 2.2; sfx('bad', 1.3, .5); } };
     const loading = () => T('loading') + '.'.repeat(1 + floor(t * 3) % 3);
@@ -286,7 +289,10 @@ function checkUpdate() {
   }).catch(() => { });
 }
 // reload past every cache: a new query string makes it a new address
-function doUpdate() { location.replace(location.pathname + '?v=' + encodeURIComponent(update.version) + '&t=' + Date.now()); }
+function doUpdate() {
+  if (typeof runTouch == 'function' && runTouch(1)) store.set('seenVer', update.version);      // a run in flight comes back by itself, and its pilot has just read these notes
+  location.replace(location.pathname + '?v=' + encodeURIComponent(update.version) + '&t=' + Date.now());
+}
 function showNotes(upd, back) {
   const seen = store.get('seenVer', VERSION);
   setScreen('notes', { upd, back, list: upd ? update.notes : NOTES.filter((n, i) => i == 0 || semver(n.v) > semver(seen) || i < 4) });
