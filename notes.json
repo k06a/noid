@@ -1,5 +1,5 @@
 [
-  { "v": "0.44.0",
+  { "v": "0.45.0",
     "en": ["Eight new power-ups fall out of enemies, each with its own pictogram: a spare life, a purse of coins, double damage, a phase shift (enemy fire passes through the ship), fast reload with full magazines for the maths guns, a heavy ball, a star for the special weapon and a pulse that silences enemy guns", "Boss capsules are sealed: all of them look alike and none shows its rarity. Touch one and it starts as common, then climbs tier by tier with a pause at each: higher, or does it open here? Tapping again shortens the pause", "When a round is over, every power-up still on the field flies to the ship and is collected by itself"],
     "ru": ["Из врагов выпадает восемь новых усилителей, у каждого своя пиктограмма: запасная жизнь, кошель монет, двойной урон, призрак (вражеский огонь проходит сквозь корабль), быстрая перезарядка с полными магазинами для математических пушек, тяжёлый шар, звезда для спецоружия и импульс, после которого враги не стреляют", "Капсулы босса запечатаны: все выглядят одинаково, редкость не видна. Коснись, и капсула начинает с обычной, а потом поднимается ступень за ступенью с паузой на каждой: выше или откроется здесь? Повторное касание сокращает паузу", "Когда раунд окончен, все усилители, что ещё остались на поле, сами летят к кораблю и собираются"] },
   { "v": "0.43.0",
