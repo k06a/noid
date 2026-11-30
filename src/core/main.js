@@ -395,7 +395,7 @@ function langDraw() {
 function dim2(a) { g.globalAlpha = a; g.fillStyle = K['0']; g.fillRect(0, 0, W, H); g.globalAlpha = 1; gg.globalCompositeOperation = 'source-over'; gg.globalAlpha = a; gg.fillStyle = '#000'; gg.fillRect(0, 0, W, H); gg.globalAlpha = 1; gg.globalCompositeOperation = 'lighter'; }      // the glow of what is underneath dims with it
 
 // debug / test hook (kept tiny on purpose)
-window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; }, get lang() { return LID; }, set lang(id) { setLang(id, 1); }, langs: LANGS, langOpen, get slots() { return { slot, used: [...Array(SLOTS)].map((_, s) => !!slotInfo(s)), del: ttl ? ttl.del : -1, ui: ttl && ttl.ui }; } };
+window.NOID = { get screen() { return scrName; }, get size() { return [W, H]; }, get lang() { return LID; }, set lang(id) { setLang(id, 1); }, langs: LANGS, langOpen, warpPt: (x, y) => { const p = warpPt(x, y); return [p.x, p.y]; }, warp(o) { fxs.pin = o ? JSON.stringify(o) : 0; }, get slots() { return { slot, used: [...Array(SLOTS)].map((_, s) => !!slotInfo(s)), del: ttl ? ttl.del : -1, ui: ttl && ttl.ui }; } };
 
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updCheckT = min(updCheckT, 2); });
