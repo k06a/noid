@@ -267,6 +267,7 @@ function directorStep(dt) {
 // the boss module calls this when its death animation is over
 function roundCleared() {
   if (P.dead) return;
+  dropsHaul();
   runSave(0, roundN + 1);                     // the round is won: from here a reload lands on the next sector choice
   setScreen(SCR.loot ? 'loot' : 'clear');      // capsules first, then the summary
 }

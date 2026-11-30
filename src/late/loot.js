@@ -1,4 +1,7 @@
 // ---------- boss loot: space capsules of nine rarities, opened by hand ----------
+// A capsule is sealed and says nothing about what it is: all of them look alike until touched. Opened, it shows
+// itself as the lowest tier and then climbs, one tier at a time, with a pause at each in which it may go higher
+// or split open. How far it goes was settled when it was rolled; the climb is how the player finds out.
 // common < rare < epic < legendary < mythic < cosmic < secret < divine < singular.
 // Every tier has its own capsule, its own restless aura, and a finale on top of everything the
 // tiers below it do: opening one runs a crescendo through all the lower bursts up to its own.
@@ -30,6 +33,9 @@ stuvvv stuvvv
 // crimson-and-gold, deep violet, black-and-lime, white-and-gold, void-and-white-hot at the top
 ['at bu fv', 'ad be ff', 'a5 b6 f7', 'am bn fo', 'sg th ui vj an bo f7', 's2 t3 u4 v5 ai bj f7', 'sw t1 u2 v3 ap br f7', 'su tv u7 v7 am bn fo', 'sw tw u1 v2 an b7 f7']
   .forEach((m, i) => recolor('cap' + i, 'capsule', m));
+recolor('capQ', 'capsule', 'ts ut vu a2 b4 f6');      // sealed: dull steel, the same for every tier
+const CAP_CHARGE = .5;                                // every capsule rattles this long before it shows anything
+const capWait = step => .5 + step * .07;              // the pause at a tier: will it go higher? Longer every time
 
 const AMMO_IDS = ['arrow', 'rocket', 'swarm', 'cluster', 'rico', 'laser', 'plasma', 'arc', 'rail'];
 function lootAmmo(lvl) {
@@ -168,6 +174,7 @@ function capOpen(c) {
   const w = pickReward(c.r), suffix = w[3]() || '';
   c.w = w; c.sfx = suffix;
   c.st = 3; c.t = 0;
+  sparks(c.x, c.y, 12 + c.r * 4, RAR[c.r].ramp, 80, .5); ringFx(c.x, c.y, 4, 90 + c.r * 20, .35, K[RAR[c.r].k], 1); sfx('clear', 1.2, .6);
   const last = caps.every(q => q == c || q.st == 3);
   if (chance(ART_ODDS[c.r]) || (last && !caps.some(q => q.art))) { c.art = genArtifact(c.r); c.kept = addArtifact(c.art); if (!c.kept) score += 500 * (c.r + 1); }
   popup(c.x, c.y - 30, Lp(RAR[c.r].n), rarCol(c.r), 1);
@@ -233,14 +240,16 @@ SCR.loot = {
       c.x = W / 2 + (c.i - (n - 1) / 2) * gap; c.y = cy + sin(timeNow * 2 + c.ph) * 2;
       if (c.st == 0) {
         // tap it (or press a key for the next one) — one at a time, so each gets its moment
-        if (!busy && scrT > .5 && (tapped(c.x - gap / 2, c.y - 28, gap, 64) || inp.enter || inp.num == c.i + 1)) { c.st = 1; c.t = 0; busy = true; inp.enter = false; inp.num = 0; c.order = caps.filter(q => q.st).length; sfx('charge', 1.4 - c.r * .08, .6); }
+        if (!busy && scrT > .5 && (tapped(c.x - gap / 2, c.y - 28, gap, 64) || inp.enter || inp.num == c.i + 1)) { c.st = 1; c.t = 0; busy = true; inp.enter = false; inp.num = 0; c.order = caps.filter(q => q.st).length; sfx('charge', 1.2, .6); }
       } else if (c.st == 1) {
-        if (c.t > (c.r >= 8 ? 1.6 : c.r >= 5 ? 1.1 : .55)) { c.st = 2; c.t = 0; c.step = -1; if (c.r >= 5) sfx('suck', .5); }
+        if (c.t > CAP_CHARGE) { c.st = 2; c.t = 0; c.step = 0; capBurst(c, 0); sfx('charge', 1, .5); }
       } else if (c.st == 2) {
-        if (c.t > .2 || c.step < 0) {
-          c.t = 0; c.step++;
-          capBurst(c, c.step);
-          if (c.step >= c.r) capOpen(c);
+        const w = capWait(c.step);
+        if (tapped(c.x - gap / 2, c.y - 28, gap, 64)) c.t = max(c.t, w - .12);      // an impatient finger shortens the wait, never the outcome
+        if (c.t > w) {
+          c.t = 0;
+          if (c.step < c.r) { c.step++; capBurst(c, c.step); sfx('charge', 1 + c.step * .09, .5); }      // it goes higher
+          else capOpen(c);
         }
       }
     }
@@ -271,33 +280,36 @@ SCR.loot = {
       }
     }
     for (const c of caps) {
-      const x = round(c.x), y = round(c.y), tier = c.st == 2 ? max(0, c.step) : c.r;
+      // shown: the tier the capsule wears right now. -1 while sealed, the rung it stands on during the climb, its own once open
+      const x = round(c.x), y = round(c.y), shown = c.st == 2 ? c.step : c.st == 3 ? c.r : -1;
       // capsules are drawn at double size: they are what this screen is about
       const cap = (name, f, ox, oy, r0, rows, dy) => { const sp = SP[name]; g.drawImage(ATLAS, sp.x + f * sp.w, sp.y + r0, sp.w, rows, round(x + ox) - sp.w, y + oy + dy, sp.w * 2, rows * 2); };
-      if (c.st != 2) capAura(c, x, y, c.r, c.st == 3);
-      if (c.st < 2) {
-        const j = c.st ? c.t * 7 : 0, name = 'cap' + c.r, f = c.st ? 1 : floor(timeNow * 3 + c.i) % 2;      // st 1: rattling harder and harder
+      if (shown >= 0) capAura(c, x, y, shown, c.st == 3);
+      if (c.st < 3) {
+        // touched, it rattles; at every rung it rattles again, harder the longer it holds out
+        const k = c.st ? min(1, c.t / (c.st == 2 ? capWait(c.step) : CAP_CHARGE)) : 0, j = c.st == 1 ? k * 3.5 : k * k * (2.5 + shown * .5);
+        const name = shown < 0 ? 'capQ' : 'cap' + shown, f = c.st ? 1 : floor(timeNow * 3 + c.i) % 2;
         const jx = rnd(-j, j) * .4, jy = round(rnd(-j, j) * .25);
-        if (c.r == 6 && floor(timeNow * 10 + c.i * 3) % 5 == 0) {                         // secret: the picture tears
+        if (shown == 6 && floor(timeNow * 10 + c.i * 3) % 5 == 0) {                       // secret: the picture tears
           g.globalAlpha = .5; cap('cap4', f, -2, 0, 0, 20, -20); cap('cap1', f, 2, 0, 0, 20, -20); g.globalAlpha = 1;
           for (let s = 0; s < 4; s++) cap(name, f, rndi(-3, 3), 0, s * 5, 5, -20 + s * 10);
         } else cap(name, f, jx, jy, 0, 20, -20);
-        if (c.r == 5) { g.fillStyle = rarCol(5); g.fillRect(x - 9, y - 7, 19, 1); g.fillRect(x - 9, y + 4, 19, 1); }      // cosmic: the band runs through the spectrum
+        if (shown == 5) { g.fillStyle = rarCol(5); g.fillRect(x - 9, y - 7, 19, 1); g.fillRect(x - 9, y + 4, 19, 1); }      // cosmic: the band runs through the spectrum
+        if (shown < 0) textS('?', x + jx + 1, y + jy - 7, K[c.st || floor(timeNow * 2 + c.i) % 2 ? '7' : 'u'], 1, 2);
         if (c.st) {
-          glow(x, y, 12 + c.t * 16, K[RAR[c.r].k], .4);
-          if (c.r >= 5) { circ(x, y, 30 - min(28, c.t * 26), rarCol(c.r)); if (c.t > .1) fxs.lens.push({ x: c.x, y: c.y, r: min(c.r >= 8 ? 16 : 10, c.t * 10), s: 1.8 }); }      // the upper tiers cave in first
-          if (c.r >= 8) { bgWarpT = min(1, c.t); fxs.fov = max(fxs.fov, min(.9, c.t * .6)); }
+          glow(x, y, 12 + k * 10, shown < 0 ? K['7'] : K[RAR[shown].k], .4);
+          if (shown >= 5) { circ(x, y, 30 - 28 * k, rarCol(shown)); if (k > .1) fxs.lens.push({ x: c.x, y: c.y, r: min(shown >= 8 ? 16 : 10, k * 10), s: 1.8 }); }      // the upper tiers cave in before the next step
         }
+        if (c.st == 2) text(Lp(RAR[shown].n), x, y + 25, rarCol(shown), 1);            // the rung it is on, said out loud
       } else {
         // split open: the halves drift apart, light of its rarity in the gap
-        const gapY = c.st == 3 ? min(12, 3 + round(c.t * 24)) : 2 + min(8, tier * 1.3 | 0);
-        const col = c.st == 3 ? rarCol(c.r) : K[RAR[tier].k];
+        const gapY = min(12, 3 + round(c.t * 24)), col = rarCol(c.r);
         g.fillStyle = col; g.fillRect(x - 8, y - gapY, 17, gapY * 2);
         g.fillStyle = K['7']; g.fillRect(x - 5, y - gapY + 1, 11, max(1, gapY * 2 - 2));
-        cap('cap' + tier, 0, 0, 0, 0, 10, -20 - gapY);
-        cap('cap' + tier, 0, 0, 0, 10, 10, gapY);
-        glow(x, y, 15 + tier * 2, K[RAR[tier].g], .6);
-        if (c.st == 3 && c.r >= 3 && chance(.3)) part(x + rnd(-6, 6), y, rnd(-14, 14), rnd(-55, -15), rnd(.4, .9), RAR[c.r].ramp, 1, 0, .5);
+        cap('cap' + c.r, 0, 0, 0, 0, 10, -20 - gapY);
+        cap('cap' + c.r, 0, 0, 0, 10, 10, gapY);
+        glow(x, y, 15 + c.r * 2, K[RAR[c.r].g], .6);
+        if (c.r >= 3 && chance(.3)) part(x + rnd(-6, 6), y, rnd(-14, 14), rnd(-55, -15), rnd(.4, .9), RAR[c.r].ramp, 1, 0, .5);
       }
     }
     fxDraw();

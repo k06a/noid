@@ -105,6 +105,11 @@ function drawPowerColumn(by) {
   row('fire', fire, 'm', 'i_fire');
   row('x2', P.x2, 'n', null, '×' + P.smul);
   row('slow', P.slow, 'e', 'i_slow');
+  row('pow', P.pow, 'i', 'i_power');
+  row('ghost', P.ghost, 'f', 'i_ghost');
+  row('reload', P.reload, 'r', 'i_reload');
+  row('heavy', P.heavy, 'n', 'i_heavy');
+  row('emp', P.emp, 'e', 'i_emp');
   row('shield', P.shield, 'a', 'i_shield', P.shield > 1 ? '' + P.shield : '');
   row('curse', max(P.shrink, P.fast, P.jam), '6', 'i_skull');
 }

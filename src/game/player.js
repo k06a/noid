@@ -1,16 +1,16 @@
 // ---------- the ship (paddle) and the balls ----------
-const P = { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 };
+const P = { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0, pow: 0, ghost: 0, reload: 0, heavy: 0, emp: 0 };
 let godMode = false, windX = 0;
 
 // what boss capsules have given this run: multipliers and switches that outlive rounds
 const newPerks = () => ({ rate: 1, wide: 1, drones: 0, score: 1, balls: 0, guard: 0, bdmg: 0, fire: 0, wl: 0, dmg: 1, revive: 0, dodge: 0, pull: 0, caps: 0, plong: 1, regen: 0, horizon: 0 });
-const dmgK = () => P.st.dmg * P.perk.dmg;      // everything the ship throws is scaled by this
+const dmgK = () => P.st.dmg * P.perk.dmg * (P.pow > 0 ? 2 : 1);      // everything the ship throws is scaled by this
 P.perk = newPerks();
 P.st = { rate: 1, dmg: 1, rad: 1, luck: 1, wide: 1, hull: 100, brl: 1 };      // from the ship and its artifacts, see hangar.js
 P.ship = 0;
 function resetPlayer() {
   P.perk = newPerks();
-  Object.assign(P, { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0 });
+  Object.assign(P, { x: W / 2, y: H - 40, w: 28, vx: 0, vy: 0, hp: 100, max: 100, wpn: null, cd: 0, inv: 0, wide: 0, magnet: 0, shield: 0, slow: 0, x2: 0, jam: 0, shrink: 0, fast: 0, squash: 0, muz: 0, dead: false, beam: null, serving: false, barrels: 1, bmul: 1, bmulT: 0, rmul: 1, rmulT: 0, smul: 1, wk: 1, droneT: 0, pow: 0, ghost: 0, reload: 0, heavy: 0, emp: 0 });
   P.saves = 0;                                // rescue puzzles solved this run: each one makes the next harder
   P.perk.revive = START_LIVES - 1;            // spare lives: losing the hull costs one and brings the ship back whole
   const st = P.st = loadoutStats();
@@ -38,7 +38,7 @@ function paddleFrame(dt) {
 const PWR_SLOW = 3;
 function paddleStep(dt) {
   for (const k of ['inv', 'jam', 'shrink', 'fast', 'squash', 'muz']) if (P[k] > 0) P[k] = max(0, P[k] - dt);
-  for (const k of ['wide', 'magnet', 'slow', 'x2', 'bmulT', 'rmulT', 'droneT']) if (P[k] > 0) P[k] = max(0, P[k] - dt / (PWR_SLOW * P.perk.plong));
+  for (const k of ['wide', 'magnet', 'slow', 'x2', 'bmulT', 'rmulT', 'droneT', 'pow', 'ghost', 'reload', 'heavy', 'emp']) if (P[k] > 0) P[k] = max(0, P[k] - dt / (PWR_SLOW * P.perk.plong));
   if (P.perk.regen && !P.dead) P.hp = min(P.max, P.hp + P.perk.regen * dt);
   const tw = 28 * pow(wideK(), .5) * D.pad * P.st.wide * P.perk.wide * (P.wide > 0 ? P.wk : 1) * (P.shrink > 0 ? .62 : 1);
   P.w += (tw - P.w) * min(1, dt * 8);
@@ -185,7 +185,7 @@ function ballStep(b, dt) {
     if (b.fire > 0 && !s.inv && !s.shd && !(s.sh > 0)) {      // fireball burns straight through what it kills
       damage(s, 3, b); b.idle = 0;
       if (s.dead) continue;
-    } else if (damage(s, (b.boost > 0 ? 2 : 1) + P.perk.bdmg, b)) b.idle = 0;
+    } else if (damage(s, (b.boost > 0 ? 2 : 1) + P.perk.bdmg + (P.heavy > 0 ? 1 : 0), b)) b.idle = 0;
     b.x += nx * pen; b.y += ny * pen;
     const dn = b.vx * nx + b.vy * ny;
     if (dn < 0) { b.vx -= 2 * dn * nx; b.vy -= 2 * dn * ny; }
@@ -236,6 +236,7 @@ function drawBalls() {
     for (let i = 0; i < tr.length; i += 2) { g.fillStyle = K[ramp[i >> 1]]; g.fillRect(round(tr[i]) - (i > 9 ? 1 : 0), round(tr[i + 1]) - (i > 9 ? 1 : 0), i > 9 ? 2 : 1, i > 9 ? 2 : 1); }
     spr(f ? 'ballF' : 'ball', b.x, b.y);
     glow(b.x, b.y, f || b.boost > 0 ? 5 : 3, f ? K.m : b.boost > 0 ? K.e : K.a, .7);
+    if (P.heavy > 0) circ(b.x, b.y, 4, K[floor(timeNow * 8) % 2 ? 'n' : 'o']);      // heavy ball: a ring of weight round it
   }
 }
 
@@ -250,6 +251,7 @@ function drawPaddle() {
   }
   if (P.dead) return;
   if (P.inv > 0 && floor(timeNow * 30) % 2) return;
+  if (P.ghost > 0) { if (P.ghost < 1 && floor(timeNow * 8) % 2) return; g.globalAlpha = .45; }      // phased out: enemy fire goes straight through
   const sx = P.ship || '', hw = max(7, round(P.w / 2)), sq = P.squash > 0 ? 1 : 0, c = SP['padCap' + sx], m = SP['padM' + sx], ty = y - 3 + sq;
   g.drawImage(ATLAS, m.x, m.y, 1, 7, x - hw + 6, ty, 2 * hw - 12, 7);
   g.drawImage(ATLAS, c.x, c.y, 6, 7, x - hw, ty, 6, 7);
@@ -268,6 +270,7 @@ function drawPaddle() {
   g.fillRect(x - hw + 2, ty + 7, 2, 1 + fl); g.fillRect(x + hw - 4, ty + 7, 2, 1 + fl);
   glowRect(x - hw + 2, ty, 2 * hw - 4, 1, P.magnet > 0 ? K.r : K.b, .7);
   glow(x - hw + 3, ty + 8, 2, K.m, .5); glow(x + hw - 3, ty + 8, 2, K.m, .5);
+  g.globalAlpha = 1;
 }
 
 function hurtPlayer(d, x) {

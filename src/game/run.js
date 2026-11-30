@@ -17,7 +17,9 @@ const RUN_V = 1;
 const RUN_UP = [];                 // RUN_UP[v](c): turns a checkpoint of layout v into layout v + 1
 let runCk = null;                  // the checkpoint of the run being flown, as it is in storage
 
-const runP = () => ({ hp: P.hp, max: P.max, shield: P.shield, barrels: P.barrels, saves: P.saves, perk: { ...P.perk }, wpn: P.wpn && { id: P.wpn.id, lvl: P.wpn.lvl, ammo: P.wpn.ammo, max: P.wpn.max }, st: { ...P.st } });
+// timed boosts and their multipliers, each with the most it may be: they come back as they were when the wave began
+const RUN_TM = { wide: 40, wk: 2.3, magnet: 16, slow: 7, x2: 40, smul: 8, bmul: 10, bmulT: 30, rmul: 8, rmulT: 30, droneT: 45, pow: 24, ghost: 15, reload: 24, heavy: 30, emp: 12 };
+const runP = () => ({ tm: Object.fromEntries(Object.keys(RUN_TM).map(k => [k, P[k]])), hp: P.hp, max: P.max, shield: P.shield, barrels: P.barrels, saves: P.saves, perk: { ...P.perk }, wpn: P.wpn && { id: P.wpn.id, lvl: P.wpn.lvl, ammo: P.wpn.ammo, max: P.wpn.max }, st: { ...P.st } });
 function runSave(st, rn = roundN) {
   runCk = { v: RUN_V, ver: VERSION, st, rn, wn: st ? waveN : 0, score, kills, runT, mc: maxCombo, dm: dropMeter, da: dropAt, P: runP() };
   if (st) Object.assign(runCk, { sec: sector, ua: usedArch.slice(), rs: { ...roundStats }, sk: skRound && { ...skRound } });
@@ -49,6 +51,8 @@ function runPlayer(q) {
   for (const k in P.st) P.st[k] = runNum(st[k], P.st[k], 0, 1e6);
   P.max = runNum(q.max, P.max, 1, 1e6); P.hp = runNum(q.hp, P.max, 1, P.max);
   P.shield = runNum(q.shield, 0, 0, 3) | 0; P.barrels = runNum(q.barrels, P.barrels, 1, MAX_PERM_BARRELS) | 0; P.saves = runNum(q.saves, 0, 0, 1e3) | 0;
+  const tm = q.tm && typeof q.tm == 'object' ? q.tm : {};                        // a checkpoint from before v0.45 has none: nothing is running
+  for (const k in RUN_TM) P[k] = runNum(tm[k], P[k], k == 'wk' || k.endsWith('mul') ? 1 : 0, RUN_TM[k]);
   const w = q.wpn;
   if (w && WPN[w.id] && w.ammo > 0) P.wpn = { id: w.id, lvl: runNum(w.lvl, 1, 1, 3) | 0, ammo: +w.ammo, max: max(+w.ammo, +w.max || 0) };
 }
