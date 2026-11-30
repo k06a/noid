@@ -139,7 +139,7 @@ function bombBlast(e, onShip) {
   if (onShip && abs(e.x - P.x) < P.w / 2 + 13 && abs(e.y - padY()) < 16) hurtPlayer(16, e.x);
 }
 
-// ---- gravity assist: a hole whirls a ship round itself before it eats it, and a glancing catch is thrown clear ----
+// ---- gravity assist: a hole never gets to eat a ship: it whirls it round itself and loses it, thrown clear along the tangent ----
 const SLING_NO = { weaver: 1, spinner: 1, num: 1 };      // their flight is a function of time, there is nothing to throw
 const slingable = e => e.T == FOE_T && !SLING_NO[e.k] && e.hp <= 50;
 // h: the hole, e: whatever it touched, dx/dy: from the hole to it. True = the hole has it in hand, no bite this time.
@@ -147,9 +147,7 @@ function slingCatch(h, e, dx, dy) {
   if (!slingable(e)) return false;
   if (e.st >= 7 || e.gcd > 0) return true;                  // already in the whirl, or just thrown and still flying clear
   const d = hypot(dx, dy) || 1, sp = hypot(h.vx, h.vy), cr = dx * h.vy - dy * h.vx;
-  // impact parameter of the pass: head-on ends in the hole, a graze ends in a slingshot (a slow hole leaves it to chance)
-  const b = sp > 2 ? abs(cr) / (d * sp) + rnd(-.25, .25) : rnd(.1, 1);
-  e.gf = b > .45; e.gw = sp > 2 && cr ? -sign(cr) : rsign();
+  e.gw = sp > 2 && cr ? -sign(cr) : rsign();               // it winds the way the pass was going
   e.gb = e.st == 3 ? 3 : e.form ? 2 : 5;                    // where it goes if it gets away: its own flight, its slot, or roaming
   e.st = 7; e.gh = h; e.ga = atan2(dy, dx); e.gR = d; e.gq = 0; e.gN = rnd(1.3, 2.1) * TAU;
   e.ob = null; e.aim = 0; e.beam = 0;
@@ -160,17 +158,13 @@ function slingStep(e, dt) {
   const h = e.gh, gone = h.dead || h.leaving, p = min(1, e.gq / e.gN), w = 4 + 14 * p * p;
   e.ga += w * e.gw * dt; e.gq += w * dt;
   const ca = cos(e.ga), sa = sin(e.ga), tx = -sa * e.gw, ty = ca * e.gw;
-  if (p >= 1 && !e.gf && !gone) e.gR -= dt * 34;            // the last turn goes inwards
-  else e.gR += (h.r * 1.8 + max(e.hw, e.hh) + 5 - e.gR) * min(1, dt * 2.5);
+  e.gR += (h.r * 1.8 + max(e.hw, e.hh) + 5 - e.gR) * min(1, dt * 2.5);
   e.x = h.x + ca * e.gR; e.y = h.y + sa * e.gR;
   if (chance(dt * 50)) part(e.x, e.y, -tx * 20 + rnd(-8, 8), -ty * 20 + rnd(-8, 8), rnd(.25, .5), '7onm', 1, 0, 0);
-  if (gone || (p >= 1 && e.gf && ty < .35)) {               // let go on the far side: thrown along the tangent, never straight at the ship
+  if (gone || (p >= 1 && ty < .35)) {               // let go on the far side: thrown along the tangent, never straight at the ship
     const v = gone ? 90 : clamp(e.gR * w, 170, 250);
     e.vx = tx * v + (h.vx || 0); e.vy = ty * v + (h.vy || 0); e.st = 8; e.gcd = 2.5; e.gh = null;
     ringFx(e.x, e.y, 3, 50, .22, K.n); sparks(e.x, e.y, 6, '7onm', 60, .35); sfx('launch', 1.5, .5);
-  } else if (e.gR < h.r * .6) {
-    for (let i = 0; i < 5; i++) part(e.x + rnd(-3, 3), e.y + rnd(-3, 3), -ca * 20 + rnd(-20, 20), -sa * 20 + rnd(-20, 20), rnd(.3, .6), '7onm', 1, 1.5, 0);
-    e.sh = 0; damage(e, 99, null);
   }
 }
 function flungStep(e, dt) {
