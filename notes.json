@@ -1,4 +1,7 @@
 [
+  { "v": "0.41.0",
+    "en": ["Every maths enemy now wears its reward as a row of coins. Solve it in the fewest shots and the row stays whole; every extra or refused shot knocks a coin off, down to the last one", "The coins that are left fly to the new coin counter in the top right corner"],
+    "ru": ["Каждый математический враг теперь носит свою награду рядом монеток. Решишь за наименьшее число выстрелов, ряд останется целым; каждый лишний или отвергнутый выстрел сбивает монетку, кроме последней", "Оставшиеся монетки летят в новый счётчик монет в правом верхнем углу"] },
   { "v": "0.40.1",
     "en": ["A black hole no longer eats ships at all: every ship it catches is whirled round and thrown clear, so the hole only scatters the pack and you still have to shoot it down"],
     "ru": ["Чёрная дыра больше совсем не съедает корабли: каждый захваченный раскручивается и вырывается, так что дыра только разбрасывает строй, а сбивать его всё равно тебе"] },
