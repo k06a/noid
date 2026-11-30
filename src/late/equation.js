@@ -173,7 +173,9 @@ EK.eq = { s: 'eGrunt', hp: 1, sc: 0, hw: 30, hh: 16, drop: 0, ramp: '7onba9', fr
 // The answers stay small. Hearts only come out of the boss, and only while lives are short or now and then.
 function eqLoot(big) {
   if (big && (P.perk.revive < 2 || (P.perk.revive < 5 && chance(.3)))) return { id: 'life', fam: null, x: P.perk.revive < 1 ? 2 : 1 };
-  const id = pickDrop(), u = DROPS[id];
+  let id = pickDrop();
+  if (id == 'life') id = 'repair';                   // an ordinary drop may be a heart now; in an equation hearts stay the boss's own
+  const u = DROPS[id];
   if (u.c == 'g') return { id, fam: u.k, x: u.n };
   return { id, fam: null, x: big ? rndi(1, 3) : chance(.3) ? 2 : 1 };
 }

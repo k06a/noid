@@ -202,9 +202,10 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
   is only ever introduced alone, as the theme.
 - **Endless rounds.** Three generated waves, then one of six bosses. Before each round pick 1 of 3 sectors —
   Assault, Fortress or Anomaly — from a catalogue of 360 difficulties (35 modifiers × 5 tiers, combined).
-- **Loot.** Every boss leaves three space capsules to open by hand, in nine rarities — common, rare, epic,
-  legendary, mythic, cosmic, secret, divine, singular. Each tier has its own capsule and aura and a wilder opening
-  than the one below: from a pop of sparks to lightning, a pillar of fire, prismatic waves, reality glitching,
+- **Loot.** Every boss leaves three sealed space capsules to open by hand, in nine rarities — common, rare, epic,
+  legendary, mythic, cosmic, secret, divine, singular. Sealed, they all look alike: a touch shows the capsule as
+  common, then it climbs tier by tier with a pause at each (higher, or does it open here?). Each tier has its own
+  capsule and aura and a wilder burst than the one below: from a pop of sparks to lightning, a pillar of fire, prismatic waves, reality glitching,
   light from above and, at the top, the sky caving in and banging. Inside: upgrades for the rest of the run
   (revives, a ghost ship, self-healing hull, an event horizon that swallows bullets…) and artifacts.
 - **Hangar: one screen before every run.** Twelve ships in a strip across the top; a ship is a container with its own

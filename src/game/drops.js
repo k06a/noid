@@ -10,6 +10,10 @@ const DROPS = {
   multi: { c: 'u', w: 11 }, wide: { c: 'u', w: 8 }, magnet: { c: 'u', w: 4 }, fire: { c: 'u', w: 6 },
   shield: { c: 'u', w: 7 }, repair: { c: 'u', w: 6 }, slow: { c: 'u', w: 4 }, x2: { c: 'u', w: 6 },
   smart: { c: 'u', w: 4 }, drone: { c: 'u', w: 5 },
+  // life: a spare life. coin: a purse. power: damage x2. ghost: enemy fire passes through. reload: maths guns full and
+  // reloading faster. heavy: the ball hits harder. star: the special weapon goes up a level. emp: enemy guns fall silent.
+  life: { c: 'u', w: 1 }, coin: { c: 'u', w: 5 }, power: { c: 'u', w: 5 }, ghost: { c: 'u', w: 3 },
+  reload: { c: 'u', w: 5 }, heavy: { c: 'u', w: 4 }, star: { c: 'u', w: 4 }, emp: { c: 'u', w: 4 },
   shrink: { c: 'c', w: 1 }, fast: { c: 'c', w: 1 }, drain: { c: 'c', w: 1 }, jam: { c: 'c', w: 1 },
 };
 const MAX_PERM_BARRELS = 10, MAX_BMUL = 10, MAX_RMUL = 8, MAX_SMUL = 8, GUN_COL = { bx: '6', bp: 'b', rx: 'j' };
@@ -49,6 +53,9 @@ function pickDrop() {
     let w = d.w;
     if (id == 'repair') w *= P.hp < 50 ? 3 : P.hp > 90 ? .3 : 1;
     if (id == 'multi' && balls.length > 5) w *= .2;
+    if (id == 'life') w *= P.perk.revive < 2 ? 2 : P.perk.revive < 5 ? .7 : 0;      // rare, and rarer still while lives are plenty
+    if (id == 'star' && !P.wpn) w *= .4;
+    if (!w) continue;
     if (d.k == 'bp' && P.barrels >= MAX_PERM_BARRELS) continue;
     if (drops.some(o => o.id == id)) w *= .15;
     pool.push([id, w]); tot += w;
@@ -70,9 +77,16 @@ function spawnDrop(x, y, id) {
   sfx('spawn');
 }
 function dropsStep(dt) {
-  const py = padY();
+  const py = padY(), haul = waveState == 4 && !P.dead;
   for (const d of drops) {
     d.t += dt;
+    if (haul && DROPS[d.id].c != 'c') {              // the round is over: whatever is still out there flies to the ship by itself
+      const dx = P.x - d.x, dy = py - d.y, q = hypot(dx, dy) || 1, v = d.hv = min(460, (d.hv || 140) + 900 * dt);
+      if (q < 7 + v * dt) { d.dead = true; collect(d); continue; }
+      d.x += dx / q * v * dt; d.y += dy / q * v * dt;
+      if (chance(dt * 30)) part(d.x, d.y, rnd(-8, 8), rnd(-8, 8), .25, '7fb9', 1, 0, 0);
+      continue;
+    }
     grav(d.x, d.y);
     d.vx += GX * dt * .5; d.vy += (GY * .5 + 70) * dt;
     if (P.perk.pull && !P.dead) { const dx = P.x - d.x, dy = py - d.y, q = hypot(dx, dy) || 1; if (q < 130) { d.vx += dx / q * 260 * dt; d.vy += dy / q * 200 * dt; } }
@@ -85,6 +99,8 @@ function dropsStep(dt) {
     if (d.y > H - 20 || d.t > 25) d.dead = true;
   }
 }
+// nothing is left behind when the round ends: the stragglers are taken aboard as they are
+function dropsHaul() { for (const d of drops) if (!d.dead && DROPS[d.id].c != 'c') { d.dead = true; collect(d); } }
 function collect(d) {
   const id = d.id, cat = DROPS[id].c, y = padY() - 14;
   ringFx(P.x, padY(), 4, 80, .25, K[cat == 'w' || cat == 'g' ? 'n' : cat == 'u' ? 'b' : '6']);
@@ -116,6 +132,13 @@ function collect(d) {
     else P.hp = max(1, P.hp - 12);
     return;
   }
+  if (id == 'life') { P.perk.revive++; popup(P.x, y, '+1 ♥', K.i, 1); sfx('wpn', 1.4); ringFx(P.x, padY(), 4, 90, .3, K.i, 1); return; }
+  if (id == 'coin') { const n = coinPurse(); meta.coins += n; saveMeta(); payBlink = .3; popup(P.x, y, '+' + n + ' ¤', K.o); sfx('pick', 1.6); return; }
+  if (id == 'star') {                                // the special weapon one star up and full; with none aboard, a new one
+    giveWeapon(P.wpn ? P.wpn.id : pick(DROP_IDS.filter(k => DROPS[k].c == 'w')));
+    popup(P.x, y, T('w_' + P.wpn.id) + ' ' + '★'.repeat(P.wpn.lvl), K.n); sfx('wpn', 1.2);
+    return;
+  }
   popup(P.x, y, T('b_' + id), K.b); sfx('pick');
   if (id == 'multi') splitBalls();
   else if (id == 'wide') { P.wk = min(2.3, (P.wide > 0 ? P.wk : 1) * 1.4); P.wide = min(40, P.wide + 18); }
@@ -127,7 +150,17 @@ function collect(d) {
   else if (id == 'x2') { P.smul = min(MAX_SMUL, (P.x2 > 0 ? P.smul : 1) * 2); P.x2 = min(40, P.x2 + 16); popup(P.x, y - 9, '×' + P.smul, K.n); }
   else if (id == 'drone') P.droneT = min(45, P.droneT + 20);
   else if (id == 'smart') smartBomb();
+  else if (id == 'power') P.pow = min(24, P.pow + 8);
+  else if (id == 'ghost') P.ghost = min(15, P.ghost + 5);
+  else if (id == 'heavy') P.heavy = min(30, P.heavy + 10);
+  else if (id == 'reload') { for (const s of mguns) { s.ammo = s.cap; s.rt = 0; } P.reload = min(24, P.reload + 8); ringFx(P.x, padY(), 6, 110, .3, K.r, 1); }
+  else if (id == 'emp') {
+    for (const e of eshots) { e.dead = true; part(e.x, e.y, 0, -30, .3, '7fed', 1); }
+    P.emp = min(12, P.emp + 4);
+    ringFx(P.x, padY(), 6, 300, .6, K.e, 1); flash(.25, [.6, .85, 1]); sfx('zap', .6);
+  }
 }
+const coinPurse = () => min(12, 3 + roundN);        // what a purse holds: a little more each round
 // shockwave: one ring of force across the whole field
 function smartBomb() {
   const x = P.x, y = padY();

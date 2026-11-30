@@ -266,5 +266,6 @@ function directorStep(dt) {
 // the boss module calls this when its death animation is over
 function roundCleared() {
   if (P.dead) return;
+  dropsHaul();
   setScreen(SCR.loot ? 'loot' : 'clear');      // capsules first, then the summary
 }

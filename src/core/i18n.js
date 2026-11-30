@@ -115,6 +115,7 @@ const STR = {
   // bonuses
   b_multi: ['MULTIBALL', 'МУЛЬТИШАР'], b_wide: ['WIDE', 'ШИРЕ'], b_magnet: ['MAGNET', 'МАГНИТ'], b_fire: ['FIREBALL', 'ОГНЕШАР'], b_shield: ['BARRIER', 'БАРЬЕР'],
   b_smart: ['SHOCKWAVE', 'УДАРНАЯ ВОЛНА'], b_drone: ['WINGMEN', 'ВЕДОМЫЕ'], stolen: ['STOLEN!', 'УКРАЛ!'],
+  b_power: ['DAMAGE ×2', 'УРОН ×2'], b_ghost: ['PHASE SHIFT', 'ПРИЗРАК'], b_reload: ['FAST RELOAD', 'БЫСТРАЯ ПЕРЕЗАРЯДКА'], b_heavy: ['HEAVY BALL', 'ТЯЖЁЛЫЙ ШАР'], b_emp: ['ENEMY GUNS OFF', 'ВРАГИ НЕ СТРЕЛЯЮТ'],
   b_repair: ['REPAIR', 'РЕМОНТ'], b_slow: ['TIME WARP', 'ЗАМЕДЛЕНИЕ'], b_x2: ['SCORE ×2', 'ОЧКИ ×2'],
   c_shrink: ['SHRINK!', 'СЖАТИЕ!'], c_fast: ['OVERDRIVE!', 'РАЗГОН!'], c_drain: ['LEAK!', 'УТЕЧКА!'], c_jam: ['JAMMED!', 'ЗАКЛИНИЛО!'],
   // bosses

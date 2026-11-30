@@ -26,7 +26,7 @@ const HORIZON_R = 24;        // 'event horizon' perk: enemy bullets this close t
 
 // enemy bullet. k: 0 pellet, 1 reflected, 2 plasma, 3 heavy
 function eshot(x, y, vx, vy, k = 0) {
-  if (eshots.length > 140) return;
+  if (eshots.length > 140 || P.emp > 0) return;      // EMP: every enemy gun is silent
   eshots.push({ x, y, vx, vy, k, r: k == 3 ? 3 : 1.5, dmg: [8, 6, 10, 14][k], life: 9, t: 0, dead: false, v0: hypot(vx, vy) });
 }
 function aimShot(x, y, spd, spread, k = 0) {
@@ -272,7 +272,7 @@ function foeStep(e, dt) {
     }
   }
   // the ship can fly up into the pack now: ramming hurts both sides
-  if (!P.dead && P.inv <= 0 && !e.ghost && !e.K.noreq && (e.st == 0 || e.st == 4 || e.st == 5 || e.st == 2) && abs(e.x - P.x) < P.w / 2 + e.hw && abs(e.y - py) < 4 + e.hh) {
+  if (!P.dead && P.inv <= 0 && P.ghost <= 0 && !e.ghost && !e.K.noreq && (e.st == 0 || e.st == 4 || e.st == 5 || e.st == 2) && abs(e.x - P.x) < P.w / 2 + e.hw && abs(e.y - py) < 4 + e.hh) {
     hurtPlayer(10, e.x); damage(e, 3, P);
     if (e.dead) return;
   }
@@ -321,7 +321,7 @@ function eshotsStep(dt) {
     if ((s.life -= dt) <= 0 || s.x < -4 || s.x > W + 4 || s.y < TOPY - 8 || s.y > lossY() + 6) { s.dead = true; continue; }
     if (P.perk.horizon && !P.dead && (s.x - P.x) ** 2 + (s.y - py) ** 2 < HORIZON_R * HORIZON_R) { s.dead = true; part(s.x, s.y, (P.x - s.x) * 4, (py - s.y) * 4, .2, '765', 1); continue; }
     if (!P.dead && !s.pass && abs(s.x - P.x) < P.w / 2 + s.r && abs(s.y - py) < 3.5 + s.r) {
-      if (P.perk.dodge && chance(P.perk.dodge)) { s.pass = true; part(s.x, s.y, 0, -20, .3, '7fe', 1); continue; }      // ghost ship: it went straight through
+      if (P.ghost > 0 || P.perk.dodge && chance(P.perk.dodge)) { s.pass = true; part(s.x, s.y, 0, -20, .3, '7fe', 1); continue; }      // ghost ship: it went straight through
       s.dead = true; hurtPlayer(s.dmg, s.x); continue;
     }
     for (let i = 0; i < bodies.length; i++) {

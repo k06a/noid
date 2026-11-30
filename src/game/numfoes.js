@@ -330,7 +330,7 @@ function mathPress(i) {
   P.muz = .07; sfx('shot', 1.6 + MG.indexOf(q) * .08);
 }
 function mathStep(dt) {
-  mgTick(mguns, dt);
+  mgTick(mguns, dt * (P.reload > 0 ? 2.5 : 1));
   for (const m of mshots) {
     m.t += dt;
     if ((m.life -= dt) <= 0) { m.dead = true; continue; }
