@@ -330,5 +330,8 @@
  "FRACTIONS": "分数",
  "ACCURACY": "准确率",
  "STEPS / FEWEST": "步数 / 最少",
- "MATHS LEVEL": "数学等级"
+ "MATHS LEVEL": "数学等级",
+ "ANSWER": "答案",
+ "EASIER ONE": "简单一点",
+ "GIVE UP": "放弃"
 }

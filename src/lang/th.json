@@ -329,5 +329,8 @@
  "FRACTIONS": "เศษส่วน",
  "ACCURACY": "ความแม่นยำ",
  "STEPS / FEWEST": "จำนวนก้าว / น้อยสุด",
- "MATHS LEVEL": "ระดับคณิต"
+ "MATHS LEVEL": "ระดับคณิต",
+ "ANSWER": "คำตอบ",
+ "EASIER ONE": "ง่ายกว่านี้",
+ "GIVE UP": "ยอมแพ้"
 }

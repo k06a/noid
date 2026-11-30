@@ -330,5 +330,8 @@
  "FRACTIONS": "분수",
  "ACCURACY": "정확도",
  "STEPS / FEWEST": "횟수 / 최소",
- "MATHS LEVEL": "수학 레벨"
+ "MATHS LEVEL": "수학 레벨",
+ "ANSWER": "정답",
+ "EASIER ONE": "더 쉽게",
+ "GIVE UP": "포기"
 }

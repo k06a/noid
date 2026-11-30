@@ -329,5 +329,8 @@
  "FRACTIONS": "ДРОБИ",
  "ACCURACY": "ТОЧНІСТЬ",
  "STEPS / FEWEST": "КРОКИ / МІНІМУМ",
- "MATHS LEVEL": "РІВЕНЬ ЗАДАЧ"
+ "MATHS LEVEL": "РІВЕНЬ ЗАДАЧ",
+ "ANSWER": "ВІДПОВІДЬ",
+ "EASIER ONE": "ПРОСТІШЕ",
+ "GIVE UP": "ЗДАТИСЯ"
 }
