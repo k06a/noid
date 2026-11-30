@@ -278,7 +278,7 @@ function drawEq(e) {
     if (p > 0 && p < .6) for (const sd of [-1, 1]) if (chance(.5)) part(x + sd * (fw + off), y - up, sd * rnd(10, 40), rnd(10, 50), .3, '7' + EQ_COL[q.gk], 1);
   }
 }
-const EQ_T = { kill() { }, draw: drawEq };
+const EQ_T = { kill() { }, draw(e) { drawEq(e); payDraw(e); } };
 
 // pieces of a frame fly off along its outline
 function eqBurst(e, k, x = e.x + e.eq.lay.lx, w = e.eq.lay.iw + 3 * e.eq.L.length, h = e.hh) {
@@ -330,9 +330,9 @@ function eqStruck(e, m) {
 const eqPay = q => q.fam ? [q.fam + q.x] : Array(q.x).fill(q.prize);
 // the last layer is gone: the loot stands alone, equal to its number, and drops out of the very spot it sat in
 function eqFree(e) {
-  const q = e.eq, before = MG.filter(mgOpen).length, coins = q.boss ? 2 + 2 * q.depth : 1 + q.depth, ax = e.x + q.lay.ax;
+  const q = e.eq, before = MG.filter(mgOpen).length, coins = payNow(e), ax = e.x + q.lay.ax;
   meta.zeroed = (meta.zeroed | 0) + 1; meta.coins += coins; saveMeta();
-  skDone(q.sk);
+  skDone(q.sk); payFly(e, coins);
   popup(e.x, e.y - e.hh - 12, q.atom + ' = ' + eqNum(q.R) + '   +' + coins + ' ¤', K.o, q.boss ? 1 : 0);
   for (const u of MG.filter(mgOpen).slice(before)) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   if (q.boss) return q.boss.free(ax);

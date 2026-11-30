@@ -117,15 +117,16 @@ const IQ_T = {
     ringFx(e.x, e.y, 3, 90, .3, K.r, 1);
     if (!src) return;
     // a solved task: it pays coins and counts towards new guns like a zeroed number
-    const before = MG.filter(mgOpen).length, coins = max(1, round(sqrt(abs(e.v0) + 24) / 1.4));
+    const before = MG.filter(mgOpen).length, coins = payNow(e);
     meta.zeroed = (meta.zeroed | 0) + 1; meta.coins += coins;
     const got = MG.filter(mgOpen).slice(before);
     saveMeta();
+    payFly(e, coins);
     popup(e.x, e.y - 22, '+' + coins + ' ¤', K.o);
     for (const u of got) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   },
   hurt() { sfx('ehit'); },
-  draw: drawIneq,
+  draw(e) { drawIneq(e); payDraw(e); },
 };
 // The picture, top to bottom: the condition as written; the number on a plate between two shield halves shaped
 // like the signs < and > (shut tight, or thrown apart and green while the number is inside); and a number line

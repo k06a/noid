@@ -65,7 +65,8 @@ SCR.play = {
   update(dt) { if (!paused && !pzUp()) worldStep(dt); },
   draw(dt) {
     drawWorld();
-    mirOn(); drawHud(); mirOff();
+    mirOn(); drawHud(); payHud(); mirOff();
+    payFxDraw();
     popsDraw();
     drawBanner(paused ? 0 : dt);
     if (!paused && !P.dead && balls.length && balls.every(b => b.stuck) && floor(timeNow * 2.5) % 2) textS(T(inp.touch ? 'launch' : 'launchKb'), W / 2, padY() - 24, K.o, 1);
