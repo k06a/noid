@@ -144,7 +144,8 @@ const SLING_NO = { weaver: 1, spinner: 1, num: 1 };      // their flight is a fu
 const slingable = e => e.T == FOE_T && !SLING_NO[e.k] && e.hp <= 50;
 // h: the hole, e: whatever it touched, dx/dy: from the hole to it. True = the hole has it in hand, no bite this time.
 function slingCatch(h, e, dx, dy) {
-  if (!slingable(e)) return false;
+  if (e.T != FOE_T) return false;
+  if (!slingable(e)) return true;                           // those that cannot be thrown simply pass through unharmed
   if (e.st >= 7 || e.gcd > 0) return true;                  // already in the whirl, or just thrown and still flying clear
   const d = hypot(dx, dy) || 1, sp = hypot(h.vx, h.vy), cr = dx * h.vy - dy * h.vx;
   e.gw = sp > 2 && cr ? -sign(cr) : rsign();               // it winds the way the pass was going
