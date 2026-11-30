@@ -234,6 +234,7 @@ function eqFrame(x, y, w, h, c, thick) {
   }
 }
 function drawEq(e) {
+  if (e.hull) hullDraw(e);
   const q = e.eq, L = q.L, n = L.length, lay = q.lay, sc = lay.sc, big = !!q.boss, jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : 0;
   const cx = round(e.x) + jx, x = cx + lay.lx, y = round(e.y), pul = .5 + .5 * sin(e.t * 5), top = n - 1, blink = floor(e.t * 8) % 2;
   const lc = (i, dim) => L[i].v && blink ? K.i : K[(dim ? EQ_DIM : EQ_COL)[eqKind(L[i])]];
@@ -343,20 +344,22 @@ function eqFree(e) {
 }
 
 // ---- loot capsules among the number enemies: one layer at first, optional, gone when the wave is over ----
-function eqSpawn(depth = clamp(1 + floor(skOf('eq').s / 3), 1, 3), loot, L) {
+function eqSpawn(depth = clamp(1 + floor(skOf('eq').s / 3), 1, 3), loot, L, bare) {
   const ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();
   const e = mkNum(0, W / 2, fieldY(.3 + .3 * random()));
   e.T = EQ_T; e.noreq = true;
   eqState(e, depth, ids, null, loot, L);
   if (!e.eq.L.length) { e.dead = true; return null; }
   e.amp = rnd(8, max(9, W / 2 - e.hw - 6));
+  // it comes boxed in armour like every other task; nothing in it crumbles until the shell is off (hullfoes.js)
+  if (!bare && hullWanted()) mkHull(e, max(4, round(hullBudget() * .5)), undefined, false, { hw: e.hw + 2, hh: e.hh + 1 });
   return e;
 }
 // called for every new wave: not in the very first one, and not every time
 function eqWave() { if (!(roundN == 1 && waveN == 1) && chance(.5)) eqSpawn(); }
 
 // ---- 5: the boss ----
-function bossEquation(loot0, L0) {
+function bossEquation(loot0, L0, bare) {
   const ids = mguns.length ? mguns.map(s => s.q.id) : mgLoadout();
   // it starts plain and only later reaches three or four brackets: 2 layers at first, one more for every two levels of skill with equations
   const depth = clamp(2 + floor(skOf('eq').s / 2), 2, 6);
@@ -366,6 +369,7 @@ function bossEquation(loot0, L0) {
     grow: roundN > 5 ? 1 : 0, gt: 18 };
   const q = eqState(e, depth, ids, b, loot0, L0), L = q.L;
   b.hp = b.max = max(1, eqCost(L, ids));
+  if (!bare && hullWanted()) mkHull(e, 6, undefined, false, { hw: e.hw + 2, hh: e.hh + 1 });      // the boss wears a shell too
   showBanner(b.name, T('eqHint'), K.n, 2.2);
   b.free = ax => {                                   // the loot flies from its place in the formula to the ship
     b.hp = 0;
@@ -386,7 +390,7 @@ function bossEquation(loot0, L0) {
     e.x = b.x; e.y = b.y; e.ey = b.intro ? 1 : 0;
     if (e.nope > 0) e.nope -= dt;
     if (e.ok > 0) e.ok -= dt;
-    if (!b.intro) eqStep(e, dt);
+    if (e.hull) hullStep(e, dt); else if (!b.intro) eqStep(e, dt);
     const n = L.length;
     if (n) { b.hp = max(1, eqCost(L, ids)); b.max = max(b.max, b.hp); }
     if (b.intro || !n) return;
@@ -397,7 +401,7 @@ function bossEquation(loot0, L0) {
         const l = L.length < EQ_DEEP && eqLayer(L[L.length - 1][0], ids, 2);
         if (l && eqShot(L, { op: l[0] == '+' ? '+' : '×', n: l[0] == '~' ? -1 : l[1] }, q.R)) { eqLay(e); popup(e.x, e.y - e.hh - 12, T('eqWrap'), K[EQ_COL[eqKind(l)]], 1); ringFx(e.x, e.y, e.hw + 20, -70, .3, K[EQ_COL[eqKind(l)]], 1); sfx('charge', 1.2, .6); }
       }
-    } else if (b.grow > 0 && (b.gt -= dt) <= 0) { b.grow--; b.gt = 18; q.warn = 1.3; sfx('warn', 1.5, .4); }
+    } else if (b.grow > 0 && !e.hull && (b.gt -= dt) <= 0) { b.grow--; b.gt = 18; q.warn = 1.3; sfx('warn', 1.5, .4); }
     if ((b.at -= dt) <= 0) {
       const a = b.seq++ % 3, by = e.y + e.hh + 22;
       if (a == 0) {

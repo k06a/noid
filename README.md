@@ -180,7 +180,9 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
   genes rolled from a seed (wing reach and sweep, nose, tail, prongs) and is mirrored; the belly under the core is
   always closed at the start. A scout has four parts in round 1, a late hull up to 26. Linked numbers each get a
   slimmer ship of their own, and the link carries a round past armour: open one core and what lands on it lands on
-  the whole group. Station hull, windows and
+  the whole group. Every other task wears armour too: rings, inequalities, loot capsules and the equation boss
+  come boxed in a shell of plates. The task shows through from the start, so the order of the solution can be
+  planned while the guns and the ball work; break a few plates next to it and the whole shell bursts off. Station hull, windows and
   armour also take more hits now; trusses and solar panels stay brittle.
 - **Saves.** Up to five pilots on one device, listed on the title screen under NEW GAME: each has their own hangar,
   artifacts, coins, math guns, puzzle level, best score and name (renamed from the hangar). Only pilots that exist
