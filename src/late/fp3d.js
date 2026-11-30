@@ -1043,7 +1043,7 @@ function fpStick() {
 }
 addEventListener('pointerdown', e => {
   if (scrName != 'fp' || pzOn()) return;
-  const p = toLogical(e);
+  const p = toLogical(e), q = toLogical(e, 1);      // p picks the button drawn under the finger, q is the finger itself (the stick)
   if (e.pointerType == 'mouse') {
     F3.mouse = true;
     if (e.button == 2) { fpNextWeapon(1); return; }
@@ -1055,14 +1055,14 @@ addEventListener('pointerdown', e => {
   let role = 'stick';
   for (const k in B) if (hypot(p.x - B[k].x, p.y - B[k].y) < B[k].r + 4) role = k;
   if (role == 'wpn') { fpNextWeapon(1); role = 'ui'; }
-  fpTouch.set(e.pointerId, { role, sx: p.x, sy: p.y, x: p.x, y: p.y });
+  fpTouch.set(e.pointerId, { role, sx: q.x, sy: q.y, x: q.x, y: q.y });
 });
 addEventListener('pointermove', e => {
   if (scrName != 'fp') return;
   if (e.pointerType == 'mouse') { F3.mouse = true; if (F3.locked) { F3.mdx += e.movementX || 0; F3.mdy += e.movementY || 0; } return; }
   const t = fpTouch.get(e.pointerId);
   if (!t) return;
-  const p = toLogical(e);
+  const p = toLogical(e, 1);
   t.x = p.x; t.y = p.y;
 });
 const fpUp = e => fpTouch.delete(e.pointerId);

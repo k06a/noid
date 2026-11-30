@@ -20,6 +20,31 @@ function fxUpdate(dt) {
   for (const s of fxs.sh) { s.r += s.s * dt; s.a -= dt * 1.5; }
   fxs.sh = fxs.sh.filter(s => s.a > 0);
 }
+// The last pass bends the picture on its way to the screen: at screen point (x, y) it shows the scene point this returns.
+// A finger is taken through the same bend (see input.js), so it presses what is drawn under it, on any screen that
+// comes up over a bent world. This is the path of `p` in FF below, line for line: change them together.
+function warpPt(x, y) {
+  if (!PFX.ok) return { x, y };                      // no WebGL: the picture is shown as drawn
+  x = fxs.zx + (x - fxs.zx) * (1 - fxs.zm); y = fxs.zy + (y - fxs.zy) * (1 - fxs.zm);
+  if (fxs.fov > .002) {
+    const cx = W * .5, cy = (H - 14) * .5, fx = (x - cx) / cx, fy = (y - cy) / ((H - 38) * .5);
+    const w = clamp(1 - fx * fx, 0, 1) * clamp(1 - fy * fy, 0, 1) * fxs.fov;
+    x += (x - cx) * .34 * w; y += (y - cy) * .34 * w;
+    x += fxs.turn * w * (cy - y) * .22;
+    y += fxs.turn * w * (x - cx) * .11;
+  }
+  for (let i = 0; i < 4 && i < fxs.lens.length; i++) {
+    const l = fxs.lens[i]; if (!(l.r > 0)) continue;
+    const dx = x - l.x - fxs.sx, dy = y - l.y - fxs.sy, r = hypot(dx, dy) + 1e-4;
+    const k = min(l.s * l.r * l.r * l.r / (r * r) * (1 - smooth(clamp((r - l.r * 3) / (l.r * 3), 0, 1))), r * 2.5);
+    x -= dx / r * k; y -= dy / r * k;
+  }
+  for (const s of fxs.sh) if (s.a > 0) {
+    const dx = x - s.x, dy = y - s.y, r = hypot(dx, dy) + 1e-4, w = r - s.r, k = s.a * 7 * exp(-w * w / 45);
+    x -= dx / r * k; y -= dy / r * k;
+  }
+  return { x, y };
+}
 
 const PFX = (() => {
   let gl = null, ctx2 = null, pB, pF, tS, tG, tA, tB, fA, fB, fbH = 0, fbW = 0;
@@ -120,6 +145,7 @@ gl_FragColor=vec4(c,1.);}`;
 
   const L = new Float32Array(16), Q = new Float32Array(24);
   function present() {
+    if (fxs.pin) Object.assign(fxs, JSON.parse(fxs.pin));      // a test holds the bend still (NOID.warp)
     if (!gl) {
       if (!ctx2) return;
       ctx2.imageSmoothingEnabled = false;

@@ -22,9 +22,13 @@ const ptrs = new Map();
 let fireBtns = [];   // [{x,y,r}] set by the HUD while playing
 let mathBtns = [];   // [{x,y,w,h,i}] the math-gun buttons: a press fires that gun at once
 
-function toLogical(e) {
-  const r = cv.getBoundingClientRect();
-  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+// Where a pointer is, in logical pixels. The picture is bent on its way to the screen (speed view, black holes,
+// shockwaves, zoom), so by default the point is taken through the same bend: it is the place in the drawn scene
+// that shows under the finger, and that is what hit tests want. `flat` gives the place on the glass itself:
+// steering and scrolling go by how far the finger travelled, and must not twitch when the picture does.
+function toLogical(e, flat) {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  return flat ? { x, y } : warpPt(x, y);
 }
 function onFireBtn(p) {
   for (const b of fireBtns) { const dx = p.x - b.x, dy = p.y - b.y; if (dx * dx + dy * dy < b.r * b.r) return true; }
@@ -32,29 +36,35 @@ function onFireBtn(p) {
 }
 addEventListener('pointerdown', e => {
   audioUnlock();
-  const p = toLogical(e), m = e.pointerType == 'mouse';
-  if (!m) inp.touch = true; else { inp.mx = p.x; inp.my = p.y; }
+  const p = toLogical(e), q = toLogical(e, 1), m = e.pointerType == 'mouse';      // p: what is pressed, q: where the finger is
+  if (!m) inp.touch = true; else { inp.mx = q.x; inp.my = q.y; }
   const mb = mathBtns.find(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
   if (mb) mathPress(mb.i);
   const btn = !mb && onFireBtn(p);
-  ptrs.set(e.pointerId, { x: p.x, y: p.y, x0: p.x, y0: p.y, t: performance.now(), mv: 0, m, btn, mb: !!mb, fire: mb ? false : m ? e.button == 0 : btn });
+  ptrs.set(e.pointerId, { x: p.x, y: p.y, fx: q.x, fy: q.y, x0: p.x, y0: p.y, fx0: q.x, fy0: q.y, t: performance.now(), mv: 0, m, btn, mb: !!mb, fire: mb ? false : m ? e.button == 0 : btn });
   inp.any = true; inp.down = { x: p.x, y: p.y, id: e.pointerId };
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
 addEventListener('pointermove', e => {
-  const p = toLogical(e), r = ptrs.get(e.pointerId);
-  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { inp.sy += p.y - r.y; inp.sx += p.x - r.x; if (r.mb) crossDrag(r, p); r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; } return; }
+  const p = toLogical(e, 1), r = ptrs.get(e.pointerId);
+  if (e.pointerType == 'mouse') { inp.mx = p.x; inp.my = p.y; if (r) { inp.sy += p.y - r.fy; inp.sx += p.x - r.fx; if (r.mb) crossDrag(r, p); ptrMoved(r, p); } return; }
   if (!r) return;
-  if (r.mb) { crossDrag(r, p); r.mv += abs(p.x - r.x) + abs(p.y - r.y); r.x = p.x; r.y = p.y; return; }      // a finger on the cross never steers
-  inp.dx += (p.x - r.x) * SENS; inp.dy += (p.y - r.y) * SENS; inp.sy += p.y - r.y; inp.sx += p.x - r.x;
+  if (r.mb) { crossDrag(r, p); ptrMoved(r, p); return; }      // a finger on the cross never steers
+  inp.dx += (p.x - r.fx) * SENS; inp.dy += (p.y - r.fy) * SENS; inp.sy += p.y - r.fy; inp.sx += p.x - r.fx;
   inp.mx = null;
-  r.mv += abs(p.x - r.x) + abs(p.y - r.y);
-  r.x = p.x; r.y = p.y;
+  ptrMoved(r, p);
 }, { passive: false });
+// a held pointer went to p (on the glass): r.fx, r.fy follow the finger, r.x, r.y what is drawn under it
+function ptrMoved(r, p) {
+  r.mv += abs(p.x - r.fx) + abs(p.y - r.fy);
+  r.fx = p.x; r.fy = p.y;
+  const w = warpPt(p.x, p.y);
+  r.x = w.x; r.y = w.y;
+}
 // a press on the math-gun cross that travels turns into dragging the cross itself
 function crossDrag(r, p) {
-  if (!r.drag && hypot(p.x - r.x0, p.y - r.y0) > MATH_GRAB) r.drag = true;
-  if (r.drag) mathDrag(p.x - r.x, p.y - r.y);
+  if (!r.drag && hypot(p.x - r.fx0, p.y - r.fy0) > MATH_GRAB) r.drag = true;
+  if (r.drag) mathDrag(p.x - r.fx, p.y - r.fy);
 }
 function pointerUp(e) {
   audioUnlock();
