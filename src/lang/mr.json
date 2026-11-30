@@ -330,5 +330,8 @@
  "FRACTIONS": "अपूर्णांक",
  "ACCURACY": "अचूकता",
  "STEPS / FEWEST": "पावले / किमान",
- "MATHS LEVEL": "गणित पातळी"
+ "MATHS LEVEL": "गणित पातळी",
+ "ANSWER": "उत्तर",
+ "EASIER ONE": "आणखी सोपे",
+ "GIVE UP": "हार माना"
 }

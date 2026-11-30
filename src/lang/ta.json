@@ -330,5 +330,8 @@
  "FRACTIONS": "பின்னங்கள்",
  "ACCURACY": "துல்லியம்",
  "STEPS / FEWEST": "படிகள் / குறைந்தபட்சம்",
- "MATHS LEVEL": "கணித நிலை"
+ "MATHS LEVEL": "கணித நிலை",
+ "ANSWER": "விடை",
+ "EASIER ONE": "எளிதானது",
+ "GIVE UP": "விட்டுவிடு"
 }

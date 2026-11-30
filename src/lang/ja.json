@@ -330,5 +330,8 @@
  "FRACTIONS": "分数",
  "ACCURACY": "正確さ",
  "STEPS / FEWEST": "手数 / 最少",
- "MATHS LEVEL": "算数レベル"
+ "MATHS LEVEL": "算数レベル",
+ "ANSWER": "こたえ",
+ "EASIER ONE": "かんたんに",
+ "GIVE UP": "あきらめる"
 }

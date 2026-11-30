@@ -329,5 +329,8 @@
  "FRACTIONS": "كسور",
  "ACCURACY": "الدقة",
  "STEPS / FEWEST": "الخطوات / الأقل",
- "MATHS LEVEL": "مستوى الرياضيات"
+ "MATHS LEVEL": "مستوى الرياضيات",
+ "ANSWER": "الإجابة",
+ "EASIER ONE": "أسهل",
+ "GIVE UP": "استسلام"
 }

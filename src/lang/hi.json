@@ -330,5 +330,8 @@
  "FRACTIONS": "भिन्न",
  "ACCURACY": "सटीकता",
  "STEPS / FEWEST": "चरण / न्यूनतम",
- "MATHS LEVEL": "गणित स्तर"
+ "MATHS LEVEL": "गणित स्तर",
+ "ANSWER": "उत्तर",
+ "EASIER ONE": "और आसान",
+ "GIVE UP": "हार मानो"
 }
