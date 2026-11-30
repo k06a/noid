@@ -76,6 +76,9 @@ const t0 = Date.now();
 await ev(() => { inp.num = 1; });
 for (let i = 0; i < 200 && (await look())[0].st != 3; i++) await t.sleep(25);
 ok((await look())[0].st == 3 && Date.now() - t0 < 2500, 'a common one is quick: ' + (Date.now() - t0) + ' ms');
+// ---- 4. the checkpoint of a run keeps what is running ----
+ok(await ev(() => { P.heavy = 0; P.pow = 5; P.ghost = 3; P.emp = 2; P.bmul = 3; P.bmulT = 9; const q = JSON.parse(JSON.stringify(runP())); runPlayer(q); return P.pow == 5 && P.ghost == 3 && P.emp == 2 && P.bmul == 3 && P.bmulT == 9 && P.heavy == 0; }), 'a reload brings the timed boosts back');
+ok(await ev(() => { const q = JSON.parse(JSON.stringify(runP())); delete q.tm; runPlayer(q); return P.pow == 0 && P.bmul == 1 && P.wk == 1; }), 'an older checkpoint without them still loads');
 if (t.errors.length) fail(t.errors.join('\n'));
 console.log('captest passed');
 await t.browser.close();

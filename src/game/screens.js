@@ -141,7 +141,7 @@ function sectorCardWide(o, x, y, cw, ch, col) {
   text('×' + (1 + o.lvl * .12).toFixed(2), x + cw - 6, fy, K.n, 2);
 }
 SCR.choose = {
-  enter() { offers = offerSectors(roundN); chosen = -1; bgWarpT = .2; fxs.tint = [1, 1, 1]; if (typeof musicMode == 'function') musicMode('menu'); },
+  enter() { runSave(0); offers = offerSectors(roundN); chosen = -1; bgWarpT = .2; fxs.tint = [1, 1, 1]; if (typeof musicMode == 'function') musicMode('menu'); },
   mir: 1,
   draw() {
     bgDraw();
@@ -188,6 +188,7 @@ SCR.clear = {
     fxs.tint = [1, 1, 1]; slowMo = 1; gameSpeed = 1;
     if (score > store.get('best', 0)) store.set('best', score);
     if (roundN > meta.cleared) { meta.cleared = roundN; saveMeta(); }      // rounds cleared unlock ships
+    runSave(0, roundN + 1);
     if (typeof musicMode == 'function') musicMode('menu');
   },
   draw() {
@@ -277,6 +278,7 @@ SCR.over = {
     const best = store.get('best', 0), rank = score > 0 ? lbRank(score) : LB_MAX;
     overInfo = { best: max(best, score), isNew: score > best && score > 0, rank, hi: -1, mode: rank < LB_MAX ? 'name' : 'done', name: ('' + store.get('name', T('pilot'))).slice(0, NAME_MAX) };
     if (overInfo.isNew) store.set('best', score);
+    runDrop();                                // a lost run is not flown again
     inp.typing = overInfo.mode == 'name';
     fxs.tint = [1, 1, 1]; slowMo = 1; gameSpeed = 1;
     sfx('over');

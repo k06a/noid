@@ -49,7 +49,7 @@ function smWin() {
   sm.st = 1; sm.t = 0; sm.pay = { stars, coins, pts };
   meta.coins += coins; score += pts;
   const got = mgZeroed(sm.g.items.length);
-  saveMeta();
+  saveMeta(); runTouch();
   sfx('clear'); flash(.25, [1, 1, .8]);
   for (const u of got) { popup(W / 2, fieldY(.2), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
 }
