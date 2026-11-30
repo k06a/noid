@@ -21,6 +21,7 @@
   <a href="https://k06a.github.io/noid/build.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fk06a.github.io%2Fnoid%2Fbuild.json&query=%24.gzipKb&suffix=%20kB&label=whole%20game%2C%20gzipped&color=ffd23f&labelColor=1b1436" alt="size over the wire"></a>
   <a href="https://github.com/k06a/noid/commits/main"><img src="https://img.shields.io/github/last-commit/k06a/noid?labelColor=1b1436&color=7b4fc9" alt="last commit"></a>
   <a href="https://github.com/k06a/noid/stargazers"><img src="https://img.shields.io/github/stars/k06a/noid?style=flat&labelColor=1b1436&color=ffd23f" alt="stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5ff2d6?labelColor=1b1436" alt="MIT license"></a>
   <a href="https://github.com/k06a/noid/issues"><img src="https://img.shields.io/github/issues/k06a/noid?labelColor=1b1436&color=49b6ff" alt="issues"></a>
 </p>
 
@@ -63,6 +64,60 @@
 <p align="center">
   <img src="assets/screens/ipad-planet.png" width="330" alt="A ringed planet with a squadron in orbit, portrait iPad">
   <br><sub>iPad, portrait (834 × 1194): a ringed planet, its belt and a squadron holding orbit</sub>
+</p>
+
+## Maths, step by step
+
+Every kind of maths task in the game, solved shot by shot (the cross of buttons on the right is the math guns).
+
+<p align="center">
+  <img src="assets/screens/math/numbers.png" width="840" alt="Number enemies">
+  <br><sub><b>Number enemies.</b> Only arithmetic touches them and each must reach exactly 0: 12 ÷ 2 = 6, ÷ 3 = 2, a second ÷ 3 is refused (red cross), then -1, -1.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/linked.png" width="840" alt="Linked numbers (greatest common divisor)">
+  <br><sub><b>Linked numbers (greatest common divisor).</b> One shot lands on the whole group and a shot one member refuses is refused for all: ÷ 2 takes 12 and 18 to 6 and 9, a second ÷ 2 is stopped by the 9, ÷ 3 gives 2 and 3, then -2 and -1.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/clock.png" width="840" alt="Clocks">
+  <br><sub><b>Clocks.</b> A number on a circle of twelve, results are carried round the face: 3 - 4 + 12 = 11, then 11 + 1 - 12 = 0.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/fraction.png" width="840" alt="Fractions">
+  <br><sub><b>Fractions.</b> A shot acts on the numerator and the reduction is a step you can watch: 3/4 × 2 = 6/4, the factors come apart, 2/2 turns into 1, 3/2 is left; × 2 again and it is the whole number 3.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/rings.png" width="840" alt="Rings (least common multiple)">
+  <br><sub><b>Rings (least common multiple).</b> Rings of 3 and 4 parts turn one part per beat: a round fired on beat 8 is eaten by a plate, on beat 12 both windows face the ship and it flies in.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/armoured.png" width="840" alt="Armoured ships">
+  <br><sub><b>Armoured ships.</b> The core is sealed until ordinary fire breaks a plate next to it; then the maths rounds fly in through the hole: 12 ÷ 2 = 6, ÷ 3 = 2, - 2 = 0, and the hull falls apart.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/inequality.png" width="840" alt="Inequalities">
+  <br><sub><b>Inequalities.</b> 5 &lt; x &lt; 9 cannot be zeroed: 24 ÷ 2 = 12 is still outside and everything clinks off, ÷ 2 again is 6, the shield opens and ordinary guns finish it.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/equation.png" width="840" alt="Equations">
+  <br><sub><b>Equations.</b> Loot sealed in brackets, every shot is applied to both sides: 2(3(x+4)-2) = 38, ÷ 2, + 2, ÷ 3, - 4, and x = 3 pays out three barrels.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/smart.png" width="840" alt="Smart round">
+  <br><sub><b>Smart round.</b> The same linked numbers against a budget of shots, the shortest answer plus two; shots left over make a bigger prize.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/screens/math/puzzles.png" width="840" alt="Rescue puzzles">
+  <br><sub><b>Rescue puzzles.</b> Lose the last life and the world freezes on a picture puzzle, 42 kinds on fifteen levels; the right answer gives two lives back.</sub>
 </p>
 
 ## The game
@@ -215,12 +270,17 @@ node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bo
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
 node tools/screens.mjs     # regenerate the screenshots above
+node tools/mathshots.mjs   # regenerate the step-by-step maths strips (needs npm run dev and Pillow)
 ```
 
 Releases are git tags (`vX.Y.Z`), set by CI from the `package.json` version; every push to `main` is built and deployed to GitHub Pages by
 `.github/workflows/pages.yml`. The same workflow commits the packed build to `index.html` in the repo root, so the
 current game is always in the repo; don't edit or commit that file by hand, it is overwritten on every push. Each release gets a short entry in `notes.json` (English and Russian): the running
 game polls `build.json`, shows an **Update** button when a newer version is out, and lists those notes.
+
+## License
+
+[MIT](LICENSE) © Anton Bukov
 
 ---
 
@@ -235,6 +295,8 @@ game polls `build.json`, shows an **Update** button when a newer version is out,
 Форсаж вырывает из любого притяжения, а чёрные дыры гнут свет: кольцо Эйнштейна, растущая тень и небо, свёрнутое в диск.
 
 **Играть:** https://k06a.github.io/noid/
+
+Лицензия: [MIT](LICENSE).
 
 ## Languages
 
