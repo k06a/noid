@@ -1,4 +1,7 @@
 [
+  { "v": "0.40.1",
+    "en": ["A black hole no longer eats ships at all: every ship it catches is whirled round and thrown clear, so the hole only scatters the pack and you still have to shoot it down"],
+    "ru": ["Чёрная дыра больше совсем не съедает корабли: каждый захваченный раскручивается и вырывается, так что дыра только разбрасывает строй, а сбивать его всё равно тебе"] },
   { "v": "0.40.0",
     "en": ["Gravity assist: a black hole no longer eats a ship at once. It whirls the ship round itself, faster and faster", "A head-on catch ends inside the hole; a glancing one is thrown clear along the tangent, flies off glowing and then finds its way back"],
     "ru": ["Гравитационный манёвр: чёрная дыра больше не съедает корабль сразу. Она раскручивает его вокруг себя всё быстрее", "Лобовой захват кончается в дыре, а касательный дыра теряет: корабль срывается по касательной, улетает со светящимся следом и потом возвращается"] },
