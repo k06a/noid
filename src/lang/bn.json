@@ -330,5 +330,8 @@
  "FRACTIONS": "ভগ্নাংশ",
  "ACCURACY": "নির্ভুলতা",
  "STEPS / FEWEST": "ধাপ / ন্যূনতম",
- "MATHS LEVEL": "গণিতের স্তর"
+ "MATHS LEVEL": "গণিতের স্তর",
+ "ANSWER": "উত্তর",
+ "EASIER ONE": "আরও সহজ",
+ "GIVE UP": "হাল ছাড়ো"
 }

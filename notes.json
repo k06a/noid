@@ -1,4 +1,7 @@
 [
+  { "v": "0.42.0",
+    "en": ["Rescue puzzles: out of time is no longer the end. An ANSWER button shows the right answer with its working, then an easier puzzle is asked, and so on until you solve one or give up", "A puzzle solved after a shown answer gives one life instead of two", "The graph puzzle has its axes labelled X and Y"],
+    "ru": ["Задачи спасения: если время вышло, это ещё не конец. Кнопка ОТВЕТ покажет правильный ответ с решением, затем будет задача попроще, и так пока не решишь или не сдашься", "Задача, решённая после показанного ответа, даёт одну жизнь вместо двух", "В задаче с графиком подписаны оси X и Y"] },
   { "v": "0.41.1",
     "en": ["Equations multiply only by a prime (2, 3, 5, 7): a factor like ×4 no longer comes up, every factor is taken off by one divider"],
     "ru": ["В уравнениях множитель всегда простое число (2, 3, 5, 7): ×4 больше не встречается, каждый множитель снимается одним делителем"] },
