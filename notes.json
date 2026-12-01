@@ -1,4 +1,7 @@
 [
+  { "v": "0.46.1",
+    "en": ["A black hole no longer destroys maths enemies: a number, a clock, a fraction, rings, an inequality, an equation and the equation boss, bare or in armour, are whirled round the hole and thrown clear, then glide back to their place. The hole does not bite plates off their ships either, and a drifting planet no longer crushes a number: only arithmetic finishes a task"],
+    "ru": ["Чёрная дыра больше не уничтожает математических врагов: число, часы, дробь, кольца, неравенство, уравнение и босс-уравнение, голые или в броне, раскручиваются вокруг дыры и отбрасываются, а потом возвращаются на своё место. Дыра не откусывает и плиты их кораблей, а дрейфующая планета больше не давит число: задачу решает только арифметика"] },
   { "v": "0.46.0",
     "en": ["The update is downloaded first and offered after: when UPDATE appears, the new version is already on the device, so the tap works at once and without a connection", "The game is kept on the device after the first visit and starts with no network at all"],
     "ru": ["Обновление сначала скачивается, потом предлагается: когда появилась кнопка ОБНОВИТЬ, новая версия уже лежит на устройстве, поэтому нажатие срабатывает сразу и без связи", "Игра хранится на устройстве после первого захода и запускается совсем без сети"] },

@@ -289,7 +289,7 @@ function bodyStep(b, dt) {
         if (slingCatch(b, s, dx, dy)) continue;                                  // a ship is not eaten at once: it is whirled round first
         for (let k = 0; k < 5; k++) part(s.x + rnd(-3, 3), s.y + rnd(-3, 3), -dx * 2 + rnd(-20, 20), -dy * 2 + rnd(-20, 20), rnd(.3, .6), '7onm', 1, 1.5, 0);
         damage(s, s.hp > 50 ? 3 : 99, null); sfx('suck', 1.5, .3);
-      } else { damage(s, 2, null); sparks(s.x, s.y, 4, 'vuts', 50, .3); }
+      } else if (!s.num) { damage(s, 2, null); sparks(s.x, s.y, 4, 'vuts', 50, .3); }      // a number only yields to arithmetic
     }
   }
   // solar storm: stars spit rings of plasma

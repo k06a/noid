@@ -389,7 +389,7 @@ function bossEquation(loot0, L0, bare) {
     if (b.intro) { b.y += (ty - b.y) * min(1, dt * 1.6) + dt * 6; if (b.y >= ty - .5) b.intro = false; }
     else b.y += (ty - b.y) * min(1, dt * 4);
     b.x = W / 2 + sin(b.t * .42) * max(0, W / 2 - e.hw - 5);
-    e.x = b.x; e.y = b.y; e.ey = b.intro ? 1 : 0;
+    slingPath(e, b.x, b.y, dt); e.ey = b.intro ? 1 : 0;      // it flies itself, but a black hole can still take it for a turn
     if (e.nope > 0) e.nope -= dt;
     if (e.ok > 0) e.ok -= dt;
     if (e.hull) hullStep(e, dt); else if (!b.intro) eqStep(e, dt);

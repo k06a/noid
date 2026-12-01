@@ -140,26 +140,34 @@ function bombBlast(e, onShip) {
 }
 
 // ---- gravity assist: a hole never gets to eat a ship: it whirls it round itself and loses it, thrown clear along the tangent ----
-const SLING_NO = { weaver: 1, spinner: 1, num: 1 };      // their flight is a function of time, there is nothing to throw
-const slingable = e => e.T == FOE_T && !SLING_NO[e.k] && e.hp <= 50;
+// A maths enemy is never eaten either, whatever it is built of: a number, a clock, a fraction, rings, an inequality,
+// an equation, the equation boss, bare or in its armour. A hole that touches the task or any plate of its ship takes
+// the whole ship round. Its flight is a function of time, so it is carried off that path and glides back (slingPath).
+const SLING_NO = { weaver: 1, spinner: 1 };              // their flight is a function of time, there is nothing to throw
+const slingable = e => e.num || (e.T == FOE_T && !SLING_NO[e.k] && e.hp <= 50);
+// how much room a thing needs round a hole: a ship in armour or in rings is far bigger than its plate
+const slingExt = e => min(30, e.hull ? max(e.hull.mw, e.hull.up, e.hull.dn) : e.rings ? e.r : max(e.hw, e.hh));
 // h: the hole, e: whatever it touched, dx/dy: from the hole to it. True = the hole has it in hand, no bite this time.
 function slingCatch(h, e, dx, dy) {
-  if (e.T != FOE_T) return false;
+  if (e.T == HULL_T && !e.loose && e.st.own) { e = e.st.own; dx = e.x - h.x; dy = e.y - h.y; }      // a plate still on its ship: the ship goes round whole
+  if (e.T != FOE_T && !e.num) return false;
   if (!slingable(e)) return true;                           // those that cannot be thrown simply pass through unharmed
   if (e.st >= 7 || e.gcd > 0) return true;                  // already in the whirl, or just thrown and still flying clear
   const d = hypot(dx, dy) || 1, sp = hypot(h.vx, h.vy), cr = dx * h.vy - dy * h.vx;
   e.gw = sp > 2 && cr ? -sign(cr) : rsign();               // it winds the way the pass was going
   e.gb = e.st == 3 ? 3 : e.form ? 2 : 5;                    // where it goes if it gets away: its own flight, its slot, or roaming
-  e.st = 7; e.gh = h; e.ga = atan2(dy, dx); e.gR = d; e.gq = 0; e.gN = rnd(1.3, 2.1) * TAU;
+  e.gk = min(1, (h.r * 1.8 + 12) / (h.r * 1.8 + slingExt(e) + 5));      // a wide orbit turns slower, or a big ship would whip round the field
+  e.gm = e.num ? min(W / 2 - 1, (e.hull ? e.hull.mw : e.rings ? e.r : e.hw) + 2) : 6;
+  e.st = 7; e.gh = h; e.ga = atan2(dy, dx); e.gR = d; e.gq = 0; e.gN = rnd(1.3, 2.1) * TAU * sqrt(e.gk);
   e.ob = null; e.aim = 0; e.beam = 0;
   sfx('suck', 1.5, .3);
   return true;
 }
 function slingStep(e, dt) {
-  const h = e.gh, gone = h.dead || h.leaving, p = min(1, e.gq / e.gN), w = 4 + 14 * p * p;
+  const h = e.gh, gone = h.dead || h.leaving, p = min(1, e.gq / e.gN), w = (4 + 14 * p * p) * e.gk;
   e.ga += w * e.gw * dt; e.gq += w * dt;
   const ca = cos(e.ga), sa = sin(e.ga), tx = -sa * e.gw, ty = ca * e.gw;
-  e.gR += (h.r * 1.8 + max(e.hw, e.hh) + 5 - e.gR) * min(1, dt * 2.5);
+  e.gR += (h.r * 1.8 + slingExt(e) + 5 - e.gR) * min(1, dt * 2.5);
   e.x = h.x + ca * e.gR; e.y = h.y + sa * e.gR;
   if (chance(dt * 50)) part(e.x, e.y, -tx * 20 + rnd(-8, 8), -ty * 20 + rnd(-8, 8), rnd(.25, .5), '7onm', 1, 0, 0);
   if (gone || (p >= 1 && ty < .35)) {               // let go on the far side: thrown along the tangent, never straight at the ship
@@ -171,10 +179,23 @@ function slingStep(e, dt) {
 function flungStep(e, dt) {
   const k = 1 - min(1, dt * 1.8);
   e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= k; e.vy *= k;
-  if (e.x < 6) { e.x = 6; e.vx = abs(e.vx); } else if (e.x > W - 6) { e.x = W - 6; e.vx = -abs(e.vx); }
+  const m = e.gm;
+  if (e.x < m) { e.x = m; e.vx = abs(e.vx); } else if (e.x > W - m) { e.x = W - m; e.vx = -abs(e.vx); }
   if (e.y < TOPY + 6) { e.y = TOPY + 6; e.vy = abs(e.vy); } else if (e.y > H - 150) { e.y = H - 150; e.vy = -abs(e.vy); }
   if (chance(dt * 60)) part(e.x, e.y, -e.vx * .2, -e.vy * .2, rnd(.2, .45), '7onm', 1, 0, 0);
   if (e.vx * e.vx + e.vy * e.vy < 2000) { e.st = e.gb; e.tt = 0; e.cd = max(e.cd, .6); }
+}
+// Where a maths enemy is: on its path (px, py), unless a hole has it. While it is whirled and thrown the path runs on
+// without it; afterwards it glides back to its place, and no hole takes it again until it has been there a moment.
+function slingPath(e, px, py, dt) {
+  if (e.st >= 7) { e.gox = e.x - px; e.goy = e.y - py; return; }
+  if (e.gox || e.goy) {
+    const k = 1 - min(1, dt * 1.7);
+    e.gox *= k; e.goy *= k; e.gcd = max(e.gcd || 0, .8);
+    if (abs(e.gox) + abs(e.goy) < .6) e.gox = e.goy = 0;
+    px += e.gox; py += e.goy;
+  }
+  e.x = px; e.y = py;
 }
 
 function foeStep(e, dt) {
@@ -182,8 +203,8 @@ function foeStep(e, dt) {
   if (e.flash > 0) e.flash -= dt;
   if (e.gcd > 0) e.gcd -= dt;
   const f = e.form, k = e.k, py = padY();
-  if (e.st == 7) { slingStep(e, dt); if (e.dead) return; }
-  else if (e.st == 8) flungStep(e, dt);
+  if (e.st == 7) { slingStep(e, dt); if (e.dead) return; if (k == 'num') numMove(e, dt); }
+  else if (e.st == 8) { flungStep(e, dt); if (k == 'num') numMove(e, dt); }
   else if (e.st == 0) { e.x = f.x + e.fx; e.y = f.y + e.fy + sin(e.t * 2 + e.ph); }
   else if (e.st == 1) {                                  // dive at the ship
     e.vy = min(e.vy + 150 * dt, 92 * D.espd);
