@@ -35,7 +35,7 @@ function drawWorld() {
   drawFog();
   g.restore(); gg.restore();
 }
-const dim = (a = .72) => dim2(a);
+const dim = (a = .72, x, y, w, h) => dim2(a, x, y, w, h);      // with a box: only holes under that box lose their disc (lensCover)
 
 SCR.play = {
   enter() { paused = scrName == 'play' && notesArg && notesArg.back == 'play' ? true : false; notesArg = null; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },

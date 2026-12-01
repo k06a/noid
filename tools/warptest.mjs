@@ -46,7 +46,7 @@ const probe = (pin, axis, per) => ev(async (pin, axis, per) => {
   SCR.play.draw = draw0; PFX.present = pres0;
   const P = (axis ? H : W) / per;
   // is the hole itself or its bright ring shown here? each lens looks at the point as the bends before it left it
-  const onHole = (x, y) => { const L = fxs.lens, S = fxs.sh; let on = false; fxs.sh = []; L.forEach((l, i) => { fxs.lens = L.slice(0, i); const p = warpPt(x, y); if (Math.hypot(p.x - l.x, p.y - l.y) < l.r * 1.16 + 6) on = true; }); fxs.lens = L; fxs.sh = S; return on; };
+  const onHole = (x, y) => { const L = fxs.lens, S = fxs.sh; let on = false; fxs.sh = []; L.forEach((l, i) => { fxs.lens = L.slice(0, i); const p = warpPt(x, y); if (!l.c && Math.hypot(p.x - l.x, p.y - l.y) < l.r * 1.16 + 6) on = true; }); fxs.lens = L; fxs.sh = S; return on; };
   let n = 0, worst = 0, flat = 0, sum = 0;
   for (let y = 4; y < H - 4; y += 4) for (let x = 4; x < W - 4; x += 4) {
     const i = Math.floor(x / W * cv.width), j = Math.floor(y / H * cv.height), sx = (i + .5) / cv.width * W, sy = (j + .5) / cv.height * H;
@@ -66,6 +66,7 @@ const bends = {
   'speed, the other way': { fov: .5, fovT: .5, turn: -.7, turnT: -.7 },
   'zoom punch': { zx: W * .3, zy: H * .6, zm: .12 },
   'black hole': { lens: [{ x: W * .55, y: H * .45, r: 10, s: 2.2 }] },
+  'a hole under a menu': { lens: [{ x: W * .55, y: H * .45, r: 10, s: 2.2, c: 1 }] },      // no disc: every point is compared, the middle too
   shockwave: { sh: [{ x: W * .4, y: H * .5, r: 60, a: 1, s: 0 }] },
   'all at once': { fov: .7, fovT: .7, turn: -1, turnT: -1, zx: W * .6, zy: H * .3, zm: .06, lens: [{ x: W * .3, y: H * .35, r: 8, s: 2.2 }, { x: W * .7, y: H * .7, r: 6, s: 1.6 }], sh: [{ x: W * .5, y: H * .55, r: 45, a: .8, s: 0 }] },
 };
@@ -121,6 +122,47 @@ for (let round = 0; round < 4; round++) {
 }
 console.log(`taps: 12 of 12 pressed what was drawn under them; the flat reading would have missed ${missed}`);
 if (!missed) fail('the bend never moved a button out from under the finger: the check is blind');
+
+// ---- 3. a hole under a window ----
+// A real hole under a rescue puzzle: it is marked as covered, the panel is drawn whole where the black disc used to be,
+// the answer drawn there is the one pressed; a hole far from the panel keeps its disc.
+{
+  await ev(() => { NOID.warp(0); NOID.wave('hole'); });
+  await t.sleep(2500);
+  const put = (x, y) => ev((x, y) => { for (const b of bodies) if (b.kind == 'hole') { b.bx = b.x = x; b.by = b.y = y; b.vx = b.vy = 0; } }, x, y);
+  // the darkest and the mean brightness of the screen inside the hole's radius
+  const disc = (x, y) => ev(async (x, y) => {
+    const pres0 = PFX.present;
+    const px = await new Promise(done => { PFX.present = () => { pres0(); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.drawImage(cv, 0, 0); done(q.getImageData(0, 0, c.width, c.height)); }; });
+    PFX.present = pres0;
+    const l = fxs.lens[0], k = cv.width / W; let n = 0, sum = 0, dark = 0;
+    for (let j = -l.r; j <= l.r; j += .5) for (let i = -l.r; i <= l.r; i += .5) if (i * i + j * j < (l.r - 1.5) ** 2) {
+      const o = ((Math.round((y + j) * k) * cv.width) + Math.round((x + i) * k)) * 4, v = px.data[o] + px.data[o + 1] + px.data[o + 2];
+      n++; sum += v; if (v < 60) dark++;
+    }
+    return { c: +(l.c || 0).toFixed(2), r: +l.r.toFixed(1), mean: +(sum / n).toFixed(1), dark: +(dark / n).toFixed(2) };
+  }, x, y);
+  await put(W * .5, 30);
+  let info = await ev(() => NOID.pz('clock', 3));
+  await t.sleep(900);
+  const far = await disc(W * .5, 30);
+  console.log('a hole away from the panel:', JSON.stringify(far));
+  if (far.c || far.dark < .9) fail('a hole beside the panel lost its disc');
+  const b = info.at[info.a], flat = await disc(b[0], b[1]);
+  console.log('the right answer, no hole near it:', JSON.stringify(flat));
+  await put(b[0], b[1]);
+  await t.sleep(300);
+  const under = await disc(b[0], b[1]);
+  console.log('a hole under the right answer:', JSON.stringify(under));
+  if (under.c != 1) fail('a hole under the panel is not marked as covered');
+  if (under.mean < flat.mean * .6) fail('the hole still cuts a black disc out of the panel');
+  if (process.argv[3]) await t.page.screenshot({ path: path.join(process.argv[3], 'hole-under-puzzle-iphone.png') });
+  await press('the right answer, a hole under it', b);
+  info = await ev(() => NOID.pzInfo());
+  if (info.st != 1) fail('the answer under a covered hole was not pressed: ' + JSON.stringify(info));
+  await t.sleep(400);
+  await ev(() => { pz = null; });
+}
 
 // the screenshot: a puzzle over a bent world, a ring where the finger goes, a dashed box where the button used to listen
 if (process.argv[3]) {

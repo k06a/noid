@@ -101,8 +101,8 @@ SCR.smart = {
     }
     if (sm.t < .7) return;
     mathBtns = [];                                    // nothing under the panel may take a press
-    dim(.6);
     const y = round(H * .3), pw2 = min(W - 16, 150), x = round((W - pw2) / 2);
+    dim(.6, x, y, pw2, 92);
     panel(x, y, pw2, 92, sm.st == 1 ? K.b : K.i, K['1']);
     if (sm.st == 1) {
       const p = sm.pay;
