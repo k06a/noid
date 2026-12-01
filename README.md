@@ -132,6 +132,7 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
 - **A living sky.** Bodies orbit each other, collide and chip into fragments, stars go supernova, black holes strip
   matter off whatever strays close and swallow it. Holes themselves are forever: they stay for the whole round, and
   two or three of them pull on each other in a three-body dance that never repeats. Squadrons hold orbit around all of them.
+  A hole never does the player's work: a ship or a maths enemy it catches, armour and all, is whirled round and thrown clear.
 - **A puzzle for a second chance.** Lose the last life and the world freezes on a picture puzzle: count the
   invaders, name the lit part of a pie, read a number line or a clock, balance a scale, finish a pattern or a mirror
   image, count cubes in a pile. Tap the right answer for two more lives. There are 42 kinds across fifteen levels

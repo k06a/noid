@@ -196,7 +196,7 @@ function hullStep(e, dt) {
   const h = e.hull;
   h.mt += dt * hullSpeed(h);
   if (h.say > 0) h.say -= dt;
-  const live = e.ey <= 0 && dt > 0;
+  const live = e.ey <= 0 && dt > 0 && e.st < 7;
   for (const p of h.parts) {
     p.x = e.x + (p.cx - h.mid) * HS; p.y = e.y + h.oy + (p.cy - h.my) * HS;
     if (p.flash > 0) p.flash -= dt;

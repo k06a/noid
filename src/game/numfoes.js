@@ -174,12 +174,12 @@ function numMove(e, dt) {
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
   const h = e.hull, mw = max(e.rings ? e.r + 20 : e.hw, h ? h.mw : 0);      // a ringed number keeps its counts on the field too
-  e.x = clamp(e.cx + sin((h && !e.lk && !h.shell ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2);      // a ship flies on its engines (linked ones keep step with each other)
-  e.y = e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey;
+  slingPath(e, clamp(e.cx + sin((h && !e.lk && !h.shell ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2),      // a ship flies on its engines (linked ones keep step with each other)
+    e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey, dt);                                                                              // unless a black hole has it in hand
   if (e.lkT > 0) e.lkT -= dt;
   if (e.iq) iqTick(e, dt);
   if (h) hullStep(e, dt);
-  if (h && h.guns > 0) return;                         // a ship with guns left does its shooting with them
+  if (e.st >= 7 || (h && h.guns > 0)) return;          // nothing shoots while a hole whirls it; a ship with guns left does its shooting with them
   if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
