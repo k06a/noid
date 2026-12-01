@@ -1,4 +1,7 @@
 [
+  { "v": "0.46.0",
+    "en": ["The update is downloaded first and offered after: when UPDATE appears, the new version is already on the device, so the tap works at once and without a connection", "The game is kept on the device after the first visit and starts with no network at all"],
+    "ru": ["Обновление сначала скачивается, потом предлагается: когда появилась кнопка ОБНОВИТЬ, новая версия уже лежит на устройстве, поэтому нажатие срабатывает сразу и без связи", "Игра хранится на устройстве после первого захода и запускается совсем без сети"] },
   { "v": "0.45.1",
     "en": ["Taps follow the bent picture: when speed, a black hole, a shockwave or a zoom bends the screen, a touch presses what is drawn under the finger. Rescue puzzle answers, the maths cross, pause and every other button are now where you see them"],
     "ru": ["Касания следуют за искривлённой картинкой: когда скорость, чёрная дыра, ударная волна или рывок камеры гнут экран, палец нажимает то, что под ним нарисовано. Ответы задач спасения, крест математических пушек, пауза и все остальные кнопки теперь там, где ты их видишь"] },

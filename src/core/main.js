@@ -282,13 +282,27 @@ SCR.title = {
 const NOTES = __NOTES__;                 // newest first: [{v, en: [...], ru: [...]}]
 const semver = v => { const m = /(\d+)\.(\d+)\.(\d+)/.exec(v || ''); return m ? m[1] * 1e6 + m[2] * 1e3 + +m[3] : 0; };
 let update = null, updCheckT = 20, notesArg = null, notesSc = 0, notesH = 0;
+// The service worker (src/sw.js) keeps the game in the browser's cache and fetches a new build on request. Without one
+// (file://, a browser that has none, a worker that will not start) updates work as they did before it: over the network.
+const swReg = /^https?:/.test(location.protocol) && navigator.serviceWorker
+  ? Promise.race([navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready), new Promise(r => setTimeout(r, 15e3))]).catch(() => null) : Promise.resolve(null);
+// "is build v downloaded and stored?": the worker fetches it first if it has to, so a yes means the update needs no network
+const swHas = v => swReg.then(reg => !reg || !reg.active || new Promise(res => {
+  const ch = new MessageChannel;
+  ch.port1.onmessage = e => res(e.data);
+  reg.active.postMessage({ noid: v }, [ch.port2]);
+  setTimeout(res, 12e4, false);
+}));
+// UPDATE is offered only once the new build is on the device: a tap on it then works with no connection at all
 function checkUpdate() {
   if (!/^https?:/.test(location.protocol)) return;
   fetch('build.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
-    if (j && semver(j.version) > semver(VERSION)) update = { version: j.version, notes: (j.notes || []).filter(n => semver(n.v) > semver(VERSION)) };
+    if (j && semver(j.version) > semver(VERSION)) return swHas(j.version).then(ok => {
+      if (ok) update = { version: j.version, notes: (j.notes || []).filter(n => semver(n.v) > semver(VERSION)) };
+    });
   }).catch(() => { });
 }
-// reload past every cache: a new query string makes it a new address
+// reload: the service worker answers with the build it has stored; without one the new query string gets past every cache
 function doUpdate() {
   if (typeof runTouch == 'function' && runTouch(1)) store.set('seenVer', update.version);      // a run in flight comes back by itself, and its pilot has just read these notes
   location.replace(location.pathname + '?v=' + encodeURIComponent(update.version) + '&t=' + Date.now());

@@ -273,6 +273,7 @@ npm run dev                # dist/dev.html   — readable, unminified
 npm test                   # headless-Chrome smoke test of the packed build (touch input)
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
 node tools/slottest.mjs     # save slots: an old save is the first pilot; new game, rename, switch and delete never touch another one (needs npm run dev)
+node tools/updtest.mjs      # the update is downloaded before it is offered and then works offline (builds its own two releases)
 node tools/runtest.mjs      # progress across updates: an old save loses nothing, a run in flight comes back after a reload (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene
@@ -284,7 +285,9 @@ node tools/mathshots.mjs   # regenerate the step-by-step maths strips (needs npm
 Releases are git tags (`vX.Y.Z`), set by CI from the `package.json` version; every push to `main` is built and deployed to GitHub Pages by
 `.github/workflows/pages.yml`. The same workflow commits the packed build to `index.html` in the repo root, so the
 current game is always in the repo; don't edit or commit that file by hand, it is overwritten on every push. Each release gets a short entry in `notes.json` (English and Russian): the running
-game polls `build.json`, shows an **Update** button when a newer version is out, and lists those notes.
+game polls `build.json`, and when a newer version is out a small service worker (`src/sw.js`) downloads it first;
+only then is the **Update** button shown, with those notes, so the update itself needs no network. The same worker
+keeps the game on the device, so it starts offline after the first visit.
 
 ## License
 
