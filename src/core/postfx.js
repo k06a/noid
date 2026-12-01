@@ -9,6 +9,16 @@ function aberr(a) { fxs.ab = max(fxs.ab, a); }
 // punch-in zoom centred on a point (decays by itself)
 function zoomPunch(x, y, a = .12) { fxs.zx = x; fxs.zy = y; fxs.zm = max(fxs.zm, a); }
 function shock(x, y, a = 1, s = 150) { if (fxs.sh.length >= 6) fxs.sh.shift(); fxs.sh.push({ x, y, r: 1, a, s }); }
+// A screen laid over the world (a menu, a rescue puzzle) hides the holes under it: `l.c` goes to 1 and the last pass
+// cuts no black disc and no bright ring out of that screen. The hole still bends it, but as a soft bulge that turns
+// nothing inside out, so everything written there stays readable. With a box (x, y, w, h) only holes under the box
+// or right beside it are covered; without one, all of them.
+function lensCover(a, x, y, w, h) {
+  for (const l of fxs.lens) {
+    const d = x == null ? 0 : hypot(max(x - l.x, 0, l.x - x - w), max(y - l.y, 0, l.y - y - h));
+    l.c = max(l.c || 0, min(1, a * 2.5) * (1 - smooth(clamp((d - l.r * 1.2) / (l.r + 2), 0, 1))));
+  }
+}
 function fxUpdate(dt) {
   fxs.shake *= pow(.0015, dt); if (fxs.shake < .06) fxs.shake = 0;
   fxs.sx = round(rnd(-1, 1) * fxs.shake); fxs.sy = round(rnd(-1, 1) * fxs.shake);
@@ -36,7 +46,8 @@ function warpPt(x, y) {
   for (let i = 0; i < 4 && i < fxs.lens.length; i++) {
     const l = fxs.lens[i]; if (!(l.r > 0)) continue;
     const dx = x - l.x - fxs.sx, dy = y - l.y - fxs.sy, r = hypot(dx, dy) + 1e-4;
-    const k = min(l.s * l.r * l.r * l.r / (r * r) * (1 - smooth(clamp((r - l.r * 3) / (l.r * 3), 0, 1))), r * 2.5);
+    const z3 = l.s * l.r * l.r * l.r, f = 1 - smooth(clamp((r - l.r * 3) / (l.r * 3), 0, 1)), c = l.c || 0;
+    const k = min(z3 / (r * r) * f, r * 2.5) * (1 - c) + z3 * r / (r * r * r + 4.1 * l.r * l.r * l.r) * f * c;
     x -= dx / r * k; y -= dy / r * k;
   }
   for (const s of fxs.sh) if (s.a > 0) {
@@ -60,7 +71,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform float HRS;uniform vec4 L[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;uniform vec2 V;
+varying vec2 v;uniform sampler2D S,B;uniform vec2 R,O;uniform float HRS;uniform vec4 L[4];uniform float C[4];uniform vec4 Q[6];uniform vec4 F;uniform vec3 M;uniform vec3 TN;uniform vec3 Z;uniform vec2 V;
 vec2 sb(vec2 p){p*=HRS;vec2 r=R*HRS;vec2 sc=max(O/r,vec2(1.));vec2 i=floor(p),c=p-i-.5;vec2 rg=.5-.5/sc;vec2 t=(c-clamp(c,-rg,rg))*sc+.5;vec2 u=(i+t)/r;return vec2(u.x,1.-u.y);}
 void main(){
 vec2 p=vec2(v.x,1.-v.y)*R;
@@ -76,9 +87,10 @@ p.y+=V.y*w*(p.x-c.x)*.11;
 fq*=w;}
 float hole=0.,ring=0.;
 for(int i=0;i<4;i++){vec4 l=L[i];if(l.z>0.){vec2 d=p-l.xy;float r=length(d)+.0001;
-float k=l.w*l.z*l.z*l.z/(r*r)*(1.-smoothstep(l.z*3.,l.z*6.,r));p-=d/r*min(k,r*2.5);
-hole=max(hole,1.-smoothstep(l.z-.7,l.z+.7,r));
-float e=(r-l.z*1.16)/1.3;ring+=exp(-e*e);}}
+float o=C[i],z=l.w*l.z*l.z*l.z,f=1.-smoothstep(l.z*3.,l.z*6.,r);
+p-=d/r*mix(min(z/(r*r)*f,r*2.5),z*r/(r*r*r+4.1*l.z*l.z*l.z)*f,o);
+hole=max(hole,(1.-o)*(1.-smoothstep(l.z-.7,l.z+.7,r)));
+float e=(r-l.z*1.16)/1.3;ring+=(1.-o)*exp(-e*e);}}
 for(int i=0;i<6;i++){vec4 q=Q[i];if(q.w>0.){vec2 d=p-q.xy;float r=length(d)+.0001;float w=r-q.z;p-=d/r*q.w*7.*exp(-w*w/45.);}}
 vec2 a=vec2(M.x,0.)+fq*3.;
 vec3 c=vec3(texture2D(S,sb(p+a)).r,texture2D(S,sb(p)).g,texture2D(S,sb(p-a)).b);
@@ -143,7 +155,7 @@ gl_FragColor=vec4(c,1.);}`;
   cv.addEventListener('webglcontextlost', e => e.preventDefault());
   cv.addEventListener('webglcontextrestored', init);
 
-  const L = new Float32Array(16), Q = new Float32Array(24);
+  const L = new Float32Array(16), Q = new Float32Array(24), C = new Float32Array(4);
   function present() {
     if (fxs.pin) Object.assign(fxs, JSON.parse(fxs.pin));      // a test holds the bend still (NOID.warp)
     if (!gl) {
@@ -185,10 +197,10 @@ gl_FragColor=vec4(c,1.);}`;
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tB);
     gl.uniform1i(pF.u('S'), 0); gl.uniform1i(pF.u('B'), 3);
     gl.uniform2f(pF.u('R'), W, H); gl.uniform1f(pF.u('HRS'), HR); gl.uniform2f(pF.u('O'), cv.width, cv.height);
-    L.fill(0); Q.fill(0);
-    fxs.lens.slice(0, 4).forEach((l, i) => { L[i * 4] = l.x + fxs.sx; L[i * 4 + 1] = l.y + fxs.sy; L[i * 4 + 2] = l.r; L[i * 4 + 3] = l.s; });
+    L.fill(0); Q.fill(0); C.fill(0);
+    fxs.lens.slice(0, 4).forEach((l, i) => { L[i * 4] = l.x + fxs.sx; L[i * 4 + 1] = l.y + fxs.sy; L[i * 4 + 2] = l.r; L[i * 4 + 3] = l.s; C[i] = l.c || 0; });
     fxs.sh.forEach((s, i) => { Q[i * 4] = s.x; Q[i * 4 + 1] = s.y; Q[i * 4 + 2] = s.r; Q[i * 4 + 3] = max(0, s.a); });
-    gl.uniform4fv(pF.u('L[0]'), L); gl.uniform4fv(pF.u('Q[0]'), Q);
+    gl.uniform4fv(pF.u('L[0]'), L); gl.uniform1fv(pF.u('C[0]'), C); gl.uniform4fv(pF.u('Q[0]'), Q);
     gl.uniform4f(pF.u('F'), fxs.fc[0], fxs.fc[1], fxs.fc[2], min(.85, fxs.fl));
     const pxs = cv.height / H;
     gl.uniform3f(pF.u('M'), fxs.ab, fxs.crt && pxs >= 3 ? .2 : 0, fxs.crt ? .55 : 0);

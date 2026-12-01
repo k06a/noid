@@ -953,7 +953,7 @@ function pzDraw() {
   if (!p.cv || p.cvKey != LID + HR) { p.cv = pzBake(p); p.xcv = null; }      // baked in the language and at the fineness in use
   const shown = p.st == 1 || p.st == 3;              // the right answer is lit
   const k = p.st ? 1 : smooth(clamp(p.t / .3, 0, 1)), ox = round((W - PZ_W) / 2), oy = pzOy(p) - round((1 - k) * 24);
-  dim(.6 * k);
+  dim(.6 * k, ox, oy, PZ_W, (p.st < 2 ? PZ_H : pzBtns(p, ox, oy)[0].y + PZ_BH - oy));      // a hole under the panel, its working or its buttons cuts nothing out of them
   g.globalAlpha = k; g.drawImage(p.cv, ox, oy, PZ_W, PZ_H); g.globalAlpha = 1;
   if (p.st == 3 && p.sh && p.q.xd) { if (!p.xcv) p.xcv = pzBakeX(p); g.drawImage(p.xcv, ox + 4, oy + 28, PZ_SW, p.sh); }
   glowRect(ox, oy, PZ_W, 1, K.n, .5 * k); glowRect(ox, oy + PZ_H - 1, PZ_W, 1, K.n, .5 * k);
