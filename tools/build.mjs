@@ -37,6 +37,8 @@ try {
   const d = execSync('git describe --tags --always --dirty', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   if (d == version || d.startsWith(version + '-')) version = d;
 } catch { /* not a git checkout */ }
+if (process.env.NOID_VERSION) version = process.env.NOID_VERSION;      // tests build two "releases" of the same sources
+const dist = path.resolve(root, process.env.NOID_OUT || 'dist');
 
 // release notes (notes.json, newest first): the latest few are baked into the game and served in build.json
 const notes = JSON.parse(fs.readFileSync(path.join(root, 'notes.json'), 'utf8')).slice(0, 8);
@@ -98,15 +100,18 @@ html = html.replaceAll('__FAVICON__', fs.readFileSync(path.join(assets, 'favicon
 html = html.replace('/*BOOT*/', () => boot).replace('<!--CHUNKS-->', () => scripts).replaceAll('__VERSION__', version);
 if (!DEV) html = html.replace(/\n\s*/g, '\n').replace(/>\n</g, '><');
 
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-const out = path.join(root, 'dist', DEV ? 'dev.html' : 'index.html');
+fs.mkdirSync(dist, { recursive: true });
+const out = path.join(dist, DEV ? 'dev.html' : 'index.html');
 fs.writeFileSync(out, html);
-for (const f of ['icon-180.png', 'icon-512.png', 'preview.png']) fs.copyFileSync(path.join(assets, f), path.join(root, 'dist', f));
+for (const f of ['icon-180.png', 'icon-512.png', 'preview.png']) fs.copyFileSync(path.join(assets, f), path.join(dist, f));
+
+// the service worker that stores the game for offline starts and offline updates (see src/sw.js)
+fs.writeFileSync(path.join(dist, 'sw.js'), DEV ? read('sw.js') : (await (await import('terser')).minify(read('sw.js'), { ecma: 2020, compress: { passes: 2 }, mangle: true })).code);
 
 // numbers for the README badges (served next to the game)
 if (!DEV) {
   const bytes = Buffer.byteLength(html), gz = zlib.gzipSync(html, { level: 9 }).length;
-  fs.writeFileSync(path.join(root, 'dist', 'build.json'), JSON.stringify({
+  fs.writeFileSync(path.join(dist, 'build.json'), JSON.stringify({
     version, bytes, gzip: gz, kb: +(bytes / 1024).toFixed(1), gzipKb: +(gz / 1024).toFixed(1), notes,
     chunks: report.map(([name, src, min, zopfli]) => ({ name, src, min, zopfli })),
   }));
