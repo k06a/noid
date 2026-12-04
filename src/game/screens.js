@@ -333,6 +333,7 @@ Object.assign(window.NOID, {
   bfsStage: (st = 3, sd = 42) => bfsSpawnStage(st, sd),
   bfsSynth: (st = 3, sd = 42) => bfsSynth(st, sd),
   impulse: () => bfsTriggerImpulse(),
+  rescue: () => typeof bfsRescueStepDown == 'function' ? bfsRescueStepDown() : null,
   dd: () => typeof getDdState == 'function' ? { ...getDdState(), zone: ddZoneName(), next: ddNextFocus() } : null,
   setRole: r => typeof setDdRole == 'function' ? setDdRole(r) : null,
   switchSlice(opts = {}) {
@@ -348,8 +349,8 @@ Object.assign(window.NOID, {
     paused = false;
     for (const f of foes.slice()) if (!f.num) f.dead = true;
     formations = [];
-    const stMap = { fill10: 1, track: 2, equalize: 3, roundup: 4, grow: 5, fold1: 6, bridge10: 7, rect: 6, drain0: 4, core: 4 };
-    const st = stMap[opts.stage] || Math.max(1, Math.min(7, +opts.stage || 3));
+    const stMap = { fill10: 1, track: 2, equalize: 3, roundup: 4, grow: 5, fold1: 6, bridge10: 7, rect: 6, drain0: 4, core: 8 };
+    const st = stMap[opts.stage] || Math.max(1, Math.min(11, +opts.stage || 3));
     const sd = +(opts.seed || 42);
     return bfsSpawnStage(st, sd);
   },

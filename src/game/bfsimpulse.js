@@ -34,7 +34,7 @@ function bfsFormatSeed(stage, seed) {
 }
 
 function bfsParseSeed(code) {
-  const m = /^#?NOID-S([1-7])-(\d{1,6})$/i.exec((code || '').trim());
+  const m = /^#?NOID-S(1[01]|[1-9])-(\d{1,6})$/i.exec((code || '').trim());
   return m ? { stage: +m[1], seed: +m[2] } : null;
 }
 
@@ -403,6 +403,98 @@ function bfsSynth(stage = 3, seed = 42) {
     };
   }
 
+  if (stage === 8) {
+    // Stage 8 (Grades 4-5 Factor & Remainder Core): Strip remainder then fold composite rectangle to 1
+    const cores = [
+      { v: 14, remGun: { id: 's2', op: '-', n: 2 }, div1: { id: 'd6', op: '÷', n: 6 }, div2: { id: 'd2', op: '÷', n: 2 } },
+      { v: 19, remGun: { id: 's1', op: '-', n: 1 }, div1: { id: 'd9', op: '÷', n: 9 }, div2: { id: 'd2', op: '÷', n: 2 } },
+      { v: 26, remGun: { id: 's2', op: '-', n: 2 }, div1: { id: 'd6', op: '÷', n: 6 }, div2: { id: 'd4', op: '÷', n: 4 } },
+    ];
+    const cr = pickOne(cores);
+    const guns = [cr.div1, cr.div2, cr.remGun, { id: 's1', op: '-', n: 1 }].filter(
+      (g, i, a) => a.findIndex(x => x.id === g.id) === i,
+    );
+    const gunIds = guns.map(g => g.id);
+    const spec = {
+      stage: 8, seed, code: bfsFormatSeed(8, seed),
+      theme: 'fold1', bridge: false, equalize: false, rectLock: false,
+      gunIds, guns,
+      nodes: [{ v: cr.v, goal: 'fold1', target: 1, form: 'rect', rows: 1, cols: cr.v }],
+    };
+    const st = bfsShortestTime(spec, true);
+    return { ...spec, parShots: st.shots, structTime: st.time, bruteTime: +(st.time + 3.6).toFixed(2), path: st.path };
+  }
+
+  if (stage === 9) {
+    // Stage 9 (Grades 6-7 Symmetric Balance): High-spread triple equalized via ⇄
+    const triples = [
+      { vs: [9, 5, 1], mean: 5 },
+      { vs: [10, 6, 2], mean: 6 },
+      { vs: [8, 6, 4], mean: 6 },
+    ];
+    const tr = pickOne(triples);
+    const guns = [
+      { id: 'a2', op: '+', n: 2 },
+      { id: 'a1', op: '+', n: 1 },
+      { id: 's2', op: '-', n: 2 },
+      { id: 's1', op: '-', n: 1 },
+    ];
+    const spec = {
+      stage: 9, seed, code: bfsFormatSeed(9, seed),
+      theme: 'equalize', bridge: false, equalize: true, rectLock: false,
+      gunIds: ['a2', 'a1', 's2', 's1', 'imp'],
+      guns,
+      nodes: tr.vs.map(v => ({ v, goal: 'equalize', target: tr.mean })),
+    };
+    const st = bfsShortestTime(spec, true);
+    const br = bfsShortestTime(spec, false);
+    return { ...spec, parShots: Math.max(1, st.impulses), structTime: st.time, bruteTime: br.time, path: st.path };
+  }
+
+  if (stage === 10) {
+    // Stage 10 (Grades 8-10 Power & Log Fold): Fold powers of 2 via ÷4 (=2^2) vs ÷2 down to 1
+    const pws = [32, 64, 16];
+    const pv = pickOne(pws);
+    const guns = [
+      { id: 'd4', op: '÷', n: 4 },
+      { id: 'd2', op: '÷', n: 2 },
+      { id: 's2', op: '-', n: 2 },
+    ];
+    const spec = {
+      stage: 10, seed, code: bfsFormatSeed(10, seed),
+      theme: 'fold1', bridge: false, equalize: false, rectLock: false,
+      gunIds: ['d4', 'd2', 's2'],
+      guns,
+      nodes: [{ v: pv, goal: 'fold1', target: 1, form: 'rect', rows: 4, cols: pv / 4 }],
+    };
+    const st = bfsShortestTime(spec, false);
+    const slow = bfsShortestTime({ ...spec, guns: guns.filter(g => g.id !== 'd4') }, false);
+    return { ...spec, parShots: st.shots, structTime: st.time, bruteTime: slow.time, path: st.path };
+  }
+
+  if (stage === 11) {
+    // Stage 11 (Grade 11 Quadratic Area Accumulation T^2): Grow unit/pair into square area 16 or 36
+    const grows = [
+      { v: 1, target: 16, r: 4, c: 4, gunIds: ['m4', 'm2', 'a2', 'a1'] },
+      { v: 4, target: 36, r: 6, c: 6, gunIds: ['m3', 'a4', 'a2', 'a1'] },
+    ];
+    const gw = pickOne(grows);
+    const guns = gw.gunIds.map(id => ({
+      id,
+      op: id[0] === 'm' ? '×' : id[0] === 'a' ? '+' : '-',
+      n: +id.slice(1),
+    }));
+    const spec = {
+      stage: 11, seed, code: bfsFormatSeed(11, seed),
+      theme: 'grow', bridge: false, equalize: false, rectLock: false,
+      gunIds: gw.gunIds, guns,
+      nodes: [{ v: gw.v, goal: 'grow', target: gw.target, form: 'rect', rows: 1, cols: gw.v, targetRows: gw.r, targetCols: gw.c }],
+    };
+    const st = bfsShortestTime(spec, false);
+    const addOnly = bfsShortestTime({ ...spec, guns: guns.filter(g => g.op !== '×') }, false);
+    return { ...spec, parShots: st.shots, structTime: st.time, bruteTime: addOnly.time, path: st.path };
+  }
+
   // Stage 7 (1-3 Мост через 10): Sum-conserving Bridge-10 transfer (8 + 5 -> ⇄ -> 10 + 3, waking -10)
   const bridges = [[8, 5], [7, 6], [9, 4], [8, 6], [7, 5]];
   const [a, b] = pickOne(bridges);
@@ -427,6 +519,87 @@ function bfsSynth(stage = 3, seed = 42) {
     path: st.path,
     wakeGun: 's10',
   };
+}
+
+// Pure gradual Rescue step-down helper over a node list (Rung 0 -> 1 -> 2 -> 3)
+function bfsStepDownSpecNodes(nodes, nextRung) {
+  const r = Math.max(1, Math.min(3, nextRung | 0));
+  if (r === 1) {
+    return nodes.map(nd => ({ ...nd, speedMul: 0.55 }));
+  }
+  if (r === 2) {
+    // Simplify numbers smoothly toward target while keeping exact solvability
+    return nodes.map(nd => {
+      const goal = nd.goal || 'drain0';
+      const tg = nd.target ?? (goal === 'fill10' ? 10 : goal === 'fold1' ? 1 : 0);
+      if (nd.v === tg) return { ...nd, speedMul: 0.3 };
+      if (goal === 'fill10') return { ...nd, v: Math.max(nd.v, 8), speedMul: 0.3 };
+      if (goal === 'fold1') return { ...nd, v: nd.v > 6 ? (nd.v % 4 === 0 ? 4 : 6) : nd.v, rows: 1, cols: nd.v > 6 ? (nd.v % 4 === 0 ? 4 : 6) : nd.v, speedMul: 0.3 };
+      if (goal === 'grow') return { ...nd, v: Math.max(nd.v, Math.floor(tg / 2)), speedMul: 0.3 };
+      if (goal === 'equalize') return { ...nd, v: nd.v > tg ? tg + 1 : nd.v < tg ? tg - 1 : tg, speedMul: 0.3 };
+      const nv = Math.max(1, Math.min(6, Math.ceil(nd.v / 2)));
+      return { ...nd, v: nv, speedMul: 0.3 };
+    });
+  }
+  // Rung 3: 1-step finish hover until player lands the winning shot!
+  return nodes.map((nd, idx) => {
+    const goal = nd.goal || 'drain0';
+    const tg = nd.target ?? (goal === 'fill10' ? 10 : goal === 'fold1' ? 1 : 0);
+    if (goal === 'fill10') return { ...nd, v: 9, speedMul: 0.05 };
+    if (goal === 'fold1') return { ...nd, v: 2, rows: 1, cols: 2, speedMul: 0.05 };
+    if (goal === 'grow') return { ...nd, v: Math.max(1, tg - 1), speedMul: 0.05 };
+    if (goal === 'equalize') return { ...nd, v: idx === 0 ? tg + 1 : idx === 1 ? tg - 1 : tg, speedMul: 0.05 };
+    if (goal === 'track') return { ...nd, v: Math.max(0, tg - 2), speedMul: 0.05 };
+    return { ...nd, v: idx === 0 ? 2 : 0, speedMul: 0.05 };
+  });
+}
+
+let bfsRescueRung = 0;
+
+function bfsRescueStepDown() {
+  bfsRescueRung = Math.min(3, bfsRescueRung + 1);
+  if (typeof foes === 'undefined') return { rung: bfsRescueRung };
+  const live = foes.filter(e => e.num && !e.dead);
+  if (!live.length) return { rung: bfsRescueRung };
+
+  const stepped = bfsStepDownSpecNodes(
+    live.map(f => ({
+      v: f.v,
+      goal: (f.hsa && f.hsa.goal) || 'drain0',
+      target: f.hsa && f.hsa.target,
+      rows: f.hsa && f.hsa.rows,
+      cols: f.hsa && f.hsa.cols,
+    })),
+    bfsRescueRung,
+  );
+
+  live.forEach((f, idx) => {
+    const st = stepped[idx];
+    const oldV = f.v;
+    f.v = st.v;
+    f.ey = (f.ey || 0) * st.speedMul;
+    f.amp = (f.amp || 10) * st.speedMul;
+    if (f.hsa) {
+      f.hsa.v = st.v;
+      if (st.rows) f.hsa.rows = st.rows;
+      if (st.cols) f.hsa.cols = st.cols;
+      if (oldV !== st.v) {
+        f.hsa.ghost = { from: oldV, to: st.v, op: '↘', n: Math.abs(oldV - st.v), own: false, t: 1.2, dur: 1.2 };
+      }
+    }
+    if (st.v === 0 && ((f.hsa && f.hsa.goal) || 'drain0') === 'drain0') {
+      f.hp = 0; f.dead = true;
+      if (typeof NUM_T !== 'undefined') NUM_T.kill(f);
+    } else if (typeof numSize === 'function') {
+      numSize(f);
+    }
+  });
+
+  bfsBarrelCd = 0;
+  bfsWakeId = bfsInspectField().active ? 'imp' : (typeof mguns !== 'undefined' && mguns[0] ? mguns[0].q.id : 's1');
+  bfsWakeT = 3.5;
+  if (typeof sfx === 'function') sfx('select', 1.15, 0.55);
+  return { rung: bfsRescueRung };
 }
 
 // Completes an equalize group when all holds carry equal value (e.g. 4 = 4 = 4), with zero destruction prior!
@@ -734,6 +907,7 @@ function bfsSpawnStage(stage = 3, seed = 42) {
   bfsImpCd = 0;
   bfsWakeId = '';
   bfsWakeT = 0;
+  bfsRescueRung = 0;
   if (typeof banner !== 'undefined') banner = null;
 
   mguns = syn.gunIds.map(id => mgDef(id)).filter(Boolean).map(q => ({
@@ -765,9 +939,10 @@ if (typeof globalThis !== 'undefined') {
   Object.assign(globalThis, {
     BFS_BARREL_CD, BFS_IMP_CD,
     bfsRng, bfsFormatSeed, bfsParseSeed, bfsFactorPairs, bfsStepGun,
-    bfsShortestTime, bfsSynth, bfsFinishEqualGroup, bfsInspectField, bfsTriggerImpulse,
+    bfsShortestTime, bfsSynth, bfsStepDownSpecNodes, bfsRescueStepDown,
+    bfsFinishEqualGroup, bfsInspectField, bfsTriggerImpulse,
     bfsWakeRoundTen, bfsTick, drawBfsBridges, bfsSpawnStage,
-    getBfsState: () => ({ cadetBarrel: bfsCadetBarrel, barrelCd: bfsBarrelCd, barrelMax: bfsBarrelMax, impCd: bfsImpCd, wakeId: bfsWakeId, wakeT: bfsWakeT }),
+    getBfsState: () => ({ cadetBarrel: bfsCadetBarrel, barrelCd: bfsBarrelCd, barrelMax: bfsBarrelMax, impCd: bfsImpCd, wakeId: bfsWakeId, wakeT: bfsWakeT, rescueRung: bfsRescueRung }),
     setBfsCadetBarrel: v => { bfsCadetBarrel = !!v; bfsBarrelCd = 0; },
   });
 }

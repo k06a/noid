@@ -124,10 +124,20 @@ function ddStepSession(st, dt, hasActiveNums = false) {
   if (!st) return;
   if (st.overT > 0) st.overT = Math.max(0, st.overT - dt);
   if (hasActiveNums) {
+    const prevIdle = st.idleT;
     st.idleT += dt;
     if (st.idleT > 5.5) {
       // Gentle ebb tide when child pauses to count or think -> slows field pressure automatically
       st.tide = Math.max(-1, st.tide - dt * 0.08);
+    }
+    // Progressive Rescue step-down at 8s, 16s, 24s of hesitation until solved
+    if (
+      typeof bfsRescueStepDown === 'function' &&
+      ((prevIdle < 8 && st.idleT >= 8) ||
+        (prevIdle < 16 && st.idleT >= 16) ||
+        (prevIdle < 24 && st.idleT >= 24))
+    ) {
+      bfsRescueStepDown();
     }
   } else {
     st.idleT = 0;
@@ -172,14 +182,24 @@ function ddNextFocus(st = ddState, nowMs = Date.now()) {
 
   if (tilt > 0.8) {
     // I > We: high speed/spam, low structure -> give structural stage where 0.4s impulse / round-up beats brute spam
-    stage = st.We < 2.4 ? 3 : st.We < 3.8 ? 7 : st.We < 5.2 ? 4 : 6;
+    stage = st.We < 2.4 ? 3 : st.We < 3.8 ? 7 : st.We < 5.2 ? 4 : st.We < 7.5 ? 6 : 9;
     reason = 'balance-We';
   } else if (tilt < -0.8) {
     // We > I: understands structure, hesitant speed -> give brisk upward fluency stage
-    stage = st.I < 2.3 ? 1 : st.I < 4.0 ? 2 : 5;
+    stage = st.I < 2.3 ? 1 : st.I < 4.0 ? 2 : st.I < 7.0 ? 5 : 10;
     reason = 'balance-I';
   } else {
-    stage = effDiag < 1.8 ? 1 : effDiag < 2.6 ? 2 : effDiag < 3.5 ? 7 : effDiag < 4.5 ? 3 : effDiag < 5.6 ? 4 : effDiag < 6.8 ? 5 : 6;
+    stage =
+      effDiag < 1.8 ? 1 :
+      effDiag < 2.6 ? 2 :
+      effDiag < 3.5 ? 7 :
+      effDiag < 4.5 ? 3 :
+      effDiag < 5.6 ? 4 :
+      effDiag < 6.6 ? 5 :
+      effDiag < 7.6 ? 6 :
+      effDiag < 8.6 ? 8 :
+      effDiag < 9.6 ? 9 :
+      effDiag < 10.6 ? 10 : 11;
     reason = 'diagonal';
   }
 
