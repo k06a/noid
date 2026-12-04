@@ -329,7 +329,7 @@ Object.assign(window.NOID, {
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
   dd: () => typeof getDdState == 'function' ? { ...getDdState(), zone: ddZoneName(), next: ddNextFocus() } : null,
   setRole: r => typeof setDdRole == 'function' ? setDdRole(r) : null,
-  info() { return { scr: scrName, branch: 'feat/dd-cloud', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, dd: typeof getDdState == 'function' && getDdState() ? { role: getDdState().role, I: getDdState().I, We: getDdState().We, tide: getDdState().tide, stars: getDdState().stars, zone: ddZoneName() } : null }; },
+  info() { return { scr: scrName, branch: 'dev-dd-cloud', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, dd: typeof getDdState == 'function' && getDdState() ? { role: getDdState().role, I: getDdState().I, We: getDdState().We, tide: getDdState().tide, stars: getDdState().stars, zone: ddZoneName() } : null }; },
 });
 
 {
