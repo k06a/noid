@@ -43,7 +43,7 @@ SCR.play = {
   enter() { paused = scrName == 'play' && notesArg && notesArg.back == 'play' ? true : false; notesArg = null; slowMo = 1; if (typeof musicMode == 'function') musicMode(waveN > WAVES_PER_ROUND ? 'boss' : 'game'); },
   frame(dt) {
     if (pzUp()) { gameSpeed = 1; pzFrame(dt); return; }
-    if (!P.dead && (inp.pause || tapped(W - 24, 0, 24, UI.T, RTL) || (inp.blur && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
+    if (!P.dead && (inp.pause || tapped(W - 24, 0, 24, UI.T, RTL) || (inp.blur && window.parent === window && !paused))) { paused = inp.blur ? true : !paused; sfx('click'); }
     if (paused) { gameSpeed = 1; return; }
     if (!P.dead && typeof fpEnter == 'function' && FP3D_ENTRY && (tapped(W - 40, 0, 20, 13, RTL) || fpWant())) { fpEnter(); if (scrName != 'play') return; }      // into the cockpit: first-person 3D
     gameSpeed = slowMo * (P.slow > 0 ? .5 : 1) * (D.flux ? 1 + sin(waveT * .9) * .07 * D.flux : 1);
