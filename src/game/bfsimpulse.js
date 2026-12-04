@@ -391,7 +391,7 @@ function bfsTriggerImpulse(lockFoe) {
       if (typeof NUM_T !== 'undefined') NUM_T.kill(fromFoe);
     }
     if (typeof zap === 'function') zap(fromFoe.x, fromFoe.y, toFoe.x, toFoe.y, K.n);
-    if (typeof popup === 'function') popup((toFoe.x + fromFoe.x) / 2, Math.min(toFoe.y, fromFoe.y) - 20, `${oldTo} + ${oldFrom} → ${toFoe.v} + ${fromFoe.v}`, K.n, 1);
+    if (typeof popup === 'function') popup((toFoe.x + fromFoe.x) / 2, Math.max(14, Math.min(toFoe.y, fromFoe.y) - 34), `${oldTo} + ${oldFrom} → ${toFoe.v} + ${fromFoe.v}`, K.n, 1);
     if (typeof ringFx === 'function') ringFx(toFoe.x, toFoe.y, 4, 65, .28, K.n, 1);
     if (typeof sfx === 'function') sfx('select', 1.45, .65);
     bfsWakeId = 's10';
@@ -474,6 +474,7 @@ function bfsSpawnStage(stage = 3, seed = 42) {
   bfsCadetBarrel = true;
   bfsBarrelCd = 0;
   bfsImpCd = 0;
+  if (typeof bannerT !== 'undefined') bannerT = 0;
 
   // Arm exact synthesized guns on the Cross
   mguns = syn.gunIds.map(id => mgDef(id)).filter(Boolean).map(q => ({
