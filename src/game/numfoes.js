@@ -11,11 +11,12 @@ EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .15, ramp: '7onba9', 
 let mguns = [], mshots = [];
 const numBtnCol = q => K[q.c];
 
-function mkNum(v, x, cy) {
+function mkNum(v, x, cy, hsaOpts) {
   const e = mkFoe('num', x, -16, { cy });
   e.elite = false; e.sh = 0; e.spr = 'eGrunt';
   e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.lk = 0; e.lkT = 0; e.nope = 0; e.ok = 0; e.okc = K['7'];
   e.cx = x; e.amp = rnd(14, max(16, W / 2 - 24)); e.ey = 110 + rnd(40); e.cd = rnd(2.5, 5);
+  if (typeof hsaAttachFoe == 'function') hsaAttachFoe(e, hsaOpts);
   numSize(e);
   return e;
 }
@@ -73,6 +74,13 @@ function numMake(it, x, cy, bare, tight) {
     const e = mkRing(it.r, it.v, x, cy), up = e.r + (it.r.length > 2 ? 12 : 2), dn = e.r + 7;      // the counts beside the rings and the gate under them stay inside
     e.sk = skTask('ring', mgPar(it.v, ids));
     if (!bare && hullWanted()) mkHull(e, shell(), undefined, false, { hw: e.r + 16, hh: (up + dn) / 2, oy: (dn - up) / 2 });
+    return e;
+  }
+  if (it && typeof it == 'object' && it.goal) {
+    const e = mkNum(it.v, x, cy, it);
+    const goalPar = it.par || abs((it.target ?? (it.goal == 'fill10' ? 10 : 0)) - it.v) || 1;
+    e.sk = skTask('num', goalPar);
+    if (!bare && hullWanted()) mkHull(e, tight ? max(3, round(hullBudget() * .7)) : hullBudget(), undefined, tight);
     return e;
   }
   const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
@@ -173,6 +181,7 @@ function numMove(e, dt) {
   if (e.midT > 0 && (e.midT -= dt) <= 0) numSettle(e);
   if (e.mod) clockTurn(e, dt);
   if (e.rings) ringStep(e, dt);
+  if (typeof hsaStep == 'function') hsaStep(e, dt);
   const h = e.hull, mw = max(e.rings ? e.r + 20 : e.hw, h ? h.mw : 0);      // a ringed number keeps its counts on the field too
   slingPath(e, clamp(e.cx + sin((h && !e.lk && !h.shell ? h.mt : e.t) * .45 * D.espd + e.ph) * e.amp, mw + 2, W - mw - 2),      // a ship flies on its engines (linked ones keep step with each other)
     e.cy + sin(e.t * 1.3 + e.ph) * 6 - e.ey, dt);                                                                              // unless a black hole has it in hand
@@ -219,13 +228,14 @@ function drawNum(e) {
   if (e.hull) hullDraw(e);
   if (e.mod) return drawClock(e);
   if (e.rings) ringDraw(e);
-  const tr = numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
+  const isBeacon = e.hsa && e.hsa.goal == 'fill10', isCore = e.hsa && e.hsa.goal == 'core';
+  const tr = isBeacon ? 0 : numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
   const x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh, f = floor(e.t * 4) % 2, pul = .5 + .5 * sin(e.t * (3 + tr));
-  const hot = e.flash > 0 || e.ok > 0, base = ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
+  const hot = e.flash > 0 || e.ok > 0, base = isBeacon ? 'a' : isCore ? 'f' : ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
   const edge = e.nope > 0 ? K.i : hot ? e.okc : K[base], dark = K[tr > 2 ? '0' : '1'];
   if (tr > 2) { glow(x, y, w + 6 + pul * 4, K[tr > 3 ? '5' : 'h'], .12 + pul * .12); }      // an aura that breathes
   g.fillStyle = edge;
-  if (tr > 0) {                                        // horns, longer with every look
+  if (tr > 0 && !isCore) {                               // horns, longer with every look
     const hl = 1 + tr;
     for (let i = 0; i < hl; i++) { g.fillRect(x - w + 1 + (i >> 1), y - h - 1 - i, 2 - (i > 1), 1); g.fillRect(x + w - 3 - (i >> 1) + (i > 1), y - h - 1 - i, 2 - (i > 1), 1); }
   }
@@ -282,6 +292,7 @@ function drawNum(e) {
       if (lit & 2) glow(x, ty + 13, 7, e.okc, .5);
     }
   } else text(e.v, x, y - 3 + (tr > 0 ? 2 : 0), hot ? K['7'] : tr > 2 ? K.o : K.v, 1);
+  if (typeof drawHsaBody == 'function' && (!e.hull || e.hull.open)) drawHsaBody(e);
   if (e.hull && !e.hull.open) return hullSeal(e);
   if (e.nope > 0) {                                   // it did not work: a red cross over the number
     g.fillStyle = K.i;
@@ -324,12 +335,24 @@ function mathPress(i) {
   const s = mguns[i];
   if (smUp()) return smPress(i);
   if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
+  const lockTg = typeof hsaPickLock == 'function' ? hsaPickLock() : null;
+  if (lockTg && typeof hsaDoorState == 'function' && !lockTg.eq && !lockTg.iq) {
+    const grp = numLinked(lockTg);
+    let blocked = 0;
+    for (const o of grp) {
+      if (!o.hsa) hsaAttachFoe(o);
+      const st = hsaDoorState(o.hsa, s.q, o.mod | 0, o.dn || 1);
+      if (st.code > 0) { blocked = st.code; o.hsa.wallFlash = .38; o.hsa.wallKind = st.code; }
+    }
+    if (blocked > 0) { s.doorFlash = .38; sfx('tick', .55, .55); return; }
+  }
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
-  mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
+  mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: lockTg });
   P.muz = .07; sfx('shot', 1.6 + MG.indexOf(q) * .08);
 }
 function mathStep(dt) {
+  if (typeof hsaPickLock == 'function') hsaPickLock();
   mgTick(mguns, dt * (P.reload > 0 ? 2.5 : 1));
   for (const m of mshots) {
     m.t += dt;
@@ -361,7 +384,12 @@ function mathStep(dt) {
 function numStruck(e, m) {
   if (e.iq) return iqStruck(e, m);                    // a band to enter, not a zero to reach (ineq.js)
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, grp = numLinked(e), bad = grp.filter(o => !mgFormula(o.v, q, o.mod, o.dn || 1).ok);
+  const q = m.q, grp = numLinked(e);
+  const bad = grp.filter(o => {
+    if (!mgFormula(o.v, q, o.mod, o.dn || 1).ok) return true;
+    if (o.hsa && typeof hsaDoorState == 'function') return hsaDoorState(o.hsa, q, o.mod | 0, o.dn || 1).code > 0;
+    return false;
+  });
   if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
   skShot(e.sk, !bad.length);
   if (bad.length) {                                   // 4 ÷ 3, 2 - 4: nothing happens, and it shows
@@ -374,10 +402,11 @@ function numStruck(e, m) {
   }
   if (smUp()) smShot();
 }
-const numUp = e => e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      // the words go above the bells, the rings, the bar
+const numUp = e => e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : e.hsa ? e.hh + 18 : 12;      // the words go above the bells, the rings, the bar, the cube frame
 function numTake(e, q) {
   const calm = smUp(), up = numUp(e);
   const f = calm ? mgFormula(e.v, q, e.mod, e.dn || 1) : mgHit(e.v0, e.v, q, e.mod, e.dn || 1);      // the smart round pays at the end, not per number
+  if (e.hsa && typeof hsaApply == 'function' && !e.mod && !e.dn) hsaApply(e.hsa, q, true);
   popup(e.x, e.y - up, f.txt, numBtnCol(q));
   if (e.mod) clockSet(e, e.v, f.r, q);
   if (e.dn) {
@@ -389,15 +418,22 @@ function numTake(e, q) {
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
-  if (f.r !== 0) return;
+  const goalDone = e.hsa && !e.mod && !e.dn ? f.r === e.hsa.target : f.r === 0;
+  if (!goalDone) return;
+  if (!calm && !f.zero) {
+    f.coins = max(1, round(sqrt(abs(e.v0) + 10) / 1.4));
+    meta.coins += f.coins;
+    f.unlocked = mgZeroed(1);
+    saveMeta();
+  }
   e.hp = 0; e.dead = true;
   const t = e.sk, best = t && (t.left === undefined || --t.left <= 0) && skDone(t) >= 1;      // the shortest way, no mistake: a star
   if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
   NUM_T.kill(e);
-  for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  for (const u of (f.unlocked || [])) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   return () => {                                      // what the steps have left of the reward (pay.js)
     const c = payNow(e);
-    meta.coins += c - f.coins; saveMeta(); payFly(e, c);
+    meta.coins += c - (f.coins || 0); saveMeta(); payFly(e, c);
     popup(e.x, e.y - up - 10, '+' + c + ' ¤' + (best ? ' ★' : ''), K.o);
   };
 }
@@ -491,5 +527,6 @@ function mathCellDraw(s, i, x, y, c, hub) {
   const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
   for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
   if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
+  if (typeof drawHsaCellOverlay == 'function') drawHsaCellOverlay(s, x0, y0, c);
   mathBtns.push({ x: x0, y: y0, w: c, h: c, i });
 }

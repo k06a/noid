@@ -6,7 +6,7 @@
     },
     {
       "name": "game",
-      "files": ["game/sprites.js", "game/fx.js", "game/world.js", "game/bodies.js", "game/player.js", "game/weapons.js", "game/mathguns.js", "game/skill.js", "game/pay.js", "game/drops.js", "game/stations.js", "game/dyson.js", "game/enemies.js", "game/numfoes.js", "game/ringfoes.js", "game/ineq.js", "game/hullfoes.js", "game/diff.js", "game/waves.js", "game/hud.js", "game/hangar.js", "game/screens.js", "game/run.js"]
+      "files": ["game/sprites.js", "game/fx.js", "game/world.js", "game/bodies.js", "game/player.js", "game/weapons.js", "game/mathguns.js", "game/skill.js", "game/pay.js", "game/drops.js", "game/stations.js", "game/dyson.js", "game/enemies.js", "game/hsabody.js", "game/numfoes.js", "game/ringfoes.js", "game/ineq.js", "game/hullfoes.js", "game/diff.js", "game/waves.js", "game/hud.js", "game/hangar.js", "game/screens.js", "game/run.js"]
     },
     {
       "name": "late",

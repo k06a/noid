@@ -30,7 +30,9 @@ function drawWorld() {
   drawLinks();
   for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (!s.body && !s.dead) s.T.draw(s); }
   if (boss) boss.draw();
-  drawDrops(); drawShots(); drawMath(); drawEshots(); drawBeam(); drawBalls(); drawPaddle();
+  drawDrops(); drawShots(); drawMath(); drawEshots(); drawBeam(); drawBalls();
+  if (typeof drawHsaTargetLock == 'function') drawHsaTargetLock();
+  drawPaddle();
   fxDraw();
   drawFog();
   g.restore(); gg.restore();
@@ -326,5 +328,35 @@ Object.assign(window.NOID, {
   link(...vs) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(vs.map(v => v), fieldY(.3), 1, true).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
-  info() { return { scr: scrName, score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id }; },
+  hsaLocked: () => typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, x: round(hsaLocked.x), y: round(hsaLocked.y), hsa: hsaLocked.hsa } : null,
+  info() { return { scr: scrName, branch: 'feat/hsa-bodies', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, locked: typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, goal: hsaLocked.hsa && hsaLocked.hsa.goal, target: hsaLocked.hsa && hsaLocked.hsa.target } : null }; },
 });
+
+// Optional query-param autostart for zero-loop Workbench preview (?autostart=1&stage=fill10|drain0|core|rect)
+{
+  const qp = typeof location != 'undefined' ? new URLSearchParams(location.search) : null;
+  if (qp && qp.get('autostart') == '1') {
+    const bootStage = () => {
+      if (typeof __have == 'function' && __have() < 2) { setTimeout(bootStage, 40); return; }
+      NOID.start(0, 1, 1);
+      const st = qp.get('stage') || 'fill10';
+      for (const f of foes.slice()) if (!f.num) f.dead = true;
+      for (const f of foes) if (f.num) f.dead = true;
+      numQueue = [];
+      if (st == 'fill10' || st == '1') {
+        mguns = ['a1', 'a2', 's1', 's2'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 7, goal: 'fill10', target: 10 }, { v: 6, goal: 'fill10', target: 10 }], fieldY(.32), 1, true);
+      } else if (st == 'core' || st == '4') {
+        mguns = ['s1', 's2', 's4', 'a1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 13, goal: 'core', target: 7 }], fieldY(.32), 1, true);
+      } else if (st == 'rect' || st == '6') {
+        mguns = ['d2', 'd3', 's4', 's1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 12, goal: 'drain0', form: 'rect', rows: 3, cols: 4 }], fieldY(.32), 1, true);
+      } else {
+        mguns = ['s1', 's2', 's4', 'd2'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 8, goal: 'drain0' }, { v: 14, goal: 'drain0' }], fieldY(.32), 1, true);
+      }
+    };
+    setTimeout(bootStage, 60);
+  }
+}
