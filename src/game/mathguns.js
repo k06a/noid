@@ -39,6 +39,9 @@ const MG = [
   { id: 'm3', op: '×', n: 3, rl: 1.5, c: 'm', need: 45 },
   { id: 's8', op: '-', n: 8, rl: 2.1, c: 'n', need: 55 },
   { id: 'd7', op: '÷', n: 7, rl: 2.8, c: 'i', need: 80 },
+  { id: 'a3', op: '+', n: 3, rl: 1.0, c: 'b', need: 999 },
+  { id: 'a4', op: '+', n: 4, rl: 1.2, c: 'a', need: 999 },
+  { id: 'd4', op: '÷', n: 4, rl: 1.6, c: 'b', need: 999 },
 ];
 const MG_FIXED = ['s1', 'neg']; // always carried: '-1' so every number can reach 0, × -1 as the hub of the cross
 const MG_SLOTS = 6;             // guns carried into a run, the fixed ones included
@@ -50,7 +53,7 @@ const CLOCK_M = 12;           // hours on a clock enemy
 const CLOCK_NEED = 6;         // numbers zeroed in total before clocks start to turn up
 const mgDef = id => MG.find(q => q.id == id);
 const mgLabel = q => q.op + q.n;
-const mgOpen = q => (meta.zeroed | 0) >= q.need;
+const mgOpen = q => q.need < 500 && (meta.zeroed | 0) >= q.need;
 // one more round in the magazine; prices double each time and the stronger guns cost a little more
 const mgMagLvl = q => (meta.mag[q.id] | 0);
 const mgMag = q => MAG0 + mgMagLvl(q);
@@ -84,7 +87,7 @@ let mgReq = [];
 // may a round ask for this gun: it is earned, or one of the next MG_LEND on the ladder
 function mgCan(id) {
   const q = mgDef(id);
-  return !!q && !MG_FIXED.includes(id) && (mgOpen(q) || MG.filter(q => !mgOpen(q)).slice(0, MG_LEND).includes(q));
+  return !!q && q.need < 500 && !MG_FIXED.includes(id) && (mgOpen(q) || MG.filter(q => q.need < 500 && !mgOpen(q)).slice(0, MG_LEND).includes(q));
 }
 // theme: the kind of task the round is about (skill.js); it names its gun right after the numbers
 function mgPlan(theme) {
@@ -117,7 +120,7 @@ function mgApply(v, q, m = 0) {
   if (m) { r = mgRaw(v, q); return r === null ? null : (r % m + m) % m; }
   if (q.op == '÷') { if (!v || v % n) return null; r = v / n; }
   else if (q.op == '×') r = v * n;
-  else { r = q.op == '+' ? v + n : v - n; if (r && (r > 0) != (v > 0)) return null; }      // never across zero
+  else { r = q.op == '+' ? v + n : v - n; if (r && (v ? (r > 0) != (v > 0) : r < 0)) return null; }      // never across zero
   return abs(r) > MG_TOP ? null : r + 0;
 }
 // the same for a fraction v/d in lowest terms: [numerator, denominator, parts changed (1 numerator, 2 denominator),

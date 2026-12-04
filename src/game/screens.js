@@ -329,7 +329,7 @@ Object.assign(window.NOID, {
   give(id) { spawnDrop(P.x, padY() - 30, id); },
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
   hsaLocked: () => typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, x: round(hsaLocked.x), y: round(hsaLocked.y), hsa: hsaLocked.hsa } : null,
-  info() { return { scr: scrName, branch: 'feat/hsa-bodies', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, locked: typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, goal: hsaLocked.hsa && hsaLocked.hsa.goal, target: hsaLocked.hsa && hsaLocked.hsa.target } : null }; },
+  info() { return { scr: scrName, branch: 'dev-hsa-bodies', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, locked: typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, goal: hsaLocked.hsa && hsaLocked.hsa.goal, target: hsaLocked.hsa && hsaLocked.hsa.target } : null }; },
 });
 
 // Optional query-param autostart for zero-loop Workbench preview (?autostart=1&stage=fill10|drain0|core|rect)
@@ -344,17 +344,23 @@ Object.assign(window.NOID, {
       for (const f of foes) if (f.num) f.dead = true;
       numQueue = [];
       if (st == 'fill10' || st == '1') {
-        mguns = ['a1', 'a2', 's1', 's2'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        mguns = ['a1', 'a2', 'a3', 's1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
         numGroup([{ v: 7, goal: 'fill10', target: 10 }, { v: 6, goal: 'fill10', target: 10 }], fieldY(.32), 1, true);
-      } else if (st == 'core' || st == '4') {
-        mguns = ['s1', 's2', 's4', 'a1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
-        numGroup([{ v: 13, goal: 'core', target: 7 }], fieldY(.32), 1, true);
-      } else if (st == 'rect' || st == '6') {
-        mguns = ['d2', 'd3', 's4', 's1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
-        numGroup([{ v: 12, goal: 'drain0', form: 'rect', rows: 3, cols: 4 }], fieldY(.32), 1, true);
+      } else if (st == 'track' || st == '2') {
+        mguns = ['a4', 'a2', 's1', 's2'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 0, goal: 'track', target: 7, trackMax: 10 }], fieldY(.32), 1, true);
+      } else if (st == 'equalize' || st == '3') {
+        mguns = ['a2', 'a1', 's1', 's2'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 6, goal: 'equalize', target: 4 }, { v: 2, goal: 'equalize', target: 4 }], fieldY(.32), 1, true);
+      } else if (st == 'grow' || st == '5') {
+        mguns = ['m2', 'm3', 'a2', 'a1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 3, goal: 'grow', target: 12, targetRows: 4, targetCols: 3 }], fieldY(.32), 1, true);
+      } else if (st == 'fold1' || st == 'rect' || st == '6') {
+        mguns = ['d2', 'd3', 'd4', 's1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 12, goal: 'fold1', target: 1, form: 'rect', rows: 3, cols: 4 }], fieldY(.32), 1, true);
       } else {
-        mguns = ['s1', 's2', 's4', 'd2'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
-        numGroup([{ v: 8, goal: 'drain0' }, { v: 14, goal: 'drain0' }], fieldY(.32), 1, true);
+        mguns = ['a1', 'a2', 's4', 's1'].map(id => MG.find(q => q.id == id)).filter(Boolean).map(q => ({ q, cap: 4, ammo: 4, rt: 0, cd: 0, kick: 0 }));
+        numGroup([{ v: 13, goal: 'core', target: 7 }], fieldY(.32), 1, true);
       }
     };
     setTimeout(bootStage, 60);
