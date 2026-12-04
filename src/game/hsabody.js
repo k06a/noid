@@ -343,6 +343,7 @@ function drawHsaCellOverlay(s, x0, y0, c) {
   if (lockedFoe && !lockedFoe.eq && !lockedFoe.iq) {
     if (!lockedFoe.hsa) hsaAttachFoe(lockedFoe);
     door = hsaDoorState(lockedFoe.hsa, q, lockedFoe.mod | 0, lockedFoe.dn || 1).code;
+    if (door === 0 && s.rectLock && typeof bfsStepGun === 'function' && !bfsStepGun(lockedFoe.hsa, q, true)) door = 2;
   }
   s.door = door;
   if (s.doorFlash > 0) s.doorFlash = Math.max(0, s.doorFlash - (typeof frameDt !== 'undefined' ? frameDt : 0.016));

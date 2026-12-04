@@ -336,6 +336,10 @@ function mathPress(i) {
   if (smUp()) return smPress(i);
   if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
   const lockTg = typeof hsaPickLock == 'function' ? hsaPickLock() : null;
+  if (s.q.id == 'imp' && typeof bfsTriggerImpulse == 'function') {
+    if (bfsTriggerImpulse(lockTg)) s.kick = .18;
+    return;
+  }
   if (lockTg && typeof hsaDoorState == 'function' && !lockTg.eq && !lockTg.iq) {
     const grp = numLinked(lockTg);
     let blocked = 0;
@@ -343,6 +347,9 @@ function mathPress(i) {
       if (!o.hsa) hsaAttachFoe(o);
       const st = hsaDoorState(o.hsa, s.q, o.mod | 0, o.dn || 1);
       if (st.code > 0) { blocked = st.code; o.hsa.wallFlash = .38; o.hsa.wallKind = st.code; }
+      else if (o.rectLock && typeof bfsStepGun == 'function' && !bfsStepGun(o.hsa, s.q, true)) {
+        blocked = 2; o.hsa.wallFlash = .38; o.hsa.wallKind = 2;
+      }
     }
     if (blocked > 0) { s.doorFlash = .38; sfx('tick', .55, .55); return; }
   }
@@ -353,7 +360,9 @@ function mathPress(i) {
 }
 function mathStep(dt) {
   if (typeof hsaPickLock == 'function') hsaPickLock();
-  mgTick(mguns, dt * (P.reload > 0 ? 2.5 : 1));
+  const spd = P.reload > 0 ? 2.5 : 1;
+  mgTick(mguns, dt * spd);
+  if (typeof bfsTick == 'function') bfsTick(dt, spd);
   for (const m of mshots) {
     m.t += dt;
     if ((m.life -= dt) <= 0) { m.dead = true; continue; }
@@ -387,7 +396,8 @@ function numStruck(e, m) {
   const q = m.q, grp = numLinked(e);
   const bad = grp.filter(o => {
     if (!mgFormula(o.v, q, o.mod, o.dn || 1).ok) return true;
-    if (o.hsa && typeof hsaDoorState == 'function') return hsaDoorState(o.hsa, q, o.mod | 0, o.dn || 1).code > 0;
+    if (o.hsa && typeof hsaDoorState == 'function' && hsaDoorState(o.hsa, q, o.mod | 0, o.dn || 1).code > 0) return true;
+    if (o.hsa && o.rectLock && typeof bfsStepGun == 'function' && !bfsStepGun(o.hsa, q, true)) return true;
     return false;
   });
   if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
@@ -461,6 +471,7 @@ function drawLinks() {
       for (const [o, sx] of [[a, 1], [b, -1]]) { const cx = round(o.x + sx * ux * (o.hw + 1)), cy = round(o.y + sx * uy * (o.hw + 1)); g.fillStyle = K.o; g.fillRect(cx - 1, cy - 1, 2, 3); glow(cx, cy, 3, K.o, .6); }
     }
   }
+  if (typeof drawBfsBridges == 'function') drawBfsBridges();
 }
 function drawMath() {
   for (const m of mshots) {
@@ -519,14 +530,33 @@ function drawMathHud(by) {
   if (wasMir) mirOn();
 }
 function mathCellDraw(s, i, x, y, c, hub) {
-  const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
+  const q = s.q, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
+  if (q.id == 'imp' && typeof bfsInspectField == 'function') {
+    const inf = bfsInspectField(), hot = inf.active && bfsImpCd <= 0, col = hot ? K.n : K['4'];
+    panel(x0, y0, c - 1, c - 1, hot ? (floor(timeNow * 5) % 2 ? K.o : K.n) : K['3'], K[s.kick > 0 ? '3' : '2']);
+    text(inf.glyph, x0 + (c - 1) / 2, y0 + (c - 6) / 2 - 4, col, 1, 2);
+    if (bfsImpCd > 0) bar(x0 + 2, y0 + c - 4, c - 5, 2, 1 - bfsImpCd / BFS_IMP_CD, K.o, K['2']);
+    else if (hot) { g.fillStyle = K.o; g.fillRect(x0 + 3, y0 + c - 4, c - 7, 1); glow(x, y, c * .55, K.n, .25); }
+    mathBtns.push({ x: x0, y: y0, w: c, h: c, i });
+    return;
+  }
+  const cadetBrl = typeof bfsCadetBarrel != 'undefined' && bfsCadetBarrel;
+  const woken = typeof bfsWakeT != 'undefined' && bfsWakeT > 0 && bfsWakeId == q.id;
+  const empty = cadetBrl ? bfsBarrelCd > 0 : s.ammo <= 0;
+  const col = woken && floor(timeNow * 8) % 2 ? K['7'] : numBtnCol(q);
   panel(x0, y0, c - 1, c - 1, empty ? K['4'] : col, K[s.kick > 0 ? '3' : hub ? '2' : '1']);
+  if (woken) glowRect(x0, y0, c - 1, c - 1, K.n, .45);
   const sc = textW(lab) * 2 <= c - 1 ? 2 : 1;
   text(lab, x0 + (c - 1) / 2, y0 + (c - 6) / 2 - (sc > 1 ? 7 : 4), empty ? K['4'] : col, 1, sc);
   if (!inp.touch) text(i + 1, x0 + c - 3, y0 + 2, K['4'], 2);
-  const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
-  for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
-  if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
+  if (cadetBrl) {
+    const fr = bfsBarrelCd > 0 ? 1 - bfsBarrelCd / bfsBarrelMax : 1;
+    bar(x0 + 2, y0 + c - 4, c - 5, 2, fr, empty ? K['5'] : col, K['2']);
+  } else {
+    const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
+    for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
+    if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
+  }
   if (typeof drawHsaCellOverlay == 'function') drawHsaCellOverlay(s, x0, y0, c);
   mathBtns.push({ x: x0, y: y0, w: c, h: c, i });
 }
