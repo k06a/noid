@@ -75,6 +75,7 @@ function loadMeta() {
     pz: { s: +(m.pz && m.pz.s) || 0, a: m.pz && m.pz.a && typeof m.pz.a == 'object' ? m.pz.a : {}, h: m.pz && Array.isArray(m.pz.h) ? m.pz.h : [], n: m.pz && m.pz.n | 0, ok: m.pz && m.pz.ok | 0 } };      // rescue puzzles: skill, per-kind correction, recent kinds, asked, solved
   delete meta.eq;
   if (!m.sk && meta.zeroed) skSeen();                 // a pilot from before the skill model has met these kinds already
+  if (typeof ddInit == 'function') ddInit(meta);
 }
 loadMeta();
 function saveMeta() { store.set('meta', meta); }

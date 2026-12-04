@@ -32,7 +32,7 @@ function payOver(e) {
   if (e.payN !== n) { e.payN = n; e.payO = max(e.payO | 0, n + (t.done ? 0 : payRem(e, t)) - t.par); }
   return e.payO;
 }
-const payKept = e => max(1, paySlots(e) - payOver(e));
+const payKept = e => (typeof ddNonPunitivePay == 'function' && ddNonPunitivePay()) ? paySlots(e) : max(1, paySlots(e) - payOver(e));
 const payNow = e => max(1, floor(payBase(e) * payKept(e) / paySlots(e)));
 const payHeld = () => payFx.reduce((s, c) => s + (c.v | 0), 0);      // coins still in the air: not on the counter yet
 // how far under its middle an enemy ends, whatever it is wearing

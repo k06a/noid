@@ -4,6 +4,7 @@ let paused = false, slowMo = 1, shotTick = 0;
 
 function worldStep(dt) {
   runTimers(dt);
+  if (typeof ddStepSession == 'function') ddStepSession(getDdState(), dt, numsAlive() > 0);
   directorStep(dt);
   bodiesPhysics(dt);
   for (const b of bodies) bodyStep(b, dt);
@@ -332,22 +333,58 @@ Object.assign(window.NOID, {
   bfsStage: (st = 3, sd = 42) => bfsSpawnStage(st, sd),
   bfsSynth: (st = 3, sd = 42) => bfsSynth(st, sd),
   impulse: () => bfsTriggerImpulse(),
-  info() { return { scr: scrName, branch: 'feat/integrate-g1-g3', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, locked: typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, goal: hsaLocked.hsa && hsaLocked.hsa.goal, target: hsaLocked.hsa && hsaLocked.hsa.target } : null, bfs: typeof getBfsState == 'function' ? getBfsState() : null }; },
+  dd: () => typeof getDdState == 'function' ? { ...getDdState(), zone: ddZoneName(), next: ddNextFocus() } : null,
+  setRole: r => typeof setDdRole == 'function' ? setDdRole(r) : null,
+  switchSlice(opts = {}) {
+    const role = opts.role || 'cadet';
+    setDdRole(role);
+    if (role == 'arcade') {
+      setBfsCadetBarrel(false);
+      if (opts.title) { clearWorld(); setScreen('title'); return { scr: 'title', role }; }
+      NOID.start(0, 1, 1);
+      return { scr: scrName, role: 'arcade' };
+    }
+    if (scrName != 'play' || P.dead) NOID.start(0, 1, 1);
+    paused = false;
+    for (const f of foes.slice()) if (!f.num) f.dead = true;
+    formations = [];
+    const stMap = { fill10: 1, drain0: 2, bridge10: 3, core: 4, tens: 5, rect: 6 };
+    const st = stMap[opts.stage] || Math.max(1, Math.min(6, +opts.stage || 3));
+    const sd = +(opts.seed || 42);
+    return bfsSpawnStage(st, sd);
+  },
+  info() {
+    const dds = typeof getDdState == 'function' ? getDdState() : null;
+    return {
+      scr: scrName,
+      branch: 'feat/integrate-g1-g3',
+      score, roundN, waveN, waveState,
+      foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length,
+      hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id,
+      nums: foes.filter(e => e.num && !e.dead).map(e => ({ v: e.v, goal: e.hsa && e.hsa.goal, target: e.hsa && e.hsa.target, form: e.hsa && e.hsa.form, rows: e.hsa && e.hsa.rows, cols: e.hsa && e.hsa.cols, bridge: !!e.bridgeId })),
+      locked: typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, goal: hsaLocked.hsa && hsaLocked.hsa.goal, target: hsaLocked.hsa && hsaLocked.hsa.target, tape: typeof hsaTapeText == 'function' ? hsaTapeText(hsaLocked.hsa, true) : '' } : null,
+      bfs: typeof getBfsState == 'function' ? getBfsState() : null,
+      dd: dds ? { role: dds.role, I: dds.I, We: dds.We, tide: dds.tide, stars: dds.stars, overPips: dds.overPips, overT: +dds.overT.toFixed(1), zone: ddZoneName() } : null,
+    };
+  },
 });
 
 {
   const qp = typeof location != 'undefined' ? new URLSearchParams(location.search) : null;
-  if (qp && qp.get('autostart') == '1') {
-    const bootInt = () => {
-      if (typeof __have == 'function' && __have() < 2) { setTimeout(bootInt, 40); return; }
-      NOID.start(0, 1, 1);
-      for (const f of foes.slice()) if (!f.num) f.dead = true;
-      const stMap = { fill10: 1, drain0: 2, bridge10: 3, core: 4, tens: 5, rect: 6 };
-      const rawSt = qp.get('stage') || '3';
-      const st = stMap[rawSt] || Math.max(1, Math.min(6, +rawSt || 3));
-      const sd = +(qp.get('seed') || 42);
-      bfsSpawnStage(st, sd);
-    };
-    setTimeout(bootInt, 60);
+  if (qp) {
+    const role = qp.get('role');
+    if (role == 'cadet' || role == 'arcade') setDdRole(role);
+    if (qp.get('autostart') == '1') {
+      const bootAll = () => {
+        if (typeof __have == 'function' && __have() < 2) { setTimeout(bootAll, 40); return; }
+        NOID.switchSlice({
+          role: role || 'cadet',
+          stage: qp.get('stage') || '3',
+          seed: +(qp.get('seed') || 42),
+          title: qp.get('title') == '1',
+        });
+      };
+      setTimeout(bootAll, 60);
+    }
   }
 }

@@ -156,6 +156,9 @@ function ballStep(b, dt) {
     if (P.shield > 0) {
       P.shield--; b.y = lossY(); b.vy = -abs(b.vy); b.idle = 0;
       sfx('shield'); ringFx(b.x, b.y, 2, 70, .3, K.b); glowFx(b.x, b.y, 14, K.b, .3);
+    } else if (typeof ddSoftFloor == 'function' && ddSoftFloor()) {
+      b.y = lossY(); b.vy = -abs(b.vy); b.idle = 0;
+      sfx('wall', .85); ringFx(b.x, b.y, 2, 48, .22, K.a);
     } else {
       b.dead = true;
       sparks(b.x, H - 26, 10, b.fire > 0 ? 'onmlk' : 'fbea98', 60, .5);
@@ -275,6 +278,7 @@ function drawPaddle() {
 
 function hurtPlayer(d, x) {
   if (P.dead || P.inv > 0 || godMode) return;
+  if (typeof ddOnHurt == 'function') ddOnHurt(getDdState());
   P.hp -= d; P.inv = .5; combo = 0;
   shake(2 + d * .06); flash(.2, [1, .12, .3]); aberr(2.5);
   sfx('hurt');
