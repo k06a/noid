@@ -4,6 +4,7 @@ let paused = false, slowMo = 1, shotTick = 0;
 
 function worldStep(dt) {
   runTimers(dt);
+  if (typeof ddStepSession == 'function') ddStepSession(getDdState(), dt, numsAlive() > 0);
   directorStep(dt);
   bodiesPhysics(dt);
   for (const b of bodies) bodyStep(b, dt);
@@ -326,5 +327,26 @@ Object.assign(window.NOID, {
   link(...vs) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(vs.map(v => v), fieldY(.3), 1, true).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
-  info() { return { scr: scrName, score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id }; },
+  dd: () => typeof getDdState == 'function' ? { ...getDdState(), zone: ddZoneName(), next: ddNextFocus() } : null,
+  setRole: r => typeof setDdRole == 'function' ? setDdRole(r) : null,
+  info() { return { scr: scrName, branch: 'feat/dd-cloud', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, dd: typeof getDdState == 'function' && getDdState() ? { role: getDdState().role, I: getDdState().I, We: getDdState().We, tide: getDdState().tide, stars: getDdState().stars, zone: ddZoneName() } : null }; },
 });
+
+{
+  const qp = typeof location != 'undefined' ? new URLSearchParams(location.search) : null;
+  if (qp) {
+    const role = qp.get('role');
+    if (role == 'cadet' || role == 'arcade') setDdRole(role);
+    if (qp.get('autostart') == '1') {
+      const bootDd = () => {
+        if (typeof __have == 'function' && __have() < 2) { setTimeout(bootDd, 40); return; }
+        if (!role) setDdRole('cadet');
+        NOID.start(0, 1, 1);
+        if (ddIsCadet()) {
+          for (const f of foes.slice()) if (!f.num) f.dead = true;
+        }
+      };
+      setTimeout(bootDd, 60);
+    }
+  }
+}

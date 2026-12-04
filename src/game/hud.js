@@ -25,7 +25,7 @@ function drawHud() {
   if (combo > 1) {
     text('×' + combo, 3, 14, K.i);
     bar(3, 22, 18, 1, comboT / 2.8, K.i, K['2']);
-  }
+  } else if (typeof drawDdHud == 'function') drawDdHud();
   // the wave's maths tasks: solved out of all, and the same as a bar. The wave ends when the bar is full
   if (waveState == 0 && numsLeft()) {
     const all = max(waveTasks, numsLeft()), got = all - numsLeft(), s = got + '/' + all;

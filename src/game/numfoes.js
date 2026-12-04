@@ -180,7 +180,9 @@ function numMove(e, dt) {
   if (e.iq) iqTick(e, dt);
   if (h) hullStep(e, dt);
   if (e.st >= 7 || (h && h.guns > 0)) return;          // nothing shoots while a hole whirls it; a ship with guns left does its shooting with them
-  if ((e.cd -= dt) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
+  if (typeof ddAllowNumFire == 'function' && !ddAllowNumFire()) return;
+  const fmul = typeof ddNextFocus == 'function' && ddIsCadet() ? max(.35, ddNextFocus().fireMul) : 1;
+  if ((e.cd -= dt * fmul) <= 0 && e.ey <= 0) { e.cd = rnd(3, 5.5) / D.fire / (1 + roundN * .04); eshot(e.x, e.y + e.hh, 0, 62 * D.bspd); sfx('ebul'); }
 }
 // The hand of a clock runs to its new hour the way the operation went: backwards for minus, forwards for plus and
 // multiplying, as many laps as the arithmetic took. va and vt count hours without wrapping until it gets there.
@@ -326,6 +328,7 @@ function mathPress(i) {
   if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
+  if (typeof getDdState == 'function' && getDdState()) getDdState().idleT = 0;
   mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
   P.muz = .07; sfx('shot', 1.6 + MG.indexOf(q) * .08);
 }
@@ -392,11 +395,16 @@ function numTake(e, q) {
   if (f.r !== 0) return;
   e.hp = 0; e.dead = true;
   const t = e.sk, best = t && (t.left === undefined || --t.left <= 0) && skDone(t) >= 1;      // the shortest way, no mistake: a star
+  if (typeof ddRecordTask == 'function' && getDdState()) {
+    const ddr = ddRecordTask(getDdState(), { shots: t ? t.ok : 1, par: t ? t.par : 1, bad: t ? t.bad : 0, usedImpulse: false, solveSec: max(1, e.t || 3), topic: 'fill10' });
+    ddSyncMeta();
+    if (ddr.overdriveTriggered) { P.reload = max(P.reload, 6); P.shield = max(P.shield, 1); popup(W / 2, fieldY(.42), '★ OVERDRIVE ★', K.n, 1); sfx('select', 1.5, .8); }
+  }
   if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
   NUM_T.kill(e);
   for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   return () => {                                      // what the steps have left of the reward (pay.js)
-    const c = payNow(e);
+    const c = payNow(e) + (best && typeof ddIsCadet == 'function' && ddIsCadet() ? 1 : 0);
     meta.coins += c - f.coins; saveMeta(); payFly(e, c);
     popup(e.x, e.y - up - 10, '+' + c + ' ¤' + (best ? ' ★' : ''), K.o);
   };
