@@ -283,7 +283,7 @@ SCR.hangar = {
       y += h + 2;
     });
     // the same reveal as the ships: the next gun with what it takes, the one after as a shadow
-    if (!rd) MG.filter(q => !mgOpen(q)).slice(0, SHIP_AHEAD).forEach((q, k) => {
+    if (!rd) MG.filter(q => q.need < 500 && !mgOpen(q)).slice(0, SHIP_AHEAD).forEach((q, k) => {
       if (seen(18)) gunRow(q, y, false, false, k > 0, false);
       if (tp && tapped(ox, y, cw, 18)) sfx('bad', 1.3, .5);
       y += 20;

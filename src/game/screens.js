@@ -326,5 +326,25 @@ Object.assign(window.NOID, {
   link(...vs) { for (const e of foes) if (e.num) e.dead = true; numQueue = []; return numGroup(vs.map(v => v), fieldY(.3), 1, true).map(e => e.v); },
   give(id) { spawnDrop(P.x, padY() - 30, id); },
   skip() { for (const s of solids) if (s.req || foes.includes(s)) damage(s, 1e4, null); },
-  info() { return { scr: scrName, score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id }; },
+  bfsStage: (st = 3, sd = 42) => bfsSpawnStage(st, sd),
+  bfsSynth: (st = 3, sd = 42) => bfsSynth(st, sd),
+  impulse: () => bfsTriggerImpulse(),
+  info() { return { scr: scrName, branch: 'feat/bfs-impulses', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, bfs: typeof getBfsState == 'function' ? getBfsState() : null }; },
 });
+
+{
+  const qp = typeof location != 'undefined' ? new URLSearchParams(location.search) : null;
+  if (qp && qp.get('autostart') == '1') {
+    const bootBfs = () => {
+      if (typeof __have == 'function' && __have() < 2) { setTimeout(bootBfs, 40); return; }
+      NOID.start(0, 1, 1);
+      for (const f of foes.slice()) if (!f.num) f.dead = true;
+      const stMap = { fill10: 1, drain0: 2, bridge10: 3, core: 4, tens: 5, rect: 6 };
+      const rawSt = qp.get('stage') || '3';
+      const st = stMap[rawSt] || Math.max(1, Math.min(6, +rawSt || 3));
+      const sd = +(qp.get('seed') || 42);
+      bfsSpawnStage(st, sd);
+    };
+    setTimeout(bootBfs, 60);
+  }
+}

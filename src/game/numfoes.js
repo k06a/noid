@@ -11,11 +11,12 @@ EK.num = { s: 'eGrunt', hp: 1, sc: 60, hw: 7, hh: 6, drop: .15, ramp: '7onba9', 
 let mguns = [], mshots = [];
 const numBtnCol = q => K[q.c];
 
-function mkNum(v, x, cy) {
+function mkNum(v, x, cy, hsaOpts) {
   const e = mkFoe('num', x, -16, { cy });
   e.elite = false; e.sh = 0; e.spr = 'eGrunt';
   e.T = NUM_T; e.num = true; e.v = e.v0 = v; e.lk = 0; e.lkT = 0; e.nope = 0; e.ok = 0; e.okc = K['7'];
   e.cx = x; e.amp = rnd(14, max(16, W / 2 - 24)); e.ey = 110 + rnd(40); e.cd = rnd(2.5, 5);
+  if (hsaOpts) e.hsa = { v0: v, v, goal: hsaOpts.goal || 'drain0', target: hsaOpts.target ?? (hsaOpts.goal == 'fill10' ? 10 : 0), form: hsaOpts.form || 'tenframe', rows: hsaOpts.rows || 0, cols: hsaOpts.cols || 0, unpacked: false, steps: [], ghost: null };
   numSize(e);
   return e;
 }
@@ -73,6 +74,12 @@ function numMake(it, x, cy, bare, tight) {
     const e = mkRing(it.r, it.v, x, cy), up = e.r + (it.r.length > 2 ? 12 : 2), dn = e.r + 7;      // the counts beside the rings and the gate under them stay inside
     e.sk = skTask('ring', mgPar(it.v, ids));
     if (!bare && hullWanted()) mkHull(e, shell(), undefined, false, { hw: e.r + 16, hh: (up + dn) / 2, oy: (dn - up) / 2 });
+    return e;
+  }
+  if (it && typeof it == 'object' && it.goal) {
+    const e = mkNum(it.v, x, cy, it);
+    e.sk = skTask('num', it.par || 2);
+    if (!bare && hullWanted()) mkHull(e, tight ? max(3, round(hullBudget() * .7)) : hullBudget(), undefined, tight);
     return e;
   }
   const e = it.c ? mkClock(it.c, x, cy) : it.f ? mkFrac(it.f[0], it.f[1], x, cy) : mkNum(it, x, cy);
@@ -324,13 +331,19 @@ function mathPress(i) {
   const s = mguns[i];
   if (smUp()) return smPress(i);
   if (!s || scrName != 'play' || paused || P.dead || pzUp()) return;
+  if (s.q.id == 'imp' && typeof bfsTriggerImpulse == 'function') {
+    if (bfsTriggerImpulse()) s.kick = .18;
+    return;
+  }
   const q = mgTake(s);
   if (!q) { sfx('tick', .6, .6); return; }
   mshots.push({ q, x: P.x, y: padY() - 8, vx: 0, vy: -330, life: 2.6, t: 0, tg: null });
   P.muz = .07; sfx('shot', 1.6 + MG.indexOf(q) * .08);
 }
 function mathStep(dt) {
-  mgTick(mguns, dt * (P.reload > 0 ? 2.5 : 1));
+  const spd = P.reload > 0 ? 2.5 : 1;
+  mgTick(mguns, dt * spd);
+  if (typeof bfsTick == 'function') bfsTick(dt, spd);
   for (const m of mshots) {
     m.t += dt;
     if ((m.life -= dt) <= 0) { m.dead = true; continue; }
@@ -361,7 +374,12 @@ function mathStep(dt) {
 function numStruck(e, m) {
   if (e.iq) return iqStruck(e, m);                    // a band to enter, not a zero to reach (ineq.js)
   if (e.eq) return eqStruck(e, m);                    // a layered shield, not a number (late/equation.js)
-  const q = m.q, grp = numLinked(e), bad = grp.filter(o => !mgFormula(o.v, q, o.mod, o.dn || 1).ok);
+  const q = m.q, grp = numLinked(e);
+  const bad = grp.filter(o => {
+    if (!mgFormula(o.v, q, o.mod, o.dn || 1).ok) return true;
+    if (o.hsa && typeof bfsStepGun == 'function') return !bfsStepGun(o.hsa, q, !!o.rectLock);
+    return false;
+  });
   if (grp.length > 1) for (const o of grp) { o.lkT = .3; o.lkC = bad.length ? K.i : numBtnCol(q); }
   skShot(e.sk, !bad.length);
   if (bad.length) {                                   // 4 ÷ 3, 2 - 4: nothing happens, and it shows
@@ -378,6 +396,10 @@ const numUp = e => e.mod ? 21 : e.rings ? e.r + 22 : e.dn ? e.hh + 6 : 12;      
 function numTake(e, q) {
   const calm = smUp(), up = numUp(e);
   const f = calm ? mgFormula(e.v, q, e.mod, e.dn || 1) : mgHit(e.v0, e.v, q, e.mod, e.dn || 1);      // the smart round pays at the end, not per number
+  if (e.hsa && typeof bfsStepGun == 'function') {
+    const nx = bfsStepGun(e.hsa, q, !!e.rectLock);
+    if (nx) Object.assign(e.hsa, nx);
+  }
   popup(e.x, e.y - up, f.txt, numBtnCol(q));
   if (e.mod) clockSet(e, e.v, f.r, q);
   if (e.dn) {
@@ -389,15 +411,17 @@ function numTake(e, q) {
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
-  if (f.r !== 0) return;
+  const goalDone = e.hsa && !e.mod && !e.dn ? f.r === e.hsa.target : f.r === 0;
+  if (!goalDone) return;
+  if (!calm && !f.zero) { f.coins = 2; meta.coins += 2; f.unlocked = mgZeroed(1); saveMeta(); }
   e.hp = 0; e.dead = true;
   const t = e.sk, best = t && (t.left === undefined || --t.left <= 0) && skDone(t) >= 1;      // the shortest way, no mistake: a star
   if (calm) { boom(e.x, e.y, 2, EK.num.ramp); ringFx(e.x, e.y, 3, 90, .3, K['7'], 1); return; }
   NUM_T.kill(e);
-  for (const u of f.unlocked) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
+  for (const u of (f.unlocked || [])) { popup(W / 2, fieldY(.4), T('newGun') + ' ' + mgLabel(u), K[u.c], 1); sfx('select'); }
   return () => {                                      // what the steps have left of the reward (pay.js)
     const c = payNow(e);
-    meta.coins += c - f.coins; saveMeta(); payFly(e, c);
+    meta.coins += c - (f.coins || 0); saveMeta(); payFly(e, c);
     popup(e.x, e.y - up - 10, '+' + c + ' ¤' + (best ? ' ★' : ''), K.o);
   };
 }
@@ -425,6 +449,7 @@ function drawLinks() {
       for (const [o, sx] of [[a, 1], [b, -1]]) { const cx = round(o.x + sx * ux * (o.hw + 1)), cy = round(o.y + sx * uy * (o.hw + 1)); g.fillStyle = K.o; g.fillRect(cx - 1, cy - 1, 2, 3); glow(cx, cy, 3, K.o, .6); }
     }
   }
+  if (typeof drawBfsBridges == 'function') drawBfsBridges();
 }
 function drawMath() {
   for (const m of mshots) {
@@ -483,13 +508,32 @@ function drawMathHud(by) {
   if (wasMir) mirOn();
 }
 function mathCellDraw(s, i, x, y, c, hub) {
-  const q = s.q, col = numBtnCol(q), empty = s.ammo <= 0, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
+  const q = s.q, x0 = round(x - c / 2), y0 = round(y - c / 2), lab = mgLabel(q);
+  if (q.id == 'imp' && typeof bfsInspectField == 'function') {
+    const inf = bfsInspectField(), hot = inf.active && bfsImpCd <= 0, col = hot ? K.n : K['4'];
+    panel(x0, y0, c - 1, c - 1, hot ? (floor(timeNow * 5) % 2 ? K.o : K.n) : K['3'], K[s.kick > 0 ? '3' : '2']);
+    text(inf.glyph, x0 + (c - 1) / 2, y0 + (c - 6) / 2 - 4, col, 1, 2);
+    if (bfsImpCd > 0) bar(x0 + 2, y0 + c - 4, c - 5, 2, 1 - bfsImpCd / BFS_IMP_CD, K.o, K['2']);
+    else if (hot) { g.fillStyle = K.o; g.fillRect(x0 + 3, y0 + c - 4, c - 7, 1); glow(x, y, c * .55, K.n, .25); }
+    mathBtns.push({ x: x0, y: y0, w: c, h: c, i });
+    return;
+  }
+  const cadetBrl = typeof bfsCadetBarrel != 'undefined' && bfsCadetBarrel;
+  const woken = typeof bfsWakeT != 'undefined' && bfsWakeT > 0 && bfsWakeId == q.id;
+  const empty = cadetBrl ? bfsBarrelCd > 0 : s.ammo <= 0;
+  const col = woken && floor(timeNow * 8) % 2 ? K['7'] : numBtnCol(q);
   panel(x0, y0, c - 1, c - 1, empty ? K['4'] : col, K[s.kick > 0 ? '3' : hub ? '2' : '1']);
+  if (woken) glowRect(x0, y0, c - 1, c - 1, K.n, .45);
   const sc = textW(lab) * 2 <= c - 1 ? 2 : 1;
   text(lab, x0 + (c - 1) / 2, y0 + (c - 6) / 2 - (sc > 1 ? 7 : 4), empty ? K['4'] : col, 1, sc);
   if (!inp.touch) text(i + 1, x0 + c - 3, y0 + 2, K['4'], 2);
-  const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
-  for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
-  if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
+  if (cadetBrl) {
+    const fr = bfsBarrelCd > 0 ? 1 - bfsBarrelCd / bfsBarrelMax : 1;
+    bar(x0 + 2, y0 + c - 4, c - 5, 2, fr, empty ? K['5'] : col, K['2']);
+  } else {
+    const pw = max(1, min(3, floor((c - 5) / s.cap) - 1)), ph = c >= 20 ? 3 : 2;
+    for (let k = 0; k < s.cap; k++) { g.fillStyle = k < s.ammo ? col : K['3']; g.fillRect(x0 + 2 + k * (pw + 1), y0 + c - ph - 4, pw, ph); }
+    if (s.ammo < s.cap) { g.fillStyle = col; g.fillRect(x0 + 2, y0 + c - 3, round((c - 5) * s.rt / q.rl), 1); }
+  }
   mathBtns.push({ x: x0, y: y0, w: c, h: c, i });
 }
