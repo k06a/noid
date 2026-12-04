@@ -42,7 +42,9 @@ const MG = [
   // Stage-lent structural & place-value calibers (need: 999 keeps classic Hangar unlock ladder untouched)
   { id: 'a3', op: '+', n: 3, rl: 1.0, c: 'b', need: 999 },
   { id: 'a4', op: '+', n: 4, rl: 1.2, c: 'a', need: 999 },
+  { id: 'm4', op: '×', n: 4, rl: 1.7, c: 'm', need: 999 },
   { id: 's10', op: '-', n: 10, rl: 1.8, c: 'n', need: 999 },
+  { id: 'd4', op: '÷', n: 4, rl: 1.6, c: 'b', need: 999 },
   { id: 'd6', op: '÷', n: 6, rl: 1.8, c: 'e', need: 999 },
   { id: 'd9', op: '÷', n: 9, rl: 2.0, c: '6', need: 999 },
   { id: 'imp', op: '⇄', n: 0, rl: .4, c: 'o', arm: 4, lbl: '⇄', need: 999 },
@@ -124,7 +126,7 @@ function mgApply(v, q, m = 0) {
   if (m) { r = mgRaw(v, q); return r === null ? null : (r % m + m) % m; }
   if (q.op == '÷') { if (!v || v % n) return null; r = v / n; }
   else if (q.op == '×') r = v * n;
-  else { r = q.op == '+' ? v + n : v - n; if (r && (r > 0) != (v > 0)) return null; }      // never across zero
+  else { r = q.op == '+' ? v + n : v - n; if (r && (v ? (r > 0) != (v > 0) : r < 0)) return null; }      // never across zero
   return abs(r) > MG_TOP ? null : r + 0;
 }
 // the same for a fraction v/d in lowest terms: [numerator, denominator, parts changed (1 numerator, 2 denominator),

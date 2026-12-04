@@ -24,6 +24,11 @@ function ddDefault(role = 'cadet') {
     impulsesUsed: 0,      // Structural impulses triggered recently
     srs: {                // Spaced-repetition Rescue Capsule boxes per topic
       fill10: { box: 0, dueAt: 0 },
+      track: { box: 0, dueAt: 0 },
+      equalize: { box: 0, dueAt: 0 },
+      roundup: { box: 0, dueAt: 0 },
+      grow: { box: 0, dueAt: 0 },
+      fold1: { box: 0, dueAt: 0 },
       bridge10: { box: 0, dueAt: 0 },
       core: { box: 0, dueAt: 0 },
       rect: { box: 0, dueAt: 0 },
@@ -149,7 +154,7 @@ function ddNextFocus(st = ddState, nowMs = Date.now()) {
   // 1. Check SRS Rescue Capsule due items first
   for (const [topic, rec] of Object.entries(st.srs)) {
     if (rec.dueAt > 0 && nowMs >= rec.dueAt) {
-      const map = { fill10: 1, bridge10: 3, core: 4, rect: 6 };
+      const map = { fill10: 1, track: 2, equalize: 3, roundup: 4, grow: 5, fold1: 6, bridge10: 7, core: 4, rect: 6 };
       return {
         stage: map[topic] || 3,
         reason: 'srs-capsule',
@@ -166,15 +171,15 @@ function ddNextFocus(st = ddState, nowMs = Date.now()) {
   let stage = 1, reason = 'diagonal';
 
   if (tilt > 0.8) {
-    // I > We: high speed/spam, low structure -> give structural stage where 0.4s impulse beats brute spam
-    stage = st.We < 2.6 ? 3 : st.We < 4.5 ? 4 : 6;
+    // I > We: high speed/spam, low structure -> give structural stage where 0.4s impulse / round-up beats brute spam
+    stage = st.We < 2.4 ? 3 : st.We < 3.8 ? 7 : st.We < 5.2 ? 4 : 6;
     reason = 'balance-We';
   } else if (tilt < -0.8) {
-    // We > I: understands structure, hesitant speed -> give brisk confidence stage
-    stage = st.I < 2.5 ? 1 : 2;
+    // We > I: understands structure, hesitant speed -> give brisk upward fluency stage
+    stage = st.I < 2.3 ? 1 : st.I < 4.0 ? 2 : 5;
     reason = 'balance-I';
   } else {
-    stage = effDiag < 1.9 ? 1 : effDiag < 2.8 ? 2 : effDiag < 4.0 ? 3 : effDiag < 5.2 ? 4 : effDiag < 6.8 ? 5 : 6;
+    stage = effDiag < 1.8 ? 1 : effDiag < 2.6 ? 2 : effDiag < 3.5 ? 7 : effDiag < 4.5 ? 3 : effDiag < 5.6 ? 4 : effDiag < 6.8 ? 5 : 6;
     reason = 'diagonal';
   }
 

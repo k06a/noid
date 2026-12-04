@@ -242,10 +242,12 @@ function drawNum(e) {
   if (e.hull) hullDraw(e);
   if (e.mod) return drawClock(e);
   if (e.rings) ringDraw(e);
-  const isBeacon = e.hsa && e.hsa.goal == 'fill10', isCore = e.hsa && e.hsa.goal == 'core';
+  const hGoal = e.hsa && e.hsa.goal;
+  const isBeacon = hGoal == 'fill10' || hGoal == 'track' || hGoal == 'equalize' || hGoal == 'grow' || hGoal == 'fold1', isCore = hGoal == 'core';
   const tr = isBeacon ? 0 : numTier(e.v), jx = e.nope > 0 ? round(sin(e.nope * 70) * 2) : tr > 3 && chance(.08) ? rsign() : 0;
   const x = round(e.x) + jx, y = round(e.y), w = e.hw, h = e.hh, f = floor(e.t * 4) % 2, pul = .5 + .5 * sin(e.t * (3 + tr));
-  const hot = e.flash > 0 || e.ok > 0, base = isBeacon ? 'a' : isCore ? 'f' : ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
+  const hot = e.flash > 0 || e.ok > 0;
+  const base = hGoal == 'fill10' ? 'a' : hGoal == 'track' ? 'd' : hGoal == 'equalize' ? (e.v == e.hsa.target ? 'b' : 'o') : hGoal == 'grow' ? 'm' : hGoal == 'fold1' ? 'e' : isCore ? 'f' : ['b', 'o', 'n', 'i', floor(e.t * 10) % 3 ? 'i' : '6'][tr];
   const edge = e.nope > 0 ? K.i : hot ? e.okc : K[base], dark = K[tr > 2 ? '0' : '1'];
   if (tr > 2) { glow(x, y, w + 6 + pul * 4, K[tr > 3 ? '5' : 'h'], .12 + pul * .12); }      // an aura that breathes
   g.fillStyle = edge;
@@ -441,8 +443,14 @@ function numTake(e, q) {
     e.dn = f.d > 1 ? f.d : 0;
   }
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
+  if (q.op == '+' && f.r > 0 && f.r % 10 == 0 && (!e.hsa || e.hsa.goal == 'drain0') && typeof bfsWakeRoundTen == 'function') bfsWakeRoundTen(f.r);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
+  if (e.equalId && typeof bfsFinishEqualGroup == 'function') {
+    const eqGrp = foes.filter(o => o.num && !o.dead && o.equalId == e.equalId);
+    bfsFinishEqualGroup(eqGrp);
+    return;
+  }
   const goalDone = e.hsa && !e.mod && !e.dn ? f.r === e.hsa.target : f.r === 0;
   if (!goalDone) return;
   if (!calm && !f.zero) {
@@ -455,7 +463,8 @@ function numTake(e, q) {
   const t = e.sk, best = t && (t.left === undefined || --t.left <= 0) && skDone(t) >= 1;      // the shortest way, no mistake: a star
   if (typeof ddRecordTask == 'function' && getDdState()) {
     const usedImp = typeof getBfsState == 'function' && getBfsState().wakeT > 0;
-    const topic = e.bridgeId ? 'bridge10' : e.hsa && e.hsa.form == 'rect' ? 'rect' : e.hsa && e.hsa.goal == 'core' ? 'core' : 'fill10';
+    const hGoal = e.hsa && e.hsa.goal;
+    const topic = e.bridgeId ? 'bridge10' : hGoal && hGoal != 'drain0' ? hGoal : 'roundup';
     const ddr = ddRecordTask(getDdState(), { shots: t ? t.ok : 1, par: t ? t.par : 1, bad: t ? t.bad : 0, usedImpulse: usedImp, solveSec: max(1, e.t || 3), topic });
     ddSyncMeta();
     if (ddr.overdriveTriggered) { P.reload = max(P.reload, 6); P.shield = max(P.shield, 1); popup(W / 2, fieldY(.42), '★ OVERDRIVE ★', K.n, 1); sfx('select', 1.5, .8); }

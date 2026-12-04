@@ -348,8 +348,8 @@ Object.assign(window.NOID, {
     paused = false;
     for (const f of foes.slice()) if (!f.num) f.dead = true;
     formations = [];
-    const stMap = { fill10: 1, drain0: 2, bridge10: 3, core: 4, tens: 5, rect: 6 };
-    const st = stMap[opts.stage] || Math.max(1, Math.min(6, +opts.stage || 3));
+    const stMap = { fill10: 1, track: 2, equalize: 3, roundup: 4, grow: 5, fold1: 6, bridge10: 7, rect: 6, drain0: 4, core: 4 };
+    const st = stMap[opts.stage] || Math.max(1, Math.min(7, +opts.stage || 3));
     const sd = +(opts.seed || 42);
     return bfsSpawnStage(st, sd);
   },
@@ -357,11 +357,11 @@ Object.assign(window.NOID, {
     const dds = typeof getDdState == 'function' ? getDdState() : null;
     return {
       scr: scrName,
-      branch: 'feat/integrate-g1-g3',
+      branch: 'dev',
       score, roundN, waveN, waveState,
       foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length,
       hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id,
-      nums: foes.filter(e => e.num && !e.dead).map(e => ({ v: e.v, goal: e.hsa && e.hsa.goal, target: e.hsa && e.hsa.target, form: e.hsa && e.hsa.form, rows: e.hsa && e.hsa.rows, cols: e.hsa && e.hsa.cols, bridge: !!e.bridgeId })),
+      nums: foes.filter(e => e.num && !e.dead).map(e => ({ v: e.v, goal: e.hsa && e.hsa.goal, target: e.hsa && e.hsa.target, form: e.hsa && e.hsa.form, rows: e.hsa && e.hsa.rows, cols: e.hsa && e.hsa.cols, bridge: !!e.bridgeId, equalize: !!e.equalId })),
       locked: typeof hsaLocked != 'undefined' && hsaLocked ? { v: hsaLocked.v, goal: hsaLocked.hsa && hsaLocked.hsa.goal, target: hsaLocked.hsa && hsaLocked.hsa.target, tape: typeof hsaTapeText == 'function' ? hsaTapeText(hsaLocked.hsa, true) : '' } : null,
       bfs: typeof getBfsState == 'function' ? getBfsState() : null,
       dd: dds ? { role: dds.role, I: dds.I, We: dds.We, tide: dds.tide, stars: dds.stars, overPips: dds.overPips, overT: +dds.overT.toFixed(1), zone: ddZoneName() } : null,
