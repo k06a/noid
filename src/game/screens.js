@@ -329,7 +329,7 @@ Object.assign(window.NOID, {
   bfsStage: (st = 3, sd = 42) => bfsSpawnStage(st, sd),
   bfsSynth: (st = 3, sd = 42) => bfsSynth(st, sd),
   impulse: () => bfsTriggerImpulse(),
-  info() { return { scr: scrName, branch: 'feat/bfs-impulses', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, bfs: typeof getBfsState == 'function' ? getBfsState() : null }; },
+  info() { return { scr: scrName, branch: 'dev-bfs-impulses', score, roundN, waveN, waveState, foes: foes.length, solids: solids.length, balls: balls.length, shots: shots.length, eshots: eshots.length, hp: round(P.hp), ptc: ptc.length, boss: boss ? round(boss.hp) : null, sector: sector && sector.id, bfs: typeof getBfsState == 'function' ? getBfsState() : null }; },
 });
 
 {
@@ -339,9 +339,9 @@ Object.assign(window.NOID, {
       if (typeof __have == 'function' && __have() < 2) { setTimeout(bootBfs, 40); return; }
       NOID.start(0, 1, 1);
       for (const f of foes.slice()) if (!f.num) f.dead = true;
-      const stMap = { fill10: 1, drain0: 2, bridge10: 3, core: 4, tens: 5, rect: 6 };
+      const stMap = { fill10: 1, track: 2, equalize: 3, roundup: 4, grow: 5, fold1: 6, bridge10: 7, rect: 6, drain0: 4, core: 4 };
       const rawSt = qp.get('stage') || '3';
-      const st = stMap[rawSt] || Math.max(1, Math.min(6, +rawSt || 3));
+      const st = stMap[rawSt] || Math.max(1, Math.min(7, +rawSt || 3));
       const sd = +(qp.get('seed') || 42);
       bfsSpawnStage(st, sd);
     };

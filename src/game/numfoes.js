@@ -409,8 +409,14 @@ function numTake(e, q) {
     e.dn = f.d > 1 ? f.d : 0;
   }
   e.v = f.r; e.flash = .09; e.ok = .25; e.okc = numBtnCol(q); numSize(e);
+  if (q.op == '+' && f.r > 0 && f.r % 10 == 0 && (!e.hsa || e.hsa.goal == 'drain0') && typeof bfsWakeRoundTen == 'function') bfsWakeRoundTen(f.r);
   ringFx(e.x, e.y, 3, 50, .2, numBtnCol(q));
   sfx('pick', 1 + .1 * min(6, abs(e.v0) / max(1, abs(e.v))), .6);
+  if (e.equalId && typeof bfsFinishEqualGroup == 'function') {
+    const eqGrp = foes.filter(o => o.num && !o.dead && o.equalId == e.equalId);
+    bfsFinishEqualGroup(eqGrp);
+    return;
+  }
   const goalDone = e.hsa && !e.mod && !e.dn ? f.r === e.hsa.target : f.r === 0;
   if (!goalDone) return;
   if (!calm && !f.zero) { f.coins = 2; meta.coins += 2; f.unlocked = mgZeroed(1); saveMeta(); }
