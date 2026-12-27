@@ -72,6 +72,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5d3b20;color:#fff;fon
 .sh.m>.chip,.sh.d>.chip,.sh.d>.bar{color:#b35705}
 .sh.d{flex-direction:column;gap:.09em;padding:.13em .26em}
 .sh.d>.num{display:inline-flex;align-items:center}
+.sh.d.row{flex-direction:row;gap:.16em;padding:.13em .2em}
 .sh.d>.bar{align-self:stretch;height:.08em;border-radius:1em;background:currentColor}
 .par{display:inline-flex;align-items:center;border:solid var(--ink);border-width:0 .09em;border-radius:.55em/50%;padding:0 .12em}
 .bomb{display:inline-block;width:2.05em;height:2.3em;flex:none}
@@ -127,9 +128,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5d3b20;color:#fff;fon
 #flash{position:absolute;inset:0;background:radial-gradient(circle at var(--x,50%) var(--y,40%),#fff 0,#ffd24a 18%,#ff6a1a 38%,rgba(60,10,0,.9) 70%);opacity:0}
 #flash.on{animation:flash 1s ease-out}
 .shake #app{animation:quake .5s}
-#veil{position:fixed;inset:0;display:none;place-items:center;background:rgba(20,8,0,.6);cursor:pointer}
-#veil.on{display:grid}
-#veil svg{width:96px;height:96px;fill:#ffe8c2;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+#veil{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:rgba(20,8,0,.66);cursor:pointer}
+#veil.on{display:flex}
+#veil>svg{width:96px;height:96px;fill:#ffe8c2;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+#opt{display:flex;gap:14px}
+#opt button{width:112px;height:76px;border-radius:14px;border:3px solid transparent;background:var(--paper);color:var(--ink);font-family:inherit;font-weight:800;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;gap:.25em;cursor:pointer;opacity:.6;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+#opt button.on{opacity:1;border-color:#ffd45e}
+#opt em{font-style:normal;color:#b35705}
+#opt i{display:inline-block;width:.8em;height:.8em;border-radius:50%;background:#22252d}
+#opt .fr{display:inline-flex;flex-direction:column;align-items:center;gap:.14em}
+#opt .fr u{display:block;width:1.3em;height:.12em;border-radius:1em;background:#b35705}
 
 @keyframes flick{50%{transform:scale(.72) rotate(40deg);opacity:.8}}
 @keyframes bump{35%{transform:scale(1.32)}}
@@ -179,7 +187,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5d3b20;color:#fff;fon
   <footer id="pad"><svg id="dial" viewBox="-104 -104 208 208"></svg></footer>
 </div>
 <div id="fx"><div id="flash"></div></div>
-<div id="veil"><svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg></div>
+<div id="veil"><svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg>
+  <div id="opt"><button data-frac="0" aria-label="division in a line"><i></i><em>÷ 2</em></button><button data-frac="1" aria-label="division as a fraction"><span class="fr"><i></i><u></u><em>2</em></span></button></div>
+</div>
 <script src="model.js"></script>
 <script src="app.js"></script>
 </body>

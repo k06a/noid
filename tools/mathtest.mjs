@@ -155,6 +155,23 @@ await shot('math-8-answer-shown');
 await sleep(6500);
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play', 3], 'then a bomb one level simpler');
 
+// division is written in the line; the pause screen switches to a fraction bar and back
+await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['d', 2]], 5, true); });
+eq(await page.evaluate(() => [document.querySelector('#eq .lhs').textContent.replace(/^\d+/, ''), !!document.querySelector('#eq .sh.d.row>.par'), !!document.querySelector('#eq .bar')]), ['+3÷2', true, false], '(x + 3) ÷ 2 in the line, with brackets');
+await page.click('#pause'); await sleep(100);
+const fr = await page.evaluate(() => { const r = document.querySelector('#opt button[data-frac="1"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+await page.touchscreen.tap(fr[0], fr[1]); await sleep(100);
+eq(await page.evaluate(() => [NOIDMATH.S.paused, !!document.querySelector('#eq .bar'), !!document.querySelector('#eq .par'), JSON.parse(localStorage.noid_math).frac]), [true, true, false, 1], 'the fraction bar is chosen on the pause screen and kept');
+await shot('math-8b-pause-setting');
+await page.touchscreen.tap(195, 120); await sleep(100);
+ok(await page.evaluate(() => !NOIDMATH.S.paused), 'a tap beside the setting goes on with the game');
+await page.evaluate(() => NOIDMATH.frac(0));
+
+// every number on the dial wears its sign, on the thinnest rings too
+await page.evaluate(() => NOIDMATH.level(10.5));
+eq(await page.evaluate(() => [...document.querySelectorAll('#dial .seg')].filter(g => g.textContent != { '+': '+', '-': '−', '*': '×', '/': '÷' }[g.parentNode.dataset.arm] + g.dataset.v).length), 0, 'a sign on every number');
+ok(await page.evaluate(() => [...document.querySelectorAll('#dial .seg')].every(g => { const p = g.querySelector('path').getBoundingClientRect(); return [...g.querySelectorAll('text')].every(t => { const r = t.getBoundingClientRect(); return r.left >= p.left && r.right <= p.right && r.top >= p.top && r.bottom <= p.bottom; }); })), 'and every label stays inside its ring');
+
 // the hardest level fits the sheet, and so does a phone on its side
 await page.evaluate(() => { NOIDMATH.level(10.5); NOIDMATH.set([['a', -3], ['d', 3], ['a', -28], ['m', 3], ['a', -32], ['m', 5]], 9, true); });
 await sleep(200);

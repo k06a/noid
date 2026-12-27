@@ -9,7 +9,7 @@
 
   // ---- what is kept between visits ----
   const KEY = 'noid_math';
-  let save = { s: 0, n: 0, mute: 0 };
+  let save = { s: 0, n: 0, mute: 0, frac: 0 };      // frac: 1 writes division as a fraction bar, 0 in the line with ÷
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 
@@ -91,7 +91,8 @@
       const t = i == L.length - 1 && !mini ? ' top' : '';
       if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b></span></span>`;
       else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}</span>`;
-      else h = `<span class="sh d${t}"><span class="num">${h}</span><span class="bar"></span><span class="chip"><b>${l.v}</b></span></span>`;
+      else if (save.frac) h = `<span class="sh d${t}"><span class="num">${h}</span><span class="bar"></span><span class="chip"><b>${l.v}</b></span></span>`;
+      else h = `<span class="sh d row${t}">${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}<span class="chip"><i>÷</i><b>${l.v}</b></span></span>`;
     });
     return `<span class="lhs">${h}</span>`;
   }
@@ -106,7 +107,7 @@
   // the equation takes as much of the sheet as it can
   const BASE = 54;
   function fit() {
-    const box = $('#box'), w = box.clientWidth - 12, h = box.clientHeight - 20;
+    const box = $('#box'), w = box.clientWidth - 22, h = box.clientHeight - 20;
     eq.style.transition = 'none'; eq.style.fontSize = BASE + 'px';
     const k = Math.min(1, w / eq.offsetWidth, h / eq.offsetHeight);
     eq.style.fontSize = Math.max(11, BASE * k).toFixed(1) + 'px';
@@ -130,14 +131,18 @@
   function buildDial(fresh) {
     const c = S.cfg, n = Math.max(c.segs.length, c.primes.length, 2), t = Math.min(30, (100 - D.R0) / n), R = D.R0 + t * n;
     Object.assign(D, { t, n, R });
-    const signed = t >= 19, fs = Math.min(13, t * (signed ? .5 : .58));
+    // every number wears its sign. Where the rings are thin, the side arms have no room for "÷13" in one line:
+    // there the sign stands over the number
+    const stack = t < 19, fs = Math.min(13, t * (stack ? .58 : .5));
     let h = `<circle class="bezel" r="${R + 3}"/>`;
     for (const [arm, deg, cls] of ARMS) {
       h += `<g class="arm ${cls}" data-arm="${arm}">`;
       nums(arm).forEach((v, j) => {
         const r0 = D.R0 + j * t + 1, r1 = r0 + t - 1.4, rm = (r0 + r1) / 2, a = deg * Math.PI / 180;
+        const x = (rm * Math.cos(a)).toFixed(1), y = rm * Math.sin(a), f = fs.toFixed(1);
         h += `<g class="seg${fresh && fresh.includes(arm + v) ? ' new' : ''}" data-v="${v}"><path d="${sector(deg, r0, r1)}"/>`
-          + `<text x="${(rm * Math.cos(a)).toFixed(1)}" y="${(rm * Math.sin(a)).toFixed(1)}" font-size="${fs.toFixed(1)}">${(signed ? SIGN[arm] : '') + v}</text></g>`;
+          + (stack && cls == 'mul' ? `<text x="${x}" y="${(y - fs * .52).toFixed(1)}" font-size="${f}">${SIGN[arm]}</text><text x="${x}" y="${(y + fs * .5).toFixed(1)}" font-size="${f}">${v}</text>`
+            : `<text x="${x}" y="${y.toFixed(1)}" font-size="${f}">${SIGN[arm] + v}</text>`) + '</g>';
       });
       h += '</g>';
     }
@@ -462,6 +467,14 @@
   }
   $('#pause').addEventListener('click', () => pause(true));
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
+  // the one setting, on the pause screen: division in the line (x ÷ 2) or as a fraction bar
+  const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', +b.dataset.frac == (save.frac ? 1 : 0)); };
+  for (const b of document.querySelectorAll('#opt button')) b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); save.frac = +b.dataset.frac; keep(); optShow(); $('#hist').dataset.n = -1;
+    for (const h of S.hist) h.html = '';      // lines written the other way are dropped, the next ones follow the new way
+    S.hist = []; render();
+  });
+  optShow();
   $('#snd').addEventListener('click', () => { save.mute = save.mute ? 0 : 1; keep(); hud(); wake(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.started) pause(true); });
   addEventListener('contextmenu', e => e.preventDefault());
@@ -472,6 +485,7 @@
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
     S, save, model: M,
+    frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started) {
       flush();
