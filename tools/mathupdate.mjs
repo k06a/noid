@@ -52,6 +52,10 @@ async function half(p) { await play(p); await p.evaluate(() => { const l = NOIDM
 const earned = p => p.evaluate(() => { const s = NOIDMATH.save; return { n: s.n, coins: s.coins, s: +s.s.toFixed(4), pace: s.pace, frac: s.frac, caps: s.caps, won: s.won == null ? s.coins : s.won, best: (s.rd || []).map(r => r.best).join('').replace(/0+$/, '') }; });
 const table = p => p.evaluate(() => { const S = NOIDMATH.S; return [NOIDMATH.text(), S.moves, S.guess, S.bet, Math.ceil(S.T)]; });
 const update = async (p, v, o) => { o.v = v; await sleep(200); await Promise.all([p.waitForNavigation(), p.evaluate(() => window.NEWS && NEWS.get ? NEWS.get() : location.replace(location.pathname + '?' + Date.now()))]); await ready(p); };
+// What one tab writes reaches the other through the browser, on a busy machine later than the next line of a test, though
+// always before a person has changed tabs: waits until both read the same.
+const stored = p => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => k.startsWith('noid_math')).sort().map(k => [k, localStorage.getItem(k)])));
+const settle = async (p, q) => { for (let i = 0; i < 100; i++) { const [a, b] = await Promise.all([stored(p), stored(q)]); if (a == b) { await sleep(60); if (await stored(p) == a && await stored(q) == a) return; } await sleep(40); } throw new Error('two tabs never read the same'); };
 const start = async (v) => { const o = await site(v), g = await open(o.url, { w: 390, h: 844, dsf: 1 }); await ready(g.page); return { o, g, p: g.page, end: async () => { eq(g.errors.filter(e => !/404/.test(e)), [], 'errors on the page'); await g.browser.close(); o.close(); } }; };
 const RUN = num('1.10');      // from here on the bomb on the table is kept too
 const done = [];
@@ -77,7 +81,7 @@ async function chain() {
 // 3. a tab left open in an older version, the game played on in a new tab, then "update" pressed in the old one
 async function leftBehind(v) {
   const { o, g, p, end } = await start(v); await win(p, 1); o.v = 'now';
-  const q = await g.browser.newPage(); await q.goto(o.url + '?13'); await ready(q); await win(q, 3); await half(q); await q.evaluate(() => { NOIDMATH.guess(5); NOIDMATH.keepRun(); });
+  const q = await g.browser.newPage(); await q.goto(o.url + '?13'); await ready(q); await win(q, 3); await settle(p, q); await half(q); await q.evaluate(() => { NOIDMATH.guess(5); NOIDMATH.keepRun(); }); await settle(p, q);
   const a = [await earned(q), await table(q)];
   await p.bringToFront(); await play(p); await sleep(1300);      // the old tab ticks and writes what it remembers
   await update(p, 'now', o); eq([await earned(p), await table(p)], a, `a tab of ${v} left behind and then updated`);
@@ -87,11 +91,11 @@ async function leftBehind(v) {
 // 4. two tabs of this version: the one that comes back goes on from where the other stopped, new players included
 async function twoTabs() {
   const { o, g, p, end } = await start('now'); await win(p, 1); await p.evaluate(() => NOIDMATH.screen('veil'));      // a phone pauses a tab that is put away
-  const q = await g.browser.newPage(); await q.goto(o.url); await ready(q); await win(q, 2); await half(q); await q.evaluate(() => NOIDMATH.keepRun()); const a = [await earned(q), await table(q)];
+  const q = await g.browser.newPage(); await q.goto(o.url); await ready(q); await win(q, 2); await settle(p, q); await half(q); await q.evaluate(() => NOIDMATH.keepRun()); await settle(p, q); const a = [await earned(q), await table(q)];
   await p.bringToFront(); await p.evaluate(() => dispatchEvent(new Event('focus'))); await sleep(200); eq([await earned(p), await table(p)], a, 'the first tab takes over what was played in the second');
-  await q.evaluate(() => { const l = JSON.parse(localStorage.getItem('noid_math_saves') || 'null') || { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }] }; l.list.push({ id: 1, name: 'B' }); localStorage.setItem('noid_math_saves', JSON.stringify(l)); localStorage.setItem('noid_math_1', JSON.stringify({ n: 4, coins: 9, s: 1.2, name: 'B' })); });
+  await q.evaluate(() => { const l = JSON.parse(localStorage.getItem('noid_math_saves') || 'null') || { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }] }; l.list.push({ id: 1, name: 'B' }); localStorage.setItem('noid_math_saves', JSON.stringify(l)); localStorage.setItem('noid_math_1', JSON.stringify({ n: 4, coins: 9, s: 1.2, name: 'B' })); }); await settle(p, q);
   await p.evaluate(() => document.querySelector('#snd').click()); eq(await p.evaluate(() => JSON.parse(localStorage.getItem('noid_math_saves')).list.map(a => a.name)[1]), 'B', 'a tab that changes the sound keeps a player made in the other');
-  await q.evaluate(() => { const l = JSON.parse(localStorage.getItem('noid_math_saves')); l.list.pop(); localStorage.setItem('noid_math_saves', JSON.stringify(l)); }); await sleep(100);      // what an older tab does
+  await q.evaluate(() => { const l = JSON.parse(localStorage.getItem('noid_math_saves')); l.list.pop(); localStorage.setItem('noid_math_saves', JSON.stringify(l)); }); await settle(p, q);      // what an older tab does
   await q.reload(); await ready(q); eq(await q.evaluate(() => JSON.parse(localStorage.getItem('noid_math_saves')).list.map(a => a.name)[1]), 'B', 'a player dropped from the list by an old tab comes back');
   await end();
 }
@@ -102,7 +106,7 @@ async function midway() {
   eq([await earned(p), await table(p), await p.evaluate(() => NOIDMATH.S.screen)], [...a, 'map'], 'updated on the map: the map again, and the bomb under it');
   await play(p); await p.keyboard.press('='); await p.keyboard.press('4'); await sleep(50); await update(p, 'now', o);
   eq(await p.evaluate(() => document.querySelector('#noteN').textContent), '4', 'a digit typed and not yet confirmed');
-  await play(p); await p.evaluate(() => { NOIDMATH.set([['a', 2]], 3); NOIDMATH.op('-', 2); }); await sleep(1300); a = await earned(p); await update(p, 'now', o);
+  await play(p); await p.evaluate(() => { NOIDMATH.set([['a', 2]], 3); NOIDMATH.op('-', 2); }); await p.waitForFunction(n => NOIDMATH.save.n > n, { polling: 50 }, a[0].n); await sleep(600); a = await earned(p); await update(p, 'now', o);
   eq(await earned(p), a, 'updated while the reward is on its way: it is paid, once');
   await end();
 }
