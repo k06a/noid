@@ -1,0 +1,173 @@
+// NOID Math (the bomb in an expression, Math/): the model in node, then the page in headless Chrome.
+//
+//   node tools/mathtest.mjs [shots dir]
+//
+// No build is needed: Math/ is served as it lies in the repository.
+import fs from 'node:fs';
+import path from 'node:path';
+import { open, root } from './harness.mjs';
+
+const out = process.argv[2] || path.join(root, 'shots');
+fs.mkdirSync(out, { recursive: true });
+let fails = 0;
+const ok = (c, msg) => { if (!c) { fails++; console.log('  FAIL ' + msg); } };
+const eq = (a, b, msg) => ok(JSON.stringify(a) == JSON.stringify(b), `${msg}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
+
+// ---------- the model ----------
+const host = {}; new Function('self', fs.readFileSync(path.join(root, 'Math/model.js'), 'utf8'))(host);
+const M = host.NoidMath, L = a => a.map(([k, v]) => ({ k, v })), flat = r => r.layers.map(l => l.k + l.v).join(' ');
+let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+
+for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its level and opens with the level's own joystick
+  const c = M.cfg(lv);
+  for (let i = 0; i < 2000; i++) {
+    const t = M.make(lv, rnd), name = `level ${lv}: ${M.text(t.layers)} = ${t.rhs}`;
+    ok(M.value(t.layers, t.x) == t.rhs, name + ' is not true for x = ' + t.x);
+    ok(t.layers.length >= c.d[0] && t.layers.length <= c.d[1], name + ' has the wrong depth');
+    ok(Math.abs(t.rhs) <= c.cap && (c.neg || t.rhs > 0 && t.x > 0), name + ' leaves the range');
+    ok(t.layers.every(l => l.k == 'a' || c.primes.includes(l.v)), name + ' has a factor that is not on the joystick');
+    let st = { layers: t.layers, rhs: t.rhs }, n = 0;
+    for (const op of M.solve(t.layers, c)) { const r = M.apply(st, op, c); if (!r.ok) { ok(false, name + ' refuses ' + M.opText(op) + ' (' + r.why + ')'); break; } st = r; n++; }
+    ok(!st.layers.length && st.rhs == t.x && n == t.par, name + ' does not open in par');
+  }
+}
+{
+  const c = M.cfg(6), st = (a, x) => ({ layers: L(a), rhs: M.value(L(a), x) });
+  let r = M.apply(st([['a', 3], ['m', 2]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['cancel', 'a3', 5], '2·(x + 3) ÷ 2');
+  r = M.apply(st([['a', 3]], 2), { k: 'a', v: -1 }, c); eq([r.fx, flat(r), r.rhs], ['merge', 'a2', 4], 'x + 3 − 1');
+  r = M.apply(st([['a', 3]], 2), { k: 'a', v: -4 }, c); eq([r.fx, flat(r), r.rhs], ['merge', 'a-1', 1], 'x + 3 − 4');
+  r = M.apply(st([['a', 3]], 3), { k: 'm', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['wrap', 'a3 m2', 12], '(x + 3) × 2');
+  r = M.apply(st([['a', 3]], 3), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['wrap', 'a3 d2', 3], '(x + 3) ÷ 2');
+  r = M.apply(st([['a', 3]], 2), { k: 'd', v: 2 }, c); eq([r.ok, r.why], [false, 'frac'], '5 does not divide by 2');
+  r = M.apply(st([['a', 3]], 2), { k: 'a', v: -8 }, c); eq([r.ok, r.why], [false, 'neg'], 'below zero on a level without negatives');
+  ok(M.apply(st([['a', 3]], 2), { k: 'a', v: -8 }, M.cfg(8)).ok, 'below zero is fine from level 9');
+  r = M.apply(st([['m', 6], ['a', 4]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['share', 'm3 a2', 8], '(6·x + 4) ÷ 2');
+  r = M.apply(st([['m', 2], ['a', 4]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['share', 'a2', 4], '(2·x + 4) ÷ 2');
+  r = M.apply(st([['a', 1], ['m', 2], ['a', 4]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['share', 'a3', 5], '(2·(x + 1) + 4) ÷ 2');
+  r = M.apply(st([['d', 2], ['a', 1]], 4), { k: 'm', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['share', 'a2', 6], '(x / 2 + 1) × 2');
+  r = M.apply(st([['m', 3], ['a', 4]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['wrap', 'm3 a4 d2', 5], '(3·x + 4) ÷ 2 has no common factor');
+  r = M.apply(st([['m', 3]], 4), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['wrap', 'm3 d2', 6], '3·x ÷ 2');
+  r = M.apply(st([['d', 3]], 6), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['merge', 'd6', 1], 'x / 3 ÷ 2');
+  eq(M.solve(L([['d', 6]]), c).map(M.opText), ['×2', '×3'], 'x / 6 opens with two primes');
+  eq(M.addPath(7, [1, 2, 4, 8]), [8, -1], '7 is 8 − 1');
+  eq(M.addPath(-3, [1, 2, 4]), [-1, -2], '−3 is −2 −1');
+eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
+  eq(M.addCost(15, [1, 2, 4, 8, 16]), 2, '15 is 16 − 1');
+  eq(M.typed('1', [1, 2, 4, 8, 16]), { hit: 1, more: true }, 'typing 1 with 16 on the arm');
+  eq(M.typed('16', [1, 2, 4, 8, 16]), { hit: 16, more: false }, 'typing 16');
+  eq(M.typed('1', [2, 3, 5, 7, 11, 13]), { hit: null, more: true }, 'typing 1 on the primes');
+  eq(M.typed('9', [1, 2, 4, 8, 16]), { hit: null, more: false }, 'typing 9');
+  eq(M.typed('16', [1, 2, 4]), { hit: null, more: false }, 'typing 16 before the level has it');
+  eq(M.grade(3, 3, .8).stars, 3, 'a clean fast answer'); eq(M.grade(3, 6, .8).stars, 1, 'twice the moves'); eq(M.grade(3, 3, .8, true).stars, 1, 'with a hint');
+}
+console.log(fails ? `model: ${fails} failed` : 'model: ok');
+
+// ---------- the page ----------
+const g = await open('Math/index.html', { w: 390, h: 844, dsf: 2 });
+const { page, sleep } = g;
+const shot = name => page.screenshot({ path: path.join(out, name + '.png') });
+const text = () => page.evaluate(() => NOIDMATH.text());
+const tapSeg = async (arm, v) => {
+  const p = await page.evaluate((arm, v) => { const r = document.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${v}"] text`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, arm, v);
+  await page.touchscreen.tap(p[0], p[1]);
+};
+await sleep(300);
+eq(await page.evaluate(() => [NOIDMATH.S.cfg.level, NOIDMATH.S.started, document.querySelectorAll('#dial .seg').length]), [0, false, 4], 'a new player: level 1, the fuse is not lit, four numbers on the dial');
+await shot('math-1-first');
+
+// taps: 2·(x + 3) = 10 opens with ÷2, −2, −1
+await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2, true); });
+await sleep(200);
+await shot('math-2-brackets');
+await tapSeg('/', 2); await sleep(380);
+await shot('math-3-operation-lands');
+await sleep(600);
+eq(await text(), 'x + 3 = 5', 'after ÷2');
+await tapSeg('/', 2); await sleep(100);
+eq(await text(), 'x + 3 = 5', '5 does not divide by 2: the move is refused');
+ok(await page.evaluate(() => /2[.,]5/.test((document.querySelector('.calc.bad b') || {}).textContent)), 'and the card shows why: 2.5 is not whole');
+await shot('math-3b-refused');
+ok(await page.evaluate(() => document.querySelector('.arm[data-arm="/"] .seg[data-v="2"]').classList.contains('dim')), '÷2 is dimmed while the right side is odd');
+await tapSeg('-', 2); await tapSeg('-', 1);      // the second tap does not wait for the first one's picture
+eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs, NOIDMATH.S.moves]), ['won', 2, 3], 'the bomb is open: x = 2 in three moves');
+await sleep(1700);
+eq(await page.evaluate(() => NOIDMATH.save.n), 1, 'the answer is counted');
+eq(await page.evaluate(() => [document.querySelector('.bomb .tm').textContent, document.querySelectorAll('#stars b:not(.no)').length]), ['2', 3], 'the code is on the bomb, three stars');
+await shot('math-4-defused');
+await sleep(1500);
+eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'the next bomb is dealt');
+
+// stuck: the outer layer stirs, then the number that takes it off lights up
+await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2, true); NOIDMATH.S.idle = 100; });
+await sleep(150);
+eq(await page.evaluate(() => [!!document.querySelector('.sh.top.nudge'), [...document.querySelectorAll('#dial .seg.hint')].map(e => e.parentNode.dataset.arm + e.dataset.v).join(), NOIDMATH.S.hinted]), [true, '/2', true], 'a hint after a long pause');
+await shot('math-4b-hint');
+
+// a drag from the hub: the knob goes right to ×3, back to the hub cancels
+await page.evaluate(() => NOIDMATH.set([['a', 1]], 2, true));
+const box = await page.evaluate(() => { const r = document.querySelector('#dial').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const seg3 = await page.evaluate(() => { const r = document.querySelector('.arm[data-arm="*"] .seg[data-v="3"] text').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const drag = async (to) => {
+  const cdp = await page.createCDPSession(), pt = (x, y) => [{ x, y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(box[0], box[1]) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(seg3[0], seg3[1]) });
+  await sleep(60);
+  if (to == 'hot') ok(await page.evaluate(() => document.querySelector('.arm[data-arm="*"] .seg[data-v="3"]').classList.contains('hot')), 'the number under the finger is lit');
+  if (to == 'back') await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(box[0], box[1]) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+};
+await drag('back'); eq(await text(), 'x + 1 = 3', 'a drag that returns to the hub does nothing');
+await drag('hot'); eq(await text(), '3·(x + 1) = 9', 'a drag released on ×3 multiplies both sides');
+
+// the keyboard at level 8: + − × ÷ half-select an arm, digits pick the number, a pause tells 1 from 16
+await page.evaluate(() => { NOIDMATH.level(7.2); NOIDMATH.set([['a', 17], ['m', 3]], 4, true); });
+await page.keyboard.press('/');
+ok(await page.evaluate(() => document.querySelector('.arm[data-arm="/"]').classList.contains('half')), '÷ half-selects the left arm');
+await shot('math-5-keyboard-arm');
+await page.keyboard.press('3');
+eq(await text(), 'x + 17 = 21', '/ 3 divides at once: no other prime begins with 3');
+await page.keyboard.press('-'); await page.keyboard.press('1');
+await sleep(60);
+eq(await text(), 'x + 17 = 21', 'after "− 1" nothing yet: it may be 16');
+ok(await page.evaluate(() => [...document.querySelectorAll('.arm[data-arm="-"] .seg.cand')].map(e => e.dataset.v).join()) == '1,16', '1 and 16 are lit as candidates');
+await shot('math-6-keyboard-digit');
+await page.keyboard.press('6');
+eq(await text(), 'x + 1 = 5', '"1" then "6" quickly is −16');
+await page.keyboard.press('1'); await sleep(750);
+eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs]), ['won', 4], '"1" and a pause is −1 (the arm stays selected): x = 4');
+await sleep(3000);
+await page.evaluate(() => NOIDMATH.set([['a', 2]], 3, true));
+await page.keyboard.press('ArrowUp'); await page.keyboard.press('9');
+eq(await text(), 'x + 2 = 5', '9 is not on the arm: refused');
+await page.keyboard.press('ArrowRight'); await page.keyboard.press('1'); await sleep(700);
+eq(await text(), 'x + 2 = 5', '× 1 alone is nothing: it waits for 11 or 13');
+await page.keyboard.press('Escape');
+
+// the fuse runs out: a blast, the level steps back, the same task opens by itself, then an easier bomb
+await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['m', 3], ['a', 4]], 2, true); NOIDMATH.S.t = .25; });
+await sleep(500);
+eq(await page.evaluate(() => [NOIDMATH.S.phase, +NOIDMATH.save.s.toFixed(2)]), ['boom', 3.7], 'the blast takes half a level');
+await shot('math-7-blast');
+await sleep(2300);
+eq(await page.evaluate(() => NOIDMATH.S.phase), 'demo', 'the answer is being shown');
+await shot('math-8-answer-shown');
+await sleep(6500);
+eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play', 3], 'then a bomb one level simpler');
+
+// the hardest level fits the sheet, and so does a phone on its side
+await page.evaluate(() => { NOIDMATH.level(10.5); NOIDMATH.set([['a', -3], ['d', 3], ['a', -28], ['m', 3], ['a', -32], ['m', 5]], 9, true); });
+await sleep(200);
+const fits = () => page.evaluate(() => { const a = document.querySelector('#eq').getBoundingClientRect(), b = document.querySelector('#box').getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom && parseFloat(getComputedStyle(document.querySelector('#eq')).fontSize) >= 14; });
+ok(await fits(), 'six layers fit the sheet');
+await shot('math-9-six-layers');
+await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+await sleep(400);
+ok(await fits(), 'six layers fit the sheet on a phone on its side');
+ok(await page.evaluate(() => { const d = document.querySelector('#dial').getBoundingClientRect(); return d.bottom <= innerHeight && d.right <= innerWidth && d.width > 250; }), 'the dial fits a phone on its side');
+await shot('math-10-landscape');
+
+ok(!g.errors.length, 'page errors:\n' + g.errors.join('\n'));
+await g.browser.close();
+console.log(fails ? `${fails} FAILED` : 'math: all ok');
+process.exit(fails ? 1 : 0);

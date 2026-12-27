@@ -120,6 +120,23 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
   <br><sub><b>Rescue puzzles.</b> Lose the last life and the world freezes on a picture puzzle, 42 kinds on fifteen levels; the right answer gives two lives back.</sub>
 </p>
 
+## NOID Math: the bomb in an expression
+
+A second, separate game lives in [`Math/`](Math/) and is served at [k06a.github.io/noid/Math/](https://k06a.github.io/noid/Math/).
+A bomb with a timer lies on a sheet of squared paper on a wooden table. It stands where x stands in an equation such as
+`2·(x + 3) = 10`, wrapped in the layers of the expression. Every move is one operation done to both sides: it flies to the
+left side, where it takes a layer off, changes it or adds one more, and to the right side, where the sum is shown and the
+new number flies into place. When the bomb stands alone, the number on the right is its code.
+
+- The joystick is a dial: sums up and down in powers of two (1, 2, 4, 8, 16), products right and left in primes
+  (2, 3, 5, 7, 11, 13). Tap a number, or drag from the hub and let go. It grows with the level.
+- Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
+  the pause between the keys decides, and it is tuned to the hands at the keys.
+- Eleven levels, from `x + 2 = 5` to six layers. A clean fast answer raises the level, a blast lowers it and the same
+  task is then opened move by move as a worked answer.
+
+Rules in `Math/model.js`, the screen in `Math/app.js`, no build step. `node tools/mathtest.mjs` checks both.
+
 ## The game
 
 - **Fly and deflect.** Swipe anywhere to fly the ship — sideways and up and down inside the lower band. Keep the
@@ -281,6 +298,7 @@ node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
 node tools/screens.mjs     # regenerate the screenshots above
 node tools/mathshots.mjs   # regenerate the step-by-step maths strips (needs npm run dev and Pillow)
+node tools/mathtest.mjs    # NOID Math (Math/): every level's tasks open with its own joystick; taps, drags, keys, blast and worked answer
 ```
 
 Releases are git tags (`vX.Y.Z`), set by CI from the `package.json` version; every push to `main` is built and deployed to GitHub Pages by

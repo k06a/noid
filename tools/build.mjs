@@ -108,6 +108,9 @@ for (const f of ['icon-180.png', 'icon-512.png', 'preview.png']) fs.copyFileSync
 // the service worker that stores the game for offline starts and offline updates (see src/sw.js)
 fs.writeFileSync(path.join(dist, 'sw.js'), DEV ? read('sw.js') : (await (await import('terser')).minify(read('sw.js'), { ecma: 2020, compress: { passes: 2 }, mangle: true })).code);
 
+// NOID Math, the bomb in an expression: a page of its own, served as it lies in Math/ (no packing)
+fs.cpSync(path.join(root, 'Math'), path.join(dist, 'Math'), { recursive: true });
+
 // numbers for the README badges (served next to the game)
 if (!DEV) {
   const bytes = Buffer.byteLength(html), gz = zlib.gzipSync(html, { level: 9 }).length;

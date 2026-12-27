@@ -1,0 +1,212 @@
+// NOID Math: a bomb sealed inside an expression. The model: no DOM, runs in the page and in node.
+//
+// The left side is the bomb (x) wrapped in layers, listed innermost first:
+//   { k: 'a', v }   the layer adds v (v < 0 subtracts)
+//   { k: 'm', v }   the layer multiplies by v
+//   { k: 'd', v }   the layer divides by v
+// so [m 3, a 4, m 2, a -5] reads 2·(3·x + 4) − 5. The right side is always one whole number.
+//
+// A move is an operation of the same shape and it is done to both sides at once. On the left it meets the outermost
+// layer: its inverse takes the layer off ('cancel'), an operation of the same family changes the layer's number
+// ('merge'), a common factor goes through a sum ('share': (2·x + 4) / 2 is x + 2), anything else becomes one more
+// layer ('wrap'). Nothing is ever simplified for the player beyond that: the way in is from the outside, layer by layer.
+(function (root) {
+  'use strict';
+
+  const PRIMES = [2, 3, 5, 7, 11, 13];
+
+  // What a level is made of. d: how many layers. kinds: 'a' sums only, 'md' products only, 'flat' a product then a
+  // sum (no brackets yet), 'any' free order. segs and primes are the joystick: sums go by powers of two, products by
+  // primes. cost: the most moves one sum may take (3 is 2 + 1, two moves). nest: brackets the task must have.
+  // cap: the largest right side. neg: numbers below zero are allowed. sec: seconds of fuse per move.
+  const LEVELS = [
+    { d: [1, 1], kinds: 'a',    segs: [1, 2],            primes: [],                    x: [1, 5],   cost: 1, nest: 0, cap: 12,  sec: 10 },   // x + 2 = 5
+    { d: [1, 1], kinds: 'a',    segs: [1, 2, 4],         primes: [],                    x: [1, 9],   cost: 2, nest: 0, cap: 20,  sec: 9 },    // x − 3 = 4
+    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3],                x: [1, 6],   cost: 1, nest: 0, cap: 24,  sec: 9 },    // 2·x = 6
+    { d: [2, 2], kinds: 'flat', segs: [1, 2, 4],         primes: [2, 3],                x: [1, 8],   cost: 2, nest: 0, cap: 40,  sec: 8 },    // 2·x + 3 = 9
+    { d: [2, 2], kinds: 'any',  segs: [1, 2, 4],         primes: [2, 3],                x: [1, 9],   cost: 2, nest: 1, cap: 60,  sec: 8 },    // 2·(x + 3) = 10
+    { d: [3, 3], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 10],  cost: 2, nest: 1, cap: 100, sec: 7 },
+    { d: [3, 4], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 12],  cost: 2, nest: 1, cap: 150, sec: 7 },
+    { d: [4, 4], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 12],  cost: 2, nest: 2, cap: 300, sec: 6 },
+    { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], cost: 2, nest: 2, cap: 400, sec: 6, neg: true },
+    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], cost: 2, nest: 2, cap: 600, sec: 5.5, neg: true },
+    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], cost: 3, nest: 3, cap: 999, sec: 5, neg: true },
+  ];
+  const MAXL = LEVELS.length - 1;
+  const KMAX = 99;      // no layer carries a number larger than this
+
+  function cfg(level) {
+    const c = LEVELS[Math.max(0, Math.min(MAXL, level | 0))];
+    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false }, c);
+  }
+
+  // ---- sums out of the joystick's numbers ----
+  // the fewest signed moves that make n out of segs: 3 is 2 + 1, 7 is 8 − 1. Returns the moves, largest first.
+  const pathMemo = {};
+  function addPath(n, segs) {
+    const key = segs.join() + ':' + n;
+    if (pathMemo[key]) return pathMemo[key].slice();
+    const lim = Math.abs(n) + 2 * segs[segs.length - 1], from = { 0: null }, q = [0];
+    let found = n == 0;
+    for (let i = 0; i < q.length && !found; i++) {
+      const at = q[i];
+      for (const m of segs.map(s => n < 0 ? -s : s).concat(segs.map(s => n < 0 ? s : -s))) {      // towards n first: 3 is 2 + 1 rather than 4 − 1
+        const to = at + m;
+        if (Math.abs(to) > lim || to in from) continue;
+        from[to] = [at, m]; q.push(to);
+        if (to == n) found = true;
+      }
+    }
+    const out = [];
+    for (let at = n; found && from[at]; at = from[at][0]) out.push(from[at][1]);
+    out.sort((a, b) => b - a);      // what adds goes first: on the way the right side dips as little as possible
+    pathMemo[key] = out;
+    return out.slice();
+  }
+  const addCost = (n, segs) => addPath(n, segs).length;
+
+  function factors(n) {
+    const out = [];
+    for (const p of PRIMES) while (n % p == 0) { out.push(p); n /= p; }
+    return n == 1 ? out : null;
+  }
+
+  // ---- reading an expression ----
+  const clone = L => L.map(l => ({ k: l.k, v: l.v }));
+  function value(L, x) {
+    let v = x;
+    for (const l of L) v = l.k == 'a' ? v + l.v : l.k == 'm' ? v * l.v : v / l.v;
+    return v;
+  }
+  // brackets the notation needs: a product or a quotient standing right over a sum
+  function nest(L) {
+    let n = 0;
+    for (let i = 1; i < L.length; i++) if (L[i].k != 'a' && L[i - 1].k == 'a') n++;
+    return n;
+  }
+  // plain text, for logs and tests: 2·(x + 3) − 5
+  function text(L, x) {
+    let s = x == null ? 'x' : '' + x, sum = false;
+    for (const l of L) {
+      if (l.k == 'a') { s += (l.v < 0 ? ' − ' : ' + ') + Math.abs(l.v); sum = true; }
+      else { if (sum || /\//.test(s) && l.k == 'd') s = '(' + s + ')'; s = l.k == 'm' ? l.v + '·' + s : s + ' / ' + l.v; sum = false; }
+    }
+    return s;
+  }
+  const opText = o => o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
+
+  // neighbours of one family fold into one layer
+  function tidy(L) {
+    for (let i = 1; i < L.length; i++) {
+      const a = L[i - 1], b = L[i];
+      if (a.k != b.k) continue;
+      a.v = a.k == 'a' ? a.v + b.v : a.v * b.v;
+      L.splice(i, 1);
+      if (a.k == 'a' && a.v == 0) { L.splice(i - 1, 1); i--; }
+      i = Math.max(0, i - 1);
+    }
+    return L;
+  }
+
+  // ---- one move, done to both sides ----
+  // st: { layers, rhs }. Returns { ok: false, why } with why 'frac' (the right side does not divide), 'big', 'neg',
+  // 'deep'; or { ok: true, layers, rhs, was, fx } where fx is 'cancel', 'merge', 'share' or 'wrap'.
+  function apply(st, op, c) {
+    let rhs;
+    if (op.k == 'a') rhs = st.rhs + op.v;
+    else if (op.k == 'm') rhs = st.rhs * op.v;
+    else { if (st.rhs % op.v) return { ok: false, why: 'frac' }; rhs = st.rhs / op.v; }
+    if (Math.abs(rhs) > c.lim) return { ok: false, why: 'big' };
+    if (rhs < 0 && !c.neg) return { ok: false, why: 'neg' };
+
+    const L = clone(st.layers), top = L[L.length - 1], low = L[L.length - 2], p = op.v;
+    let fx = 'wrap';
+    if (op.k == 'a') {
+      if (top && top.k == 'a') { top.v += p; fx = 'merge'; if (!top.v) { L.pop(); fx = 'cancel'; } }
+      else L.push({ k: 'a', v: p });
+    } else {
+      const same = op.k, inv = same == 'm' ? 'd' : 'm';
+      if (top && top.k == same) { top.v *= p; fx = 'merge'; }
+      else if (top && top.k == inv && top.v % p == 0) { top.v /= p; fx = 'merge'; if (top.v == 1) { L.pop(); fx = 'cancel'; } }
+      else if (top && top.k == 'a' && low && low.k == inv && low.v % p == 0 && (same == 'm' || top.v % p == 0)) {
+        // a common factor goes through the sum: (6·x + 4) / 2 is 3·x + 2, and (x / 2 + 1)·2 is x + 2
+        low.v /= p; top.v = same == 'm' ? top.v * p : top.v / p; fx = 'share';
+        if (low.v == 1) { L.splice(L.length - 2, 1); tidy(L); }
+      }
+      else L.push({ k: same, v: p });
+    }
+    if (L.some(l => Math.abs(l.v) > KMAX)) return { ok: false, why: 'big' };
+    if (L.length > c.deep && L.length > st.layers.length) return { ok: false, why: 'deep' };
+    return { ok: true, layers: L, rhs, was: st.rhs, fx };
+  }
+
+  // the moves that open the expression from the outside in, one layer after another
+  function solve(L, c) {
+    const out = [];
+    for (let i = L.length - 1; i >= 0; i--) {
+      const l = L[i];
+      if (l.k == 'a') for (const m of addPath(-l.v, c.segs)) out.push({ k: 'a', v: m });
+      else for (const p of factors(l.v) || []) out.push({ k: l.k == 'm' ? 'd' : 'm', v: p });
+    }
+    return out;
+  }
+  const par = (L, c) => solve(L, c).length;
+
+  // ---- a new task ----
+  // rnd: a function like Math.random. Returns { layers, x, rhs, par }.
+  function make(level, rnd) {
+    const c = cfg(level), R = rnd || Math.random;
+    const ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
+    const sums = [];      // sizes a sum may have at this level
+    for (let n = 1; n <= 2 * c.segs[c.segs.length - 1]; n++) if (addCost(n, c.segs) <= c.cost) sums.push(n);
+    for (let tries = 0; tries < 400; tries++) {
+      const depth = ri(c.d[0], c.d[1]), L = [];
+      let x = ri(c.x[0], c.x[1]), v = x, ok = x != 0;
+      for (let i = 0; i < depth && ok; i++) {
+        const prev = L[i - 1];
+        let kinds = c.kinds == 'a' ? ['a'] : c.kinds == 'md' ? ['m', 'd'] : c.kinds == 'flat' ? (i ? ['a'] : ['m', 'd'])
+          : !prev ? ['a', 'm', 'd'] : prev.k == 'a' ? ['m', 'd'] : c.level >= 6 && R() < .2 ? [prev.k == 'm' ? 'd' : 'm'] : ['a'];
+        let k = pick(kinds);
+        if (k == 'd') {
+          const ps = c.primes.filter(p => (!prev || prev.v != p) && (i ? v % p == 0 : Math.abs(x * p) <= c.x[1] * 3));
+          if (!ps.length) k = kinds.includes('m') ? 'm' : 'a';
+          else { const p = pick(ps); if (!i) { x *= p; v = x; } v /= p; L.push({ k, v: p }); continue; }
+        }
+        if (k == 'm') {
+          const ps = c.primes.filter(p => (!prev || prev.v != p) && Math.abs(v * p) <= c.cap);
+          if (!ps.length) { ok = false; break; }
+          const p = pick(ps); v *= p; L.push({ k, v: p }); continue;
+        }
+        if (prev && prev.k == 'a') { ok = false; break; }
+        const n = pick(sums) * (R() < .5 ? -1 : 1);
+        v += n; L.push({ k: 'a', v: n });
+        if (v == 0 || v < 0 && !c.neg) ok = false;
+      }
+      if (!ok || L.length != depth || Math.abs(v) > c.cap || v == 0 || v < 0 && !c.neg || nest(L) < Math.min(c.nest, depth - 1)) continue;
+      return { layers: L, x, rhs: v, par: par(L, c) };
+    }
+    return { layers: [{ k: 'a', v: 1 }], x: 2, rhs: 3, par: 1 };      // never reached in practice (see tools/mathtest.mjs)
+  }
+
+  // ---- how the level moves ----
+  // skill is a number 0 .. MAXL + .99; its whole part is the level. A clean fast answer is worth about a third of a
+  // level, a slow or roundabout one less, a blast takes half a level back: the next bomb is simpler.
+  function grade(par, moves, left, hinted) {
+    const eco = Math.min(1, par / Math.max(1, moves));
+    const stars = hinted ? 1 : eco == 1 && left >= .4 ? 3 : eco >= .6 ? 2 : 1;
+    return { stars, gain: hinted ? .08 : .36 * eco * (left >= .35 ? 1 : .6 + left) - .06 };
+  }
+  const BLAST = -.5;
+
+  // ---- typing a number: which of the arm's numbers do the digits mean ----
+  // Returns { hit: the number the digits spell (or null), more: true when a longer number begins the same way }.
+  // "1" on the plus arm with 1 and 16 is { hit: 1, more: true }: only a pause tells them apart.
+  function typed(buf, nums) {
+    const hit = nums.includes(+buf) && '' + +buf == buf ? +buf : null;
+    return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
+  }
+
+  const api = { PRIMES, LEVELS, MAXL, BLAST, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, grade, typed };
+  if (typeof module == 'object' && module.exports) module.exports = api;
+  else root.NoidMath = api;
+})(typeof self != 'undefined' ? self : this);
