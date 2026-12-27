@@ -9,14 +9,14 @@
 
   // ---- what is kept between visits ----
   const KEY = 'noid_math';
-  let save = { s: 0, n: 0, mute: 0, frac: 0, pace: 0 };      // frac: 1 writes division as a fraction bar, 0 in the line with ÷
+  let save = { s: 0, n: 0, mute: 0, frac: 0, pace: 0, coins: 0 };      // frac: 1 writes division as a fraction bar, 0 in the line with ÷
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
   if (!Array.isArray(save.caps) || save.caps.length != 9) save.caps = Array(9).fill(0);      // capsules opened, by tier
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
-  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, task: null, cfg: M.cfg(0), paused: false };
+  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, left: 1, bet: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
 
   // ---- sound: a few synthesised blips ----
@@ -38,6 +38,14 @@
     f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = v;
     s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start();
   }
+  function hiss(d, v, f0, f1) {      // a band of noise that sweeps: things in flight
+    if (!ac || save.mute) return;
+    const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0);
+    for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+    const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+    f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(f0, ac.currentTime); f.frequency.exponentialRampToValueAtTime(f1, ac.currentTime + d); g.gain.value = v;
+    s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start();
+  }
   const SND = {
     cancel() { tone(520, .09, 'triangle', .14); tone(780, .14, 'triangle', .14, 0, .07); },
     share() { tone(520, .09, 'triangle', .14); tone(660, .1, 'triangle', .12, 0, .06); tone(780, .14, 'triangle', .12, 0, .12); },
@@ -56,9 +64,15 @@
       for (const f of [n[n.length - 1], n[n.length - 1] * 1.26, n[n.length - 1] * 1.5]) tone(f, .5 + k * .09, k > 2 ? 'sawtooth' : 'triangle', k > 2 ? .045 : .07, 0, end);
       if (k > 4) tone(n[0] / 2, .9, 'sine', .16, 0, end);
     },
+    whoosh() { hiss(.22, .1, 500, 2600); },
+    thud(k) { tone(120 + k * 30, .16 + k * .1, 'sine', .22 + k * .1, 42); noise(.08 + k * .06, .1 + k * .1); },
+    crack(k) { hiss(.16, .16, 3800, 1500); tone(1400 + k * 200, .07, 'square', .025, 500); },
+    clink(k) { tone(2100 + k * 120 + Math.random() * 180, .07, 'triangle', .045); tone(3300 + Math.random() * 300, .11, 'sine', .03, 0, .012); },
+    lock() { tone(660, .09, 'triangle', .14); tone(990, .2, 'triangle', .14, 0, .08); tone(180, .12, 'sine', .2, 90); },
+    suck() { hiss(.3, .16, 300, 3200); tone(90, .3, 'sine', .2, 420); },
     key() { tone(900, .03, 'square', .03); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'triangle', .13, 0, i * .08)); },
-    boom() { noise(.9, .7); tone(110, .7, 'sine', .4, 35); },
+    boom() { noise(1.3, .9); tone(130, 1.1, 'sine', .5, 28); tone(70, .5, 'sawtooth', .12, 30); hiss(.5, .2, 2400, 200); },
   };
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -266,21 +280,18 @@
 
   // ---- things in flight ----
   const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  function fly(html, cls, col, from, to, ms, keepIt) {
+  function fly(html, cls, col, from, to, ms, hue) {
     const el = document.createElement('div');
     el.className = cls; el.style.setProperty('--c', col); el.innerHTML = html; fx.appendChild(el);
+    if (hue) FX.follow(el, hue);
     const a = el.animate([{ transform: `translate(${from[0]}px,${from[1]}px) scale(.7)` }, { transform: `translate(${to[0]}px,${to[1]}px) scale(1)` }], { duration: ms, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'forwards' });
-    if (!keepIt) a.onfinish = () => el.remove();
+    a.onfinish = () => el.remove();
     return el;
   }
-  function puff(at, col, n, far, sq) {
-    for (let i = 0; i < n; i++) {
-      const el = document.createElement('div'), a = Math.random() * 6.28, d = far * (.4 + Math.random() * .6);
-      el.className = 'dot' + (sq ? ' sq' : ''); el.style.setProperty('--c', Array.isArray(col) ? col[i % col.length] : col); fx.appendChild(el);
-      el.animate([{ transform: `translate(${at[0]}px,${at[1]}px) scale(1)`, opacity: 1 }, { transform: `translate(${at[0] + Math.cos(a) * d}px,${at[1] + Math.sin(a) * d + (sq ? far * .5 : 0)}px) scale(.3) rotate(${Math.random() * 500}deg)`, opacity: 0 }],
-        { duration: 380 + Math.random() * (sq ? 700 : 240), easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => el.remove();
-    }
-  }
+  // the colours of the operations as the light show knows them, and how deep into the task the player is: 0 .. 1
+  const HUE = { a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
+  const deep = () => 1 - S.layers.length / Math.max(1, S.task.layers.length);
+  const spot = (on, at) => { const d = $('#dim'); if (at) { d.style.setProperty('--x', at[0] + 'px'); d.style.setProperty('--y', at[1] + 'px'); } body.classList.toggle('dark', on); };
   // the little card under the right side where the sum is done: "÷2 = 5"
   function card(col, label, value, bad) {
     const n = eq.querySelector('.rhs').getBoundingClientRect(), el = document.createElement('div');
@@ -315,7 +326,7 @@
     const arm = armOf(op), seg = segEl(arm, op.v), col = colOf(op), r = M.apply(S, op, S.cfg);
     for (const el of dial.querySelectorAll('.hint,.new')) el.classList.remove('hint', 'new');
     if (!r.ok) {      // the move cannot be made: say where it breaks
-      nope(seg); buzz(30);
+      nope(seg); buzz(30); FX.kick(3); FX.sparks(seg ? mid(seg) : mid(dial), ['#ff4a36', '#ff9a7a'], 10, 200);
       const n = eq.querySelector(r.why == 'deep' ? '.lhs' : '.rhs'); n.classList.remove('no'); void n.offsetWidth; n.classList.add('no');
       if (r.why != 'deep') {      // what the right side would have become, in red: 5 ÷ 2 is not whole, 3 − 8 is below zero
         const v = op.k == 'a' ? S.rhs + op.v : op.k == 'n' ? -S.rhs : op.k == 'm' ? S.rhs * op.v : S.rhs / op.v, bad = card(col, M.opText(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
@@ -323,23 +334,35 @@
       }
       return;
     }
+    const hue = HUE[op.k];
     S.hist.push({ html: eqHtml(S.layers, S.rhs, true), op });
     S.layers = r.layers; S.rhs = r.rhs; S.moves++; S.idle = 0;
-    if (!auto) { S.started = true; body.classList.remove('idle'); }
+    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par)); }
     const done = !S.layers.length;
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     const from = seg ? mid(seg) : mid(dial), topChip = eq.querySelector('.sh.top>.chip') || eq.querySelector('.bomb'), num = eq.querySelector('.rhs');
-    const lt = mid(topChip), nr = num.getBoundingClientRect(), label = M.opText(op);
+    const lt = mid(topChip), topBox = (eq.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), label = M.opText(op);
     let calc = null;
     play([
-      [0, fast => { if (fast) return; fly(label, 'tok', col, from, lt, 240); fly(label, 'tok', col, from, [nr.right + 26, nr.top + nr.height / 2], 240); }],
+      [0, fast => {
+        if (fast) return;
+        fly(label, 'tok', col, from, lt, 240, hue); fly(label, 'tok', col, from, [nr.right + 26, nr.top + nr.height / 2], 240, hue);
+        SND.whoosh(); FX.glow(from, hue, 46, .3); FX.sparks(from, [hue, '#fff'], 12, 260, { g: 0 });
+      }],
       [240, fast => {      // the operation lands: the left side changes its shape, the right side shows the sum being done
         if (fast) return;
         render(); SND[r.fx](); buzz(8);
         const top = eq.querySelector('.sh.top');
-        if (r.fx == 'wrap') top && top.classList.add('born');
-        else if (r.fx == 'merge') top && top.querySelector(':scope>.chip').classList.add('bump');
-        else { puff(lt, col, 9, 46); eq.querySelector('.lhs').classList.add('settle'); }
+        // the deeper into the bomb, the harder every layer breaks
+        const k = deep(), wide = Math.max(40, topBox.width / 2);
+        if (r.fx == 'wrap') { top && top.classList.add('born'); FX.gather(lt, [hue, '#fff'], 22, 130, .3); FX.shock(lt[0], lt[1], -.5, 520, hue); }
+        else if (r.fx == 'merge') { top && top.querySelector(':scope>.chip').classList.add('bump'); FX.sparks(lt, [hue, '#fff'], 16, 280); FX.glow(lt, hue, 44, .3); FX.shock(lt[0], lt[1], .3, 420, hue); }
+        else {
+          eq.querySelector('.lhs').classList.add('settle'); SND.crack(k); SND.thud(k);
+          const c = [topBox.left + topBox.width / 2, topBox.top + topBox.height / 2];
+          FX.shards(c, [hue, '#ffffff', hue], 18 + k * 16, 420 + k * 260, { r: wide }); FX.sparks(lt, [hue, '#fff', '#ffe9b0'], 34 + k * 40, 520 + k * 320);
+          FX.glow(lt, hue, 52 + k * 34, .3); FX.shock(lt[0], lt[1], .75 + k * .5, 640, hue); FX.kick(4 + k * 6); FX.punch(lt, .015 + k * .025);
+        }
         calc = card(col, label, fmt(r.rhs));
       }],
       [460, fast => {      // "= 13" flies into the number
@@ -352,7 +375,7 @@
       [190, fast => {
         S.shown = S.rhs;
         if (calc) calc.remove();
-        if (fast) render(); else { const n = eq.querySelector('.rhs'); n.textContent = fmt(S.rhs); n.classList.add('bump'); fit(); }
+        if (fast) render(); else { const n = eq.querySelector('.rhs'); n.textContent = fmt(S.rhs); n.classList.add('bump'); fit(); const p = mid(n); FX.sparks(p, [hue, '#fff'], 14, 240); FX.glow(p, hue, 40, .3); }
         if (done) auto ? endDemo() : win();
         else if (auto) demoTimer = setTimeout(demoNext, 520);
       }],
@@ -363,95 +386,138 @@
   function win() {
     const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), was = Math.floor(save.s);
     const said = S.guess != null, right = said && S.guess == S.rhs;
-    const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.ahead, S.cfg.level));
+    const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = right ? M.prize(S.bet, tier) : 1;
     // a code worked out in the head, early, is mastery too: it moves the level a little by itself
     save.s = clamp(save.s + g.gain + (right ? .12 * S.ahead : 0), 0, M.MAXL + .99); save.n++;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
+    save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
     keep(); pickOpen(false);
     body.classList.remove('hurry'); body.classList.add('safe');
-    const num = eq.querySelector('.rhs'), b = eq.querySelector('.bomb'), code = fmt(S.rhs);
+    const num = eq.querySelector('.rhs'), b = eq.querySelector('.bomb'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
     play([
-      [120, fast => { if (!fast) fly(code, 'tok', '#1f9d49', mid(num), mid(b), 300); }],
-      [300, fast => {
-        const t = eq.querySelector('.tm'); if (t) { t.textContent = code; t.style.fontSize = '25px'; }
-        if (said) note.classList.add(right ? 'ok' : 'bad');
+      [120, fast => { if (!fast) fly(code, 'tok', '#1f9d49', mid(num), mid(b), 300, '#48e06c'); }],
+      [260, fast => {      // the light goes down and everything is drawn into the bomb
         if (fast) return;
-        SND.win(); buzz([20, 40, 20]);
-        puff(mid(b), ['#f5b400', '#2f7fe0', '#f0861f', '#35c46a', '#e2563a'], 22, 150, true);
-        $('#stars').innerHTML = [0, 1, 2].map(i => `<b class="${i < g.stars ? '' : 'no'}" style="animation-delay:${i * .12}s">★</b>`).join('');
-        hud(true);
-        if (Math.floor(save.s) > was) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); }
+        const c = mid(b); spot(true, c); SND.suck(); FX.gather(c, ['#48e06c', '#ffe27a', '#fff'], 60, 210, .28); FX.shock(c[0], c[1], -1.1, 700, '#9dffb8');
       }],
-      [1000, () => right ? capsule(tier) : deal()],
+      [270, fast => {      // and it is open
+        const t = eq.querySelector('.tm'), c = mid(b); if (t) { t.textContent = code; t.style.fontSize = '25px'; }
+        if (said) note.classList.add(right ? 'ok' : 'bad');
+        const from = stackAt(); $('#stack').classList.add('gone');
+        if (fast) return;
+        SND.win(); SND.thud(1); buzz([20, 40, 20]);
+        FX.blink(.4, '#eafff0'); FX.shock(c[0], c[1], 1.5, 760, '#9dffb8'); FX.shock(c[0], c[1], .8, 620, '#ffd23f', .14); FX.kick(11); FX.punch(c, .06);
+        FX.shine(c, '#ffe27a', Math.max(innerWidth, 420) * .62, .85, 1.3, 40);
+        FX.sparks(c, ['#48e06c', '#ffe27a', '#fff', '#8dffb0'], 130, 900); FX.shards(c, PARTY, 60, 760);
+        $('#stars').innerHTML = [0, 1, 2].map(i => `<b class="${i < g.stars ? '' : 'no'}" style="animation-delay:${i * .12}s">★</b>`).join('');
+        for (let i = 0; i < g.stars; i++) later(120 + i * 120, () => { const s = $('#stars').children[i]; if (s) FX.sparks(mid(s), ['#ffd23f', '#fff'], 14, 260); });
+        if (right) FX.coins(from, at, S.bet, { life: .5, gap: .02, r: 20, each: i => SND.clink(i % 6) });      // the stake goes under the capsule
+        else {      // one coin is the pay for the moves, the rest of the stack is gone
+          FX.coins(from, mid($('#bag')), 1, { life: .7, s: 11, each() { S.due = 0; hud(); bagUp(); } });
+          if (S.pot > 1 && S.bet == null || S.bet > 1) FX.coins(from, [from[0] - 40, innerHeight + 40], Math.min(29, (S.bet || S.pot) - 1), { life: .8, wide: 160, gap: .015 });
+        }
+        hud();
+        if (Math.floor(save.s) > was) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); FX.rocket(mid(l)[0], mid(l)[1] + 10, '#ffd23f', 1); }
+      }],
+      [1000, () => right ? capsule(tier, at, gain) : deal()],
     ]);
   }
+  const bagUp = () => { const b = $('#bag'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); SND.clink(4); FX.sparks(mid(b), ['#ffd23f', '#fff'], 12, 220); };
 
   // ---- the capsule: the reward for a right guess ----
-  // It lands sealed and grey. Then it climbs: it takes the colour of the lowest tier and, after a pause, of the next
-  // one, and the next, up to its own, each step louder than the one before. Then it opens: confetti, and from the
-  // third tier up fireworks, the more the higher. What it holds, a gem of its tier, flies to the bag in the top bar.
+  // It lands on the stake sealed and grey. Then it climbs: it takes the colour of the lowest tier and, after a pause,
+  // of the next one, up to its own, each step louder than the one before, and with every step the stake counts once
+  // more: 8, 8 × 2, 8 × 3. Then it opens, the coins burst out, and all of them pour into the vault.
   const TIER = ['#a9a6c4', '#49b6ff', '#b388ff', '#ffd23f', '#ff2e7a', '#5ff2d6', '#9be04a', '#fff4b8', '#f4ecff'];
-  const PARTY = ['#ff2e7a', '#ffd23f', '#49b6ff', '#9be04a', '#b388ff', '#ff8a1f', '#5ff2d6', '#fff'];
+  const PARTY = ['#ff2e7a', '#ffd23f', '#49b6ff', '#9be04a', '#b388ff', '#ff8a1f', '#5ff2d6', '#ffffff'];
   let fxTimers = [];
   const later = (ms, fn) => fxTimers.push(setTimeout(fn, ms));
-  function rain(n) {      // confetti from above
-    for (let i = 0; i < n; i++) {
-      const el = document.createElement('div'), x = Math.random() * innerWidth, sway = (Math.random() - .5) * 140, d = 1500 + Math.random() * 1700;
-      el.className = 'dot sq'; el.style.setProperty('--c', PARTY[i % PARTY.length]); fx.appendChild(el);
-      el.animate([{ transform: `translate(${x}px,-20px) rotate(0deg)` }, { transform: `translate(${x + sway}px,${innerHeight + 30}px) rotate(${(Math.random() - .5) * 1600}deg)` }],
-        { duration: d, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.1,.7,1)', fill: 'backwards' }).onfinish = () => el.remove();
-    }
-  }
-  function firework(x, y, col, n) {      // a rocket goes up, then bursts
-    const el = document.createElement('div');
-    el.className = 'dot'; el.style.setProperty('--c', '#fff6c8'); fx.appendChild(el);
-    el.animate([{ transform: `translate(${x + (Math.random() - .5) * 60}px,${innerHeight}px)` }, { transform: `translate(${x}px,${y}px)` }], { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => {
-      el.remove(); puff([x, y], [col, '#fff', col], n, 70 + n * 2.2); puff([x, y], col, n >> 1, 34); SND.pop();
-    };
-  }
-  function shine(col, k) {      // the whole screen takes the tier's colour for a blink
-    const el = document.createElement('div');
-    el.className = 'shine'; el.style.background = col; fx.appendChild(el);
-    el.animate([{ opacity: Math.min(.6, .12 + k * .06) }, { opacity: 0 }], { duration: 420 + k * 60, easing: 'ease-out' }).onfinish = () => el.remove();
-  }
-  function capsule(tier) {
-    const r = sheet.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height * .56];
-    let el = null;
-    const list = [[250, fast => {
+  function capsule(tier, at, gain) {
+    const bet = S.bet, big = Math.max(innerWidth, innerHeight) * .6;
+    let el = null, sum = null;
+    const say = html => { sum.innerHTML = html; sum.classList.remove('up'); void sum.offsetWidth; sum.classList.add('up'); };
+    const list = [[200, fast => {
       if (fast) return;
+      spot(true, at);
       el = document.createElement('div'); el.className = 'cap sealed'; el.style.left = at[0] + 'px'; el.style.top = at[1] + 'px';
       el.innerHTML = '<div class="halo"></div><svg viewBox="0 0 60 84"><g class="top"><path d="M6 43V30a24 24 0 0148 0v13z"/><path class="gl" d="M14 30a16 16 0 0112-15" /></g><g class="bot"><path d="M6 41v13a24 24 0 0048 0V41z"/><path class="sh2" d="M6 41v13a24 24 0 0048 0V41z"/></g><rect class="band" x="3" y="37" width="54" height="10" rx="4"/><text x="30" y="43">?</text></svg><i class="gem"></i>';
-      fx.appendChild(el);
+      sum = document.createElement('div'); sum.className = 'sum'; sum.style.left = at[0] + 'px'; sum.style.top = at[1] + 82 + 'px';
+      fx.append(el, sum); say(`<i class="coin"></i><b>${bet}</b>`);
       el.animate([{ transform: 'translateY(-70vh) rotate(-25deg)' }, { transform: 'translateY(0) rotate(0)', offset: .6 }, { transform: 'translateY(-26px) rotate(4deg)', offset: .78 }, { transform: 'none' }], { duration: 520, easing: 'ease-in' });
-      later(300, () => { SND.drop(); buzz(15); });
+      later(300, () => { SND.drop(); SND.thud(.7); buzz(15); FX.kick(9); FX.shock(at[0], at[1] + 50, .8, 600, '#ffe9c0'); FX.smoke([at[0], at[1] + 66], 9, 190); FX.sparks([at[0], at[1] + 66], ['#ffe9c0', '#fff'], 24, 420); });
     }]];
     for (let k = 0; k <= tier; k++) list.push([k ? 420 + k * 45 : 760, fast => {      // one rung of the climb
       if (fast || !el) return;
       el.classList.remove('sealed'); el.style.setProperty('--c', TIER[k]); el.style.setProperty('--t', k); el.classList.toggle('prism', k >= 5);
-      el.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.18 + k * .03}) rotate(${k % 2 ? 5 : -5}deg)` }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-      puff(at, [TIER[k], '#fff', TIER[Math.max(0, k - 1)]], 8 + k * 6, 60 + k * 16, true);
-      SND.step(k); buzz(10 + k * 4);
-      if (k >= 2) shine(TIER[k], k);
-      if (k >= 3) firework(at[0] + (k % 2 ? -1 : 1) * r.width * .3, r.top + r.height * .2, TIER[k], 14 + k * 2);
+      el.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.2 + k * .04}) rotate(${k % 2 ? 6 : -6}deg)` }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+      if (k) say(`<i class="coin"></i><b>${bet}</b><u style="color:${TIER[k]}">×${k + 1}</u>`);
+      SND.step(k); if (k > 1) SND.thud(k / 9); buzz(10 + k * 4);
+      FX.shock(at[0], at[1], .4 + k * .14, 520 + k * 40, TIER[k]); FX.kick(2 + k * 1.6); FX.punch(at, .008 + k * .006);
+      FX.sparks(at, [TIER[k], '#fff', TIER[Math.max(0, k - 1)]], 30 + k * 22, 420 + k * 70); FX.glow(at, TIER[k], 90 + k * 8, .3, .35);
+      FX.shine(at, TIER[k], big * (.45 + k * .07), .35 + k * .08, 2.2, 74);
+      if (k >= 2) FX.blink(.1 + k * .03, TIER[k]);
+      if (k >= 3) FX.rocket(innerWidth * (k % 2 ? .22 : .78), innerHeight * .2, TIER[k], k - 2, () => SND.pop());
     }]);
-    list.push([560 + tier * 40, fast => {      // it opens
+    list.push([560 + tier * 50, fast => {      // a breath in
       if (fast || !el) return;
-      el.classList.add('open'); SND.fan(tier); buzz([30, 30, 30 + tier * 20]);
-      puff(at, PARTY, 16 + tier * 8, 120 + tier * 18, true); rain(tier ? 20 + tier * 24 : 0); shine(TIER[tier], tier + 2);
-      for (let i = 0; i < (tier >= 3 ? tier * 2 - 3 : 0); i++) later(120 + i * 230, () => firework(innerWidth * (.14 + Math.random() * .72), innerHeight * (.1 + Math.random() * .34), i % 3 ? PARTY[i % PARTY.length] : TIER[tier], 18 + tier * 2));
-      if (tier >= 4) body.classList.add('shake'), later(500, () => body.classList.remove('shake'));
+      SND.suck(); FX.gather(at, [TIER[tier], '#fff'], 40 + tier * 14, 240, .3); FX.shock(at[0], at[1], -.8 - tier * .1, 700, TIER[tier]);
+      el.animate([{ transform: 'none' }, { transform: 'scale(.82)' }], { duration: 280, easing: 'ease-in' });
     }]);
-    list.push([1150 + tier * 330, fast => {      // the gem goes to the bag
-      hud();
+    list.push([280, fast => {      // and it opens
       if (fast || !el) return;
-      const to = mid($('#bag'));
-      el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${to[0] - at[0]}px,${to[1] - at[1]}px) scale(.18)`, opacity: .9 }], { duration: 380, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
-      later(380, () => { const b = $('#bag'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); SND.merge(); });
+      el.classList.add('open'); SND.fan(tier); SND.thud(1); buzz([30, 30, 30 + tier * 20]);
+      say(tier ? `<i class="coin"></i><b>${bet}</b><u style="color:${TIER[tier]}">×${tier + 1}</u><b>= ${gain}</b>` : `<i class="coin"></i><b>${gain}</b>`);
+      FX.blink(.3 + tier * .06, tier > 1 ? '#ffffff' : TIER[tier]); FX.kick(9 + tier * 2); FX.punch(at, .04 + tier * .012);
+      FX.shock(at[0], at[1], 1.2 + tier * .13, 760, TIER[tier]); if (tier > 1) FX.shock(at[0], at[1], .9, 600, '#ffffff', .16); if (tier > 4) FX.shock(at[0], at[1], .9, 520, TIER[tier], .34);
+      FX.shine(at, TIER[tier], big * (.7 + tier * .06), .75 + tier * .06, 1.6 + tier * .35, 34);
+      FX.sparks(at, [TIER[tier], '#fff', '#ffe27a'], 90 + tier * 45, 820 + tier * 60); FX.shards(at, PARTY, 40 + tier * 22, 760 + tier * 40);
+      FX.coins(at, [at[0], innerHeight + 60], Math.min(90, gain), { life: 1.1, gap: Math.min(.03, 1 / gain), wide: innerWidth * .9, up: innerHeight * .55, s: 10 });
+      if (tier) FX.confetti(30 + tier * 34, PARTY);
+      for (let i = 0; i < (tier >= 2 ? tier * 2 - 2 : 0); i++) later(150 + i * 220, () => FX.rocket(innerWidth * (.12 + Math.random() * .76), innerHeight * (.1 + Math.random() * .3), i % 3 ? PARTY[i % PARTY.length] : TIER[tier], 2 + tier * .7, () => { SND.pop(); FX.kick(2); }));
     }]);
-    list.push([480, () => { body.classList.remove('shake'); deal(); }]);
+    list.push([1150 + tier * 330, fast => {      // everything goes to the vault
+      if (fast) return;
+      vaultShow(true);
+    }]);
+    list.push([fxPour(gain), () => { S.due = 0; hud(); vaultHide(); deal(); }]);
     play(list);
   }
+
+  // a tap while the capsule is on the table shortens the wait: the next step comes at once
+  addEventListener('pointerdown', () => { if (S.phase == 'won' && steps.length > 1 && fx.querySelector('.cap') && !VAULT.open) { clearTimeout(stepTimer); steps[0][0] = 0; next(); } });
+
+  // ---- the stack of coins on the sheet: what a right guess is worth now ----
+  // Columns of ten, so the number can be read at a glance. It melts coin by coin until the guess is written down.
+  let stackN = -1;
+  const stackAt = () => { const l = $('#stack').querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid($('#stack')); };
+  function stackShow(quiet) {
+    const n = S.phase == 'demo' || S.phase == 'boom' ? 0 : S.bet != null ? S.bet : S.pot, el = $('#stack');
+    el.classList.toggle('set', S.bet != null); el.classList.toggle('gone', !n);
+    if (n == stackN) return;
+    const c = el.querySelector('.cols');
+    if (!quiet && n < stackN) {      // the coins on top fall off the table
+      const from = stackAt(); SND.clink(-6);
+      FX.sparks(from, ['#ffd23f', '#fff'], 8, 150, { life: [.2, .45] }); FX.coins(from, [from[0] - 30, innerHeight + 30], Math.min(8, stackN - n), { life: .75, wide: 70, up: 50, s: 11 });
+    }
+    let h = '';
+    for (let i = 0; i < n; i += 10) h += `<span>${'<i></i>'.repeat(Math.min(10, n - i))}</span>`;
+    c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
+  }
+  function melt() {
+    if (S.phase != 'play') return;
+    S.pot = Math.min(S.pot, M.pot(S.full, S.t / S.T, S.left));
+    if (S.bet == null) stackShow();
+  }
+
+  // ---- the vault: all the coins there are ----
+  const fxPour = gain => 1500 + Math.min(1500, 250 + gain * 60);
+  function vaultShow(auto) {      // auto: the prize is pouring in; otherwise the player came to look
+    $('#shelf').innerHTML = shelf(); let last = 0;
+    VAULT.show(save.coins, auto ? S.due : 0, { land(k) { $('#vn').textContent = k.toLocaleString('ru'); const now = performance.now(); if (auto && k && now - last > 45) { last = now; SND.clink(k % 7); } }, done: () => { if (auto) { FX.kick(4); SND.merge(); } } });
+  }
+  function vaultHide() { if (VAULT.open) VAULT.hide(); }
+  $('#vault').addEventListener('pointerdown', () => { wake(); if (S.phase == 'play') pause(false); else flush(); });
 
   // ---- the guess: what is the code? ----
   // A yellow note on the sheet. A tap opens a calculator in place of the dial: digits, an eraser and a tick (and a
@@ -473,10 +539,17 @@
     pick.open = on; body.classList.toggle('picking', on);
   }
   function pickOk() {      // a tick on an empty display wipes the note
+    const old = S.guess;
     S.guess = pick.s == '' ? null : pick.neg && +pick.s ? -pick.s : +pick.s;
-    S.ahead = S.guess == null ? 0 : clamp(M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par), 0, 1);      // how much of the task is still to be done
     pickOpen(false); noteShow(); SND.merge();
     note.classList.remove('up'); void note.offsetWidth; note.classList.add('up');
+    if (S.guess === old) return;
+    // the stake is what the stack is worth at this moment; a guess that is changed later is priced anew
+    S.ahead = S.guess == null ? 0 : S.left; S.pot = Math.min(S.pot, M.pot(S.full, S.t / S.T, S.left)); S.bet = S.guess == null ? null : S.pot;
+    stackShow(true);
+    if (S.bet == null) return;
+    const p = stackAt(), n = mid(note); SND.lock(); buzz(20);
+    FX.gather(p, ['#ffd23f', '#fff'], 26, 90, .3); FX.shock(p[0], p[1], .55, 520, '#ffd23f'); FX.sparks(n, ['#ffe36b', '#fff'], 22, 320); FX.glow(p, '#ffd23f', 70, .45); FX.kick(3);
   }
   function pickDo(k) {      // one key of the calculator
     if (k == 'ok') return pickOk();
@@ -505,20 +578,29 @@
     flush();
     S.phase = 'boom'; S.t = 0; pickOpen(false);
     save.s = clamp(save.s + M.BLAST, 0, M.MAXL + .99); keep();
-    const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash');
-    fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px');
-    fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
-    body.classList.remove('hurry'); body.classList.add('shake'); b.classList.add('gone');
-    SND.boom(); buzz([60, 30, 120]);
-    puff(at, ['#ff6a1a', '#ffd24a', '#3a3a3a', '#1c1c1c'], 34, Math.max(innerWidth, 320) * .6, true);
-    hud();
-    play([[1100, () => { body.classList.remove('shake'); demo(); }]]);
+    const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash'), coins = stackAt(), lost = stackN;
+    fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px'); sheet.style.setProperty('--bx', b.offsetLeft + b.offsetWidth / 2 + 'px'); sheet.style.setProperty('--by', b.offsetTop + b.offsetHeight / 2 + 'px');
+    body.classList.remove('hurry'); hud();
+    FX.gather(at, ['#ff6a1a', '#ffd24a', '#fff'], 50, 260, .16); FX.shock(at[0], at[1], -1.6, 1100, '#ff6a1a'); SND.suck();
+    later(170, () => {
+      fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); b.classList.add('gone'); sheet.classList.add('burnt');
+      SND.boom(); buzz([60, 30, 120]); stackShow(true);
+      const far = Math.max(innerWidth, innerHeight);
+      FX.blink(.6, '#fff3d0'); FX.kick(26); FX.punch(at, .12);
+      FX.shock(at[0], at[1], 2.2, 900, '#ffb04a'); FX.shock(at[0], at[1], 1.5, 700, '#ff6a1a', .13); FX.shock(at[0], at[1], .9, 560, '#ffd24a', .3);
+      FX.burst(at, { n: 46, c: ['#ff6a1a', '#ffb02e', '#ff3a1a'], v: [60, far * .55], s: [26, 62], e: 1.6, life: [.35, .85], g: -60, dr: 3.4, a: .9 });
+      FX.smoke(at, 34, far * .6);
+      FX.sparks(at, ['#ffd24a', '#ff8a1f', '#fff'], 220, far * 1.5, { life: [.5, 1.6], g: 620, dr: 1.4 });
+      FX.shards(at, ['#22252d', '#3d414d', '#5c606b', '#ff7a2a'], 46, far * 1.1, { s: [5, 14], life: [.8, 1.6] });
+      if (lost > 0) FX.coins(coins, [coins[0], innerHeight + 60], lost, { life: .9, wide: innerWidth, up: 260, gap: 0, s: 11 });
+    });
+    play([[1500, () => demo()]]);
   }
   // then the same task opens by itself, move by move, the way it is done
   let demoQ = [], demoTimer = 0;
   function demo() {
     S.phase = 'demo'; S.layers = M.clone(S.task.layers); S.rhs = S.shown = S.task.rhs; S.hist = [];
-    sheet.classList.add('demo'); body.classList.add('demo-on', 'idle'); kbArm(null);
+    sheet.classList.add('demo'); body.classList.add('demo-on', 'idle'); kbArm(null); stackShow(true);
     render();
     demoQ = M.solve(S.layers, S.cfg);
     demoTimer = setTimeout(demoNext, 900);
@@ -533,7 +615,7 @@
   function endDemo() {
     body.classList.add('safe');
     const t = eq.querySelector('.tm'); if (t) t.textContent = fmt(S.rhs);
-    SND.cancel();
+    SND.cancel(); const c = mid(eq.querySelector('.bomb')); FX.sparks(c, ['#48e06c', '#fff'], 40, 420); FX.shock(c[0], c[1], .7, 560, '#9dffb8');
     demoTimer = setTimeout(deal, 1300);
   }
   function skipDemo() { if (S.phase == 'demo') { clearTimeout(demoTimer); steps = []; clearTimeout(stepTimer); clearFx(); deal(); } }
@@ -548,9 +630,9 @@
     for (let i = 0; i < 6; i++) { task = M.make(level); if (M.text(task.layers) + task.rhs != lastText) break; }
     lastText = M.text(task.layers) + task.rhs;
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true });
+      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, due: 0 });
       S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle', 'shake'); sheet.classList.remove('demo');
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true);
       $('#stars').innerHTML = ''; pickOpen(false); noteShow();
       if (first || c.level != old.level) {
         const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : []);
@@ -573,13 +655,16 @@
     if (!force && sec == lastSec) return;
     const t = eq.querySelector('.tm');
     if (t && S.phase == 'play') t.innerHTML = Math.floor(sec / 60) + '<tspan class="col">:</tspan>' + ('' + sec % 60).padStart(2, '0');
-    if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) sec <= 10 ? SND.tick() : SND.tock();      // it ticks every second, louder at the end
+    if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) {      // it ticks every second, louder at the end, and the fuse spits
+      sec <= 10 ? SND.tick() : SND.tock();
+      const p = mid($('#spark')), hot = sec <= 10; FX.sparks(p, ['#ffd23e', '#ff7a1a', '#fff'], hot ? 26 : 7, hot ? 340 : 190, { life: [.25, .6] });
+      if (hot) { const c = mid(eq.querySelector('.bomb')); FX.shock(c[0], c[1], .3, 420, '#ff4a36'); FX.kick(1.5 + (10 - sec) * .3); }
+    }
     lastSec = sec;
   }
-  function hud(early) {      // early: the capsule just won is not in the bag yet, it is still to fly there
-    const caps = save.caps.reduce((a, b) => a + b, 0) - (early && S.guess != null && S.guess == S.rhs ? 1 : 0);
-    $('#bagn').textContent = caps;
-    $('#shelf').innerHTML = save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
+  const shelf = () => save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
+  function hud() {
+    $('#bagn').textContent = (save.coins - S.due).toLocaleString('ru');      // coins just won are not there yet: they are still to fly
     $('#lvn').textContent = Math.floor(save.s) + 1;
     $('#lvp').style.width = ((save.s % 1) * 100).toFixed(0) + '%';
     $('#snd').classList.toggle('off', !!save.mute);
@@ -588,7 +673,7 @@
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
     if (S.phase == 'play' && !S.paused) {
-      if (S.started) { S.t -= dt; if (S.t <= 0) boom(); }
+      if (S.started) { S.t -= dt; if (S.t <= 0) boom(); else melt(); }
       S.idle += dt;
       if (!pick.open) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
@@ -606,13 +691,14 @@
     requestAnimationFrame(frame);
   }
 
-  function pause(on) {
+  function pause(on, vault) {
     if (on && S.phase != 'play') return;
     if (on) pickOpen(false);
-    S.paused = on; $('#veil').classList.toggle('on', on); last = performance.now();
+    S.paused = on; $('#veil').classList.toggle('on', on && !vault); last = performance.now();
+    on && vault ? vaultShow(false) : vaultHide();
   }
   $('#pause').addEventListener('click', () => pause(true));
-  $('#bag').addEventListener('click', () => pause(true));      // the pause screen shows what has been collected
+  $('#bag').addEventListener('click', () => pause(true, true));      // the game waits while the player looks at the coins
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
   // the one setting, on the pause screen: division in the line (x ÷ 2) or as a fraction bar
   const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', +b.dataset.frac == (save.frac ? 1 : 0)); };
@@ -657,9 +743,9 @@
     set(layers, x, started) {
       flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
       const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
-      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false });
+      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle', 'shake'); sheet.classList.remove('demo'); $('#stars').innerHTML = ''; pickOpen(false); noteShow(); render();
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true); $('#stars').innerHTML = ''; pickOpen(false); noteShow(); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.text(S.layers) + ' = ' + S.rhs,
