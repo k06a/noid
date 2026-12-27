@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#5d3b20">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.10">
+<meta name="version" content="1.11">
 <title>NOID Math</title>
 <script>
 // Two things that must work even if nothing else on the page does, so they stand here and not in a file.
@@ -195,7 +195,14 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .safe .bomb .tm{fill:#48e06c}
 .safe .bomb .scr{stroke:#48e06c}
 .bomb.gone{visibility:hidden}
-#note{position:absolute;right:10px;bottom:10px;height:46px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;border:0;border-radius:3px 3px 12px 3px;background:#ffe36b;color:var(--ink);font-family:inherit;font-weight:800;font-size:23px;line-height:1;transform:rotate(2.5deg);box-shadow:0 3px 6px rgba(20,8,0,.3);cursor:pointer}
+/* one phrase along the bottom of the sheet: guess [note] to win [stack] */
+#bet{position:absolute;left:12px;right:10px;bottom:10px;display:flex;align-items:flex-end;gap:8px;white-space:nowrap}
+#bet>span{flex:none;font-weight:800;font-size:17px;line-height:1;padding-bottom:14px;color:#6d5a34}
+.safe #bet .win,.burnt #bet .win{visibility:hidden}
+.demo-on #bet{display:none}
+@media (max-width:520px){#bet{gap:6px}#bet>span{font-size:15px}#sheet #note{font-size:21px;padding:0 9px 0 6px;gap:4px}#sheet #stack{gap:5px}#sheet #stack .cols{gap:2px}#sheet #stack span,#sheet #stack i{width:23px}#sheet #stack b{font-size:17px}}
+@media (max-width:374px){#bet{gap:4px;left:8px;right:6px}#bet>span{font-size:13px}#sheet #note{font-size:18px;padding:0 6px 0 4px;gap:3px}#sheet #note .bomb{font-size:13px}#sheet #stack{gap:3px}#sheet #stack span,#sheet #stack i{width:18px}#sheet #stack b{font-size:15px}}
+#note{flex:none;height:46px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;border:0;border-radius:3px 3px 12px 3px;background:#ffe36b;color:var(--ink);font-family:inherit;font-weight:800;font-size:23px;line-height:1;transform:rotate(2.5deg);box-shadow:0 3px 6px rgba(20,8,0,.3);cursor:pointer}
 #note .bomb{font-size:15px}
 #note span.q{opacity:.7}
 #note b{min-width:.7em;text-align:center}
@@ -205,8 +212,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #note.bad{background:#f2c1b8}
 #note.bad b{text-decoration:line-through;color:#b3382c}
 .picking #note{box-shadow:0 0 0 3px #f0861f,0 3px 6px rgba(20,8,0,.3)}
-.demo-on #note{display:none}
-#stack{position:absolute;left:14px;bottom:12px;display:flex;align-items:flex-end;gap:7px;transition:opacity .15s}
+#stack{margin-bottom:5px;display:flex;align-items:flex-end;gap:7px;transition:opacity .15s}
 #stack.gone{opacity:0}
 #stack .cols{display:flex;gap:3px}
 #stack span{display:flex;flex-direction:column-reverse;width:27px}
@@ -214,7 +220,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #stack b{font-weight:800;font-size:19px;line-height:1;color:#a06a08}
 #stack.set{filter:drop-shadow(0 0 7px #ffb300)}
 #stack.set b{color:#11863a}
-#stars{position:absolute;left:22px;bottom:8px;font-size:30px;letter-spacing:.12em;color:#f5b400;text-shadow:0 1px 0 #a36a00;pointer-events:none;height:36px}
+#stars{position:absolute;right:14px;bottom:8px;font-size:30px;letter-spacing:.12em;color:#f5b400;text-shadow:0 1px 0 #a36a00;pointer-events:none;height:36px}
 #stars b{display:inline-block;animation:star .45s backwards cubic-bezier(.2,1.6,.4,1)}
 #stars b.no{color:rgba(28,39,71,.16);text-shadow:none}
 
@@ -452,9 +458,8 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
       <div id="eye"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
       <div id="hist"></div>
       <div id="box"><div id="eq"></div></div>
-      <div id="stack"><div class="cols"></div><b></b></div>
       <div id="stars"></div>
-      <button id="note" aria-label="guess"><span class="bomb"><svg viewBox="0 0 100 112"><path d="M50 18C50 5 63 1 73 8" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/></svg></span><span class="q">=</span><b id="noteN">?</b></button>
+      <div id="bet"><span>guess</span><button id="note" aria-label="guess"><span class="bomb"><svg viewBox="0 0 100 112"><path d="M50 18C50 5 63 1 73 8" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/></svg></span><span class="q">=</span><b id="noteN">?</b></button><span class="win">to win</span><div id="stack"><div class="cols"></div><b></b></div></div>
     </section>
   </main>
   <footer id="pad"><svg id="dial" viewBox="-104 -104 208 208"></svg>

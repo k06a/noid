@@ -1,4 +1,7 @@
 [
+  { "v": "1.11", "date": "2026-12-27",
+    "en": ["The note and the coins read as one phrase: guess the number to win the stack"],
+    "ru": ["Записка и монеты читаются одной фразой: guess … to win …"] },
   { "v": "1.10", "date": "2026-12-27",
     "en": ["A new version tells about itself: its number, what has changed and an Update button", "Nothing is lost on a reload: the bomb, the moves made, the time, the guess and the stack of coins come back"],
     "ru": ["О новой версии игра сообщает сама: номер, список изменений и кнопка «Обновить»", "Перезагрузка ничего не сбивает: бомба, сделанные ходы, время, догадка и стопка монет возвращаются"] },

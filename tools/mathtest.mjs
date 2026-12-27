@@ -217,6 +217,7 @@ await shot('math-11-guess-calculator');
 await key('del'); eq(await lcd(), '1', 'the eraser takes the last digit');
 await key('del'); await key('del'); await key(0); await key(2); eq(await lcd(), '2', 'no zero in front');
 eq(await page.evaluate(() => [NOIDMATH.S.full, document.querySelectorAll('#stack i').length]), [12, 12], 'a stack of twelve coins stands on the sheet');
+eq(await page.evaluate(() => { const e = [...document.querySelector('#bet').children], x = e.map(a => a.getBoundingClientRect().left); return [e.map(a => a.id || a.textContent), x.every((v, i) => !i || v > x[i - 1])]; }), [['guess', 'note', 'to win', 'stack'], true], 'the note and the stack read as one phrase');
 await page.evaluate(() => { NOIDMATH.S.t = 90; }); await sleep(120); eq(await page.evaluate(() => document.querySelectorAll('#stack i').length), 9, 'a quarter of the time gone: a quarter of the coins too');
 await key('ok'); await page.evaluate(() => { NOIDMATH.S.t = 60; }); await sleep(120);
 eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#noteN').textContent, document.body.classList.contains('picking'), document.querySelector('#stack').classList.contains('set')]), [2, 9, '2', false, true], 'the guess is on the note and stops the stack where it was');
@@ -230,6 +231,11 @@ eq(await page.evaluate(() => document.querySelector('.sum').textContent), '9×4=
 await page.waitForFunction(() => VAULT.open && VAULT.baked == 36, { timeout: 9000 }); await shot('math-14-vault');
 await page.waitForFunction(() => !VAULT.open && NOIDMATH.S.phase == 'play', { timeout: 6000 }); await sleep(350);
 eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#bagn').textContent, document.querySelector('#noteN').textContent, !!document.querySelector('#fx .cap'), document.querySelectorAll('#stack i').length == NOIDMATH.S.full, FX.load < 400]), [null, null, '36', '?', false, true, true], 'the coins are in the vault, the next bomb has a blank note and a full stack');
+for (const width of [320, 375, 390]) {      // the longest phrase there is: a guess of two digits below zero and thirty coins
+  await page.setViewport({ width, height: 700, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  ok(await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.S.full = NOIDMATH.S.pot = 30; NOIDMATH.guess(-17); const k = document.querySelector('#stack'), b = document.querySelector('#bet'); return document.querySelectorAll('#stack i').length == 30 && k.offsetLeft + k.offsetWidth <= b.clientWidth; }), 'the longest phrase fits a sheet on a screen ' + width + ' wide');
+}
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
 await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(5); NOIDMATH.op('/', 2); NOIDMATH.guess(2); }); eq(await page.evaluate(() => NOIDMATH.S.bet), 8, 'a guess changed after a step is priced anew');
 await page.evaluate(() => { NOIDMATH.set([['a', 3]], 2); NOIDMATH.guess(9); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); });
 await sleep(2000);
