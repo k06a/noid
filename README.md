@@ -133,8 +133,16 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
   the pause between the keys decides, and it is tuned to the hands at the keys.
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
-- Eleven levels, from `x + 2 = 5` to six layers. A clean fast answer raises the level, a blast lowers it and the same
-  task is then opened move by move as a worked answer.
+- The bomb's clock shows minutes and seconds and ticks. The fuse is generous and fitted to the player: about three
+  times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
+- Eleven levels, from `x + 2 = 5` to six layers. The level climbs while the answers keep coming at the player's usual
+  pace and by the short way, and stops climbing when they start to take longer. A blast lowers it and the same task
+  is then opened move by move as a worked answer.
+- The guess: a yellow note on the sheet says what the code is before the bomb is open (two rollers of digits; `=` on
+  the keyboard). The moves still have to be made, and then the note is checked. A right guess drops a sealed capsule
+  that climbs through nine tiers, as in NOID itself, each in its own colour, and opens with confetti and, from the
+  fourth tier up, fireworks. The earlier the guess and the higher the level, the better the odds. A wrong guess
+  costs nothing.
 
 Rules in `math/model.js`, the screen in `math/app.js`, no build step. `node tools/mathtest.mjs` checks both.
 

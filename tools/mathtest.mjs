@@ -58,7 +58,17 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
   eq(M.typed('1', [2, 3, 5, 7, 11, 13]), { hit: null, more: true }, 'typing 1 on the primes');
   eq(M.typed('9', [1, 2, 4, 8, 16]), { hit: null, more: false }, 'typing 9');
   eq(M.typed('16', [1, 2, 4]), { hit: null, more: false }, 'typing 16 before the level has it');
-  eq(M.grade(3, 3, .8).stars, 3, 'a clean fast answer'); eq(M.grade(3, 6, .8).stars, 1, 'twice the moves'); eq(M.grade(3, 3, .8, true).stars, 1, 'with a hint');
+  eq(M.grade(3, 3, 4, 8).stars, 3, 'a clean answer at the usual pace'); eq(M.grade(3, 6, 4, 8).stars, 1, 'twice the moves'); eq(M.grade(3, 3, 4, 8, true).stars, 1, 'with a hint');
+  ok(M.grade(3, 3, 4, 8).gain > .3, 'the level climbs while the answers come at the usual pace');
+  eq(M.grade(3, 3, 14, 8).stars, 2, 'slower than usual'); ok(M.grade(3, 3, 14, 8).gain < M.grade(3, 3, 4, 8).gain && M.grade(3, 3, 14, 8).gain > 0, 'slower than usual: the climb slows');
+  ok(M.grade(3, 3, 30, 8).gain < 0, 'much slower than usual: the climb stops and a little is taken back');
+  eq([M.fuse(3, 0), M.fuse(1, 5), M.fuse(4, 10), M.fuse(9, 12)], [120, 60, 120, 180], 'the fuse: two minutes for a newcomer, then one to three by the pace');
+  eq([M.paceOf(0, 8), M.paceOf(10, 5), +M.paceOf(10, 20).toFixed(1)], [8, 8.5, 10.8], 'the pace follows faster answers quickly and slower ones slowly');
+  eq([M.roll(0, () => 0), M.roll(0, () => .999999), M.roll(1, () => .999999)], [0, 8, 8], 'the ends of the capsule roll');
+  const share = lk => { let n = 0, sum = 0; for (let i = 0; i < 20000; i++) { const k = M.roll(lk, rnd); sum += k; if (!k) n++; } return [n / 20000, sum / 20000]; };
+  const [c0, m0] = share(0), [c1, m1] = share(1);
+  ok(Math.abs(c0 - .5) < .02 && c1 < .35 && m1 > m0 * 1.8, `an early guess on a high level leans the odds upwards (common ${c0} and ${c1}, mean tier ${m0} and ${m1})`);
+  eq([M.luck(1, 0), M.luck(1, M.MAXL), M.luck(.5, M.MAXL), M.luck(0, 5)], [.4, 1, .5, 0], 'luck from how early and on what level');
 }
 console.log(fails ? `model: ${fails} failed` : 'model: ok');
 
@@ -72,7 +82,7 @@ const tapSeg = async (arm, v) => {
   await page.touchscreen.tap(p[0], p[1]);
 };
 await sleep(300);
-eq(await page.evaluate(() => [NOIDMATH.S.cfg.level, NOIDMATH.S.started, document.querySelectorAll('#dial .seg').length]), [0, false, 4], 'a new player: level 1, the fuse is not lit, four numbers on the dial');
+eq(await page.evaluate(() => [NOIDMATH.S.cfg.level, NOIDMATH.S.T, /^[12]:\d\d$/.test(document.querySelector('.bomb .tm').textContent), document.querySelectorAll('#dial .seg').length]), [0, 120, true, 4], 'a new player: level 1, two minutes on the bomb, four numbers on the dial');
 await shot('math-1-first');
 
 // taps: 2·(x + 3) = 10 opens with ÷2, −2, −1
@@ -155,9 +165,43 @@ await shot('math-8-answer-shown');
 await sleep(6500);
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play', 3], 'then a bomb one level simpler');
 
+// the guess: a note on the sheet, two rollers, then the moves check it and a right guess drops a capsule
+const at = sel => page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.height]; }, sel);
+const tapAt = async (sel, dy = 0) => { const p = await at(sel); await page.touchscreen.tap(p[0], p[1] + dy * p[2]); };
+await page.evaluate(() => { localStorage.removeItem('noid_math'); NOIDMATH.save.caps.fill(0); NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.hooks.tier = 3; });
+await tapAt('#note'); await sleep(100);
+eq(await page.evaluate(() => [getComputedStyle(document.querySelector('#pick')).display, getComputedStyle(document.querySelector('#dial')).visibility, getComputedStyle(document.querySelector('#pkNeg')).display]), ['flex', 'hidden', 'none'], 'the note opens the rollers in place of the dial, no sign on this level');
+await tapAt('#pick .roll:nth-of-type(2)', .35); await tapAt('#pick .roll:nth-of-type(2)', .35); await tapAt('#pick .roll:nth-of-type(2)', .35); await tapAt('#pick .roll:nth-of-type(2)', -.35);
+await tapAt('#pick .roll:nth-of-type(1)', -.35); await tapAt('#pick .roll:nth-of-type(1)', .35);
+await shot('math-11-guess-rollers');
+await tapAt('#pkOk'); await sleep(80);
+eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.ahead, document.querySelector('#noteN').textContent, document.body.classList.contains('picking')]), [2, 1, '2', false], 'the guess is on the note, made before any move');
+await tapSeg('/', 2); await sleep(50); await tapSeg('-', 2); await sleep(50); await tapSeg('-', 1);
+await sleep(1700);
+eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('ok'), NOIDMATH.save.caps[3], document.querySelector('#bagn').textContent]), [true, 1, '0'], 'a right guess: the note is ticked, a legendary capsule is won and still on its way');
+await sleep(1800); await shot('math-12-capsule-climbs');
+ok(await page.evaluate(() => !!document.querySelector('#fx .cap')), 'the capsule is on the table');
+await sleep(2600); await shot('math-13-capsule-opens');
+await sleep(3200);
+eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.guess, document.querySelector('#bagn').textContent, document.querySelector('#noteN').textContent, !!document.querySelector('#fx .cap')]), ['play', null, '1', '?', false], 'then the gem is in the bag and the next bomb has a blank note');
+await page.evaluate(() => { NOIDMATH.set([['a', 3]], 2); NOIDMATH.guess(9); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); });
+await sleep(1700);
+eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b)]), [true, 1], 'a wrong guess: crossed out, no capsule, nothing taken');
+await sleep(1500);
+eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'and the next bomb comes at once');
+await page.evaluate(() => { NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
+await page.keyboard.press('='); await page.keyboard.press('1'); await page.keyboard.press('-'); await page.keyboard.press('7');
+eq(await page.evaluate(() => [document.body.classList.contains('picking'), getComputedStyle(document.querySelector('#pkNeg')).display != 'none', [...document.querySelectorAll('#pick .roll b')].map(b => b.textContent).join('')]), [true, true, '17'], '"=" opens the guess from the keyboard, the sign is there from level 9');
+await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('7'); await page.keyboard.press('Enter');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [-7, '−7'], 'typed: −7');
+await page.click('#bag'); await sleep(100);
+eq(await page.evaluate(() => [NOIDMATH.S.paused, document.querySelectorAll('#shelf span').length, document.querySelectorAll('#shelf span:not(.none)').length]), [true, 9, 1], 'the bag opens the pause screen with nine tiers, one of them filled');
+await shot('math-14-pause-shelf');
+await page.keyboard.press('Escape');
+
 // division is written in the line; the pause screen switches to a fraction bar and back
 await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['d', 2]], 5, true); });
-eq(await page.evaluate(() => [document.querySelector('#eq .lhs').textContent.replace(/^\d+/, ''), !!document.querySelector('#eq .sh.d.row>.par'), !!document.querySelector('#eq .bar')]), ['+3÷2', true, false], '(x + 3) ÷ 2 in the line, with brackets');
+eq(await page.evaluate(() => [document.querySelector('#eq .lhs').textContent.replace(/^[\d:]+/, ''), !!document.querySelector('#eq .sh.d.row>.par'), !!document.querySelector('#eq .bar')]), ['+3÷2', true, false], '(x + 3) ÷ 2 in the line, with brackets');
 await page.click('#pause'); await sleep(100);
 const fr = await page.evaluate(() => { const r = document.querySelector('#opt button[data-frac="1"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
 await page.touchscreen.tap(fr[0], fr[1]); await sleep(100);

@@ -9,13 +9,14 @@
 
   // ---- what is kept between visits ----
   const KEY = 'noid_math';
-  let save = { s: 0, n: 0, mute: 0, frac: 0 };      // frac: 1 writes division as a fraction bar, 0 in the line with ÷
+  let save = { s: 0, n: 0, mute: 0, frac: 0, pace: 0 };      // frac: 1 writes division as a fraction bar, 0 in the line with ÷
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
+  if (!Array.isArray(save.caps) || save.caps.length != 9) save.caps = Array(9).fill(0);      // capsules opened, by tier
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
-  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, task: null, cfg: M.cfg(0), paused: false };
+  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, task: null, cfg: M.cfg(0), paused: false };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
 
   // ---- sound: a few synthesised blips ----
@@ -44,6 +45,17 @@
     wrap() { tone(200, .16, 'sine', .2, 120); },
     no() { tone(140, .14, 'sawtooth', .08); },
     tick() { tone(1200, .04, 'square', .05); },
+    tock() { tone(760, .022, 'square', .014); },
+    drop() { tone(150, .18, 'sine', .25, 70); },
+    step(k) { tone(392 * Math.pow(2, k / 6), .16, 'triangle', .13); tone(784 * Math.pow(2, k / 6), .1, 'sine', .06, 0, .04); },
+    pop() { noise(.18, .22); tone(900, .08, 'triangle', .08, 1500); },
+    // the fanfare is longer and fuller the higher the tier
+    fan(k) {
+      const n = [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, 3 + Math.min(4, k)), end = n.length * .085;
+      n.forEach((f, i) => tone(f, .14, 'triangle', .13, 0, i * .085));
+      for (const f of [n[n.length - 1], n[n.length - 1] * 1.26, n[n.length - 1] * 1.5]) tone(f, .5 + k * .09, k > 2 ? 'sawtooth' : 'triangle', k > 2 ? .045 : .07, 0, end);
+      if (k > 4) tone(n[0] / 2, .9, 'sine', .16, 0, end);
+    },
     key() { tone(900, .03, 'square', .03); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'triangle', .13, 0, i * .08)); },
     boom() { noise(.9, .7); tone(110, .7, 'sine', .4, 35); },
@@ -226,13 +238,15 @@
     if (r.hit && !r.more) kbCommit();
     else kb.timer = setTimeout(r.hit ? kbCommit : () => { kb.buf = ''; kbShow(); }, r.hit ? kbWait() : 1500);
   }
-  const KEYS = { '+': '+', '=': '+', '-': '-', '_': '-', '−': '-', '*': '*', 'x': '*', 'X': '*', 'х': '*', 'Х': '*', '×': '*', '/': '/', ':': '/', '÷': '/', ArrowUp: '+', ArrowDown: '-', ArrowRight: '*', ArrowLeft: '/' };
-  const CODES = { NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', Slash: '/', Minus: '-', Equal: '+' };
+  const KEYS = { '+': '+', '-': '-', '_': '-', '−': '-', '*': '*', 'x': '*', 'X': '*', 'х': '*', 'Х': '*', '×': '*', '/': '/', ':': '/', '÷': '/', ArrowUp: '+', ArrowDown: '-', ArrowRight: '*', ArrowLeft: '/' };
+  const CODES = { NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', Slash: '/', Minus: '-' };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     wake();
     if (S.paused) { if (e.key == ' ' || e.key == 'Enter' || e.key == 'Escape') pause(false); return; }
     if (S.phase == 'demo') { if (e.key == ' ' || e.key == 'Enter' || e.key == 'Escape') skipDemo(); return; }
+    if (pick.open) { e.preventDefault(); return pickKey(e.key); }
+    if (e.key == '=' || e.key == '?' || e.key == 'g' || e.key == 'G' || e.key == 'п' || e.key == 'П') { e.preventDefault(); return pickOpen(true); }
     const arm = KEYS[e.key] || CODES[e.code];
     if (arm) { e.preventDefault(); if (kb.buf && M.typed(kb.buf, nums(kb.arm)).hit) kbCommit(); return kbArm(arm); }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); return kbDigit(e.key); }
@@ -267,7 +281,7 @@
     el.style.left = clamp(n.right - el.offsetWidth + 8, 6, innerWidth - el.offsetWidth - 6) + 'px'; el.style.top = n.bottom + 4 + 'px';
     return el;
   }
-  const clearFx = () => { for (const el of [...fx.children]) if (el.id != 'flash') el.remove(); };
+  const clearFx = () => { for (const t of fxTimers) clearTimeout(t); fxTimers = []; for (const el of [...fx.children]) if (el.id != 'flash') el.remove(); };
 
   // A move plays as a few steps in time. A new move does not wait for them: the steps still due are run at once
   // (fast), so a quick hand is never slowed by the pictures.
@@ -339,29 +353,158 @@
 
   // ---- the bomb is open: x = the code ----
   function win() {
-    const g = M.grade(S.task.par, S.moves, S.t / S.T, S.hinted), was = Math.floor(save.s);
-    save.s = clamp(save.s + g.gain, 0, M.MAXL + .99); save.n++; keep();
+    const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), was = Math.floor(save.s);
+    const said = S.guess != null, right = said && S.guess == S.rhs;
+    const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.ahead, S.cfg.level));
+    // a code worked out in the head, early, is mastery too: it moves the level a little by itself
+    save.s = clamp(save.s + g.gain + (right ? .12 * S.ahead : 0), 0, M.MAXL + .99); save.n++;
+    if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
+    if (right) save.caps[tier]++;
+    keep(); pickOpen(false);
     body.classList.remove('hurry'); body.classList.add('safe');
     const num = eq.querySelector('.rhs'), b = eq.querySelector('.bomb'), code = fmt(S.rhs);
     play([
       [120, fast => { if (!fast) fly(code, 'tok', '#1f9d49', mid(num), mid(b), 300); }],
       [300, fast => {
-        const t = eq.querySelector('.tm'); if (t) { t.textContent = code; t.setAttribute('font-size', code.length > 2 ? 19 : 25); }
+        const t = eq.querySelector('.tm'); if (t) { t.textContent = code; t.style.fontSize = '25px'; }
+        if (said) note.classList.add(right ? 'ok' : 'bad');
         if (fast) return;
         SND.win(); buzz([20, 40, 20]);
         puff(mid(b), ['#f5b400', '#2f7fe0', '#f0861f', '#35c46a', '#e2563a'], 22, 150, true);
         $('#stars').innerHTML = [0, 1, 2].map(i => `<b class="${i < g.stars ? '' : 'no'}" style="animation-delay:${i * .12}s">★</b>`).join('');
-        hud();
+        hud(true);
         if (Math.floor(save.s) > was) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); }
       }],
-      [1000, () => deal()],
+      [1000, () => right ? capsule(tier) : deal()],
     ]);
   }
+
+  // ---- the capsule: the reward for a right guess ----
+  // It lands sealed and grey. Then it climbs: it takes the colour of the lowest tier and, after a pause, of the next
+  // one, and the next, up to its own, each step louder than the one before. Then it opens: confetti, and from the
+  // third tier up fireworks, the more the higher. What it holds, a gem of its tier, flies to the bag in the top bar.
+  const TIER = ['#a9a6c4', '#49b6ff', '#b388ff', '#ffd23f', '#ff2e7a', '#5ff2d6', '#9be04a', '#fff4b8', '#f4ecff'];
+  const PARTY = ['#ff2e7a', '#ffd23f', '#49b6ff', '#9be04a', '#b388ff', '#ff8a1f', '#5ff2d6', '#fff'];
+  let fxTimers = [];
+  const later = (ms, fn) => fxTimers.push(setTimeout(fn, ms));
+  function rain(n) {      // confetti from above
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('div'), x = Math.random() * innerWidth, sway = (Math.random() - .5) * 140, d = 1500 + Math.random() * 1700;
+      el.className = 'dot sq'; el.style.setProperty('--c', PARTY[i % PARTY.length]); fx.appendChild(el);
+      el.animate([{ transform: `translate(${x}px,-20px) rotate(0deg)` }, { transform: `translate(${x + sway}px,${innerHeight + 30}px) rotate(${(Math.random() - .5) * 1600}deg)` }],
+        { duration: d, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.1,.7,1)', fill: 'backwards' }).onfinish = () => el.remove();
+    }
+  }
+  function firework(x, y, col, n) {      // a rocket goes up, then bursts
+    const el = document.createElement('div');
+    el.className = 'dot'; el.style.setProperty('--c', '#fff6c8'); fx.appendChild(el);
+    el.animate([{ transform: `translate(${x + (Math.random() - .5) * 60}px,${innerHeight}px)` }, { transform: `translate(${x}px,${y}px)` }], { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => {
+      el.remove(); puff([x, y], [col, '#fff', col], n, 70 + n * 2.2); puff([x, y], col, n >> 1, 34); SND.pop();
+    };
+  }
+  function shine(col, k) {      // the whole screen takes the tier's colour for a blink
+    const el = document.createElement('div');
+    el.className = 'shine'; el.style.background = col; fx.appendChild(el);
+    el.animate([{ opacity: Math.min(.6, .12 + k * .06) }, { opacity: 0 }], { duration: 420 + k * 60, easing: 'ease-out' }).onfinish = () => el.remove();
+  }
+  function capsule(tier) {
+    const r = sheet.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height * .56];
+    let el = null;
+    const list = [[250, fast => {
+      if (fast) return;
+      el = document.createElement('div'); el.className = 'cap sealed'; el.style.left = at[0] + 'px'; el.style.top = at[1] + 'px';
+      el.innerHTML = '<div class="halo"></div><svg viewBox="0 0 60 84"><g class="top"><path d="M6 43V30a24 24 0 0148 0v13z"/><path class="gl" d="M14 30a16 16 0 0112-15" /></g><g class="bot"><path d="M6 41v13a24 24 0 0048 0V41z"/><path class="sh2" d="M6 41v13a24 24 0 0048 0V41z"/></g><rect class="band" x="3" y="37" width="54" height="10" rx="4"/><text x="30" y="43">?</text></svg><i class="gem"></i>';
+      fx.appendChild(el);
+      el.animate([{ transform: 'translateY(-70vh) rotate(-25deg)' }, { transform: 'translateY(0) rotate(0)', offset: .6 }, { transform: 'translateY(-26px) rotate(4deg)', offset: .78 }, { transform: 'none' }], { duration: 520, easing: 'ease-in' });
+      later(300, () => { SND.drop(); buzz(15); });
+    }]];
+    for (let k = 0; k <= tier; k++) list.push([k ? 420 + k * 45 : 760, fast => {      // one rung of the climb
+      if (fast || !el) return;
+      el.classList.remove('sealed'); el.style.setProperty('--c', TIER[k]); el.style.setProperty('--t', k); el.classList.toggle('prism', k >= 5);
+      el.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.18 + k * .03}) rotate(${k % 2 ? 5 : -5}deg)` }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+      puff(at, [TIER[k], '#fff', TIER[Math.max(0, k - 1)]], 8 + k * 6, 60 + k * 16, true);
+      SND.step(k); buzz(10 + k * 4);
+      if (k >= 2) shine(TIER[k], k);
+      if (k >= 3) firework(at[0] + (k % 2 ? -1 : 1) * r.width * .3, r.top + r.height * .2, TIER[k], 14 + k * 2);
+    }]);
+    list.push([560 + tier * 40, fast => {      // it opens
+      if (fast || !el) return;
+      el.classList.add('open'); SND.fan(tier); buzz([30, 30, 30 + tier * 20]);
+      puff(at, PARTY, 16 + tier * 8, 120 + tier * 18, true); rain(tier ? 20 + tier * 24 : 0); shine(TIER[tier], tier + 2);
+      for (let i = 0; i < (tier >= 3 ? tier * 2 - 3 : 0); i++) later(120 + i * 230, () => firework(innerWidth * (.14 + Math.random() * .72), innerHeight * (.1 + Math.random() * .34), i % 3 ? PARTY[i % PARTY.length] : TIER[tier], 18 + tier * 2));
+      if (tier >= 4) body.classList.add('shake'), later(500, () => body.classList.remove('shake'));
+    }]);
+    list.push([1150 + tier * 330, fast => {      // the gem goes to the bag
+      hud();
+      if (fast || !el) return;
+      const to = mid($('#bag'));
+      el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${to[0] - at[0]}px,${to[1] - at[1]}px) scale(.18)`, opacity: .9 }], { duration: 380, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
+      later(380, () => { const b = $('#bag'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); SND.merge(); });
+    }]);
+    list.push([480, () => { body.classList.remove('shake'); deal(); }]);
+    play(list);
+  }
+
+  // ---- the guess: what is the code? ----
+  // A yellow note on the sheet. A tap opens two rollers of digits (and a sign, once the level has numbers below
+  // zero) in place of the dial; from the keyboard "=" opens it and the digits are typed. The guess opens nothing:
+  // the answer is still found by the moves, and only then the note is checked.
+  const pick = { open: false, neg: false, d: [0, 0], typed: false }, note = $('#note'), pk = $('#pick');
+  function noteShow() {
+    $('#noteN').textContent = S.guess == null ? '?' : fmt(S.guess);
+    note.classList.toggle('set', S.guess != null); note.classList.remove('ok', 'bad');
+  }
+  function pickShow() {
+    pk.querySelectorAll('.roll').forEach((r, i) => { const v = pick.d[i]; r.children[0].textContent = (v + 9) % 10; r.children[1].textContent = v; r.children[2].textContent = (v + 1) % 10; });
+    $('#pkNeg').classList.toggle('on', pick.neg); $('#pkNeg').style.display = S.cfg.neg ? '' : 'none';
+  }
+  function pickOpen(on) {
+    if (on && (S.phase != 'play' || S.paused)) return;
+    if (on) { const g = Math.abs(S.guess || 0); pick.neg = S.guess < 0; pick.d = [Math.floor(g / 10) % 10, g % 10]; pick.typed = false; kbArm(null); pickShow(); }
+    pick.open = on; body.classList.toggle('picking', on);
+  }
+  function pickOk() {
+    S.guess = (pick.d[0] * 10 + pick.d[1]) * (pick.neg ? -1 : 1);
+    S.ahead = clamp(M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par), 0, 1);      // how much of the task is still to be done
+    pickOpen(false); noteShow(); SND.merge();
+    note.classList.remove('up'); void note.offsetWidth; note.classList.add('up');
+  }
+  function rollBy(i, by) { pick.d[i] = (pick.d[i] + by + 10) % 10; pickShow(); SND.key(); }
+  function pickKey(k) {
+    if (/^[0-9]$/.test(k)) { pick.d = pick.typed ? [pick.d[1], +k] : [0, +k]; pick.typed = true; pickShow(); SND.key(); }
+    else if (k == 'Enter' || k == '=') pickOk();
+    else if (k == 'Escape') pickOpen(false);
+    else if (k == 'Backspace') { pick.d = [0, pick.d[0]]; pickShow(); }
+    else if ((k == '-' || k == '−' || k == '+') && S.cfg.neg) { pick.neg = k == '+' ? false : !pick.neg; pickShow(); }
+    else if (k == 'ArrowUp') rollBy(1, 1); else if (k == 'ArrowDown') rollBy(1, -1);
+  }
+  pk.querySelectorAll('.roll').forEach((r, i) => {
+    let y0 = null, v0 = 0, moved = false;
+    r.addEventListener('pointerdown', e => { wake(); try { r.setPointerCapture(e.pointerId); } catch (x) { } y0 = e.clientY; v0 = pick.d[i]; moved = false; });
+    r.addEventListener('pointermove', e => {      // a drag turns the roller: up is the next digit
+      if (y0 == null) return;
+      const n = Math.round((y0 - e.clientY) / (r.clientHeight / 3)), v = ((v0 + n) % 10 + 10) % 10;
+      if (n) moved = true;
+      if (v != pick.d[i]) { pick.d[i] = v; pickShow(); SND.key(); }
+    });
+    r.addEventListener('pointerup', e => {      // a tap on the digit above or below steps to it
+      if (y0 == null) return;
+      const b = r.getBoundingClientRect(), k = (e.clientY - b.top) / b.height;
+      if (!moved) rollBy(i, k < .5 ? -1 : 1);
+      y0 = null;
+    });
+    r.addEventListener('pointercancel', () => { y0 = null; });
+    r.addEventListener('wheel', e => rollBy(i, e.deltaY > 0 ? 1 : -1), { passive: true });
+  });
+  note.addEventListener('pointerdown', e => { wake(); e.stopPropagation(); pickOpen(!pick.open); });
+  $('#pkNeg').addEventListener('pointerdown', () => { pick.neg = !pick.neg; pickShow(); SND.key(); });
+  $('#pkOk').addEventListener('pointerdown', () => { wake(); pickOk(); });
+  $('#pkNo').addEventListener('pointerdown', () => pickOpen(false));
 
   // ---- the fuse ran out ----
   function boom() {
     flush();
-    S.phase = 'boom'; S.t = 0;
+    S.phase = 'boom'; S.t = 0; pickOpen(false);
     save.s = clamp(save.s + M.BLAST, 0, M.MAXL + .99); keep();
     const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash');
     fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px');
@@ -406,12 +549,10 @@
     for (let i = 0; i < 6; i++) { task = M.make(level); if (M.text(task.layers) + task.rhs != lastText) break; }
     lastText = M.text(task.layers) + task.rhs;
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], hinted: false, idle: 0 });
-      // the fuse: some seconds to look, then so many per move. A newcomer gets half as much again and the fuse is
-      // not lit until the first move.
-      S.T = Math.min(99, Math.round((8 + task.par * c.sec) * (save.n < 3 ? 1.5 : 1))); S.t = S.T; S.started = save.n >= 2;
-      body.classList.remove('safe', 'hurry', 'demo-on'); body.classList.toggle('idle', !S.started); sheet.classList.remove('demo');
-      $('#stars').innerHTML = '';
+      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true });
+      S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle', 'shake'); sheet.classList.remove('demo');
+      $('#stars').innerHTML = ''; pickOpen(false); noteShow();
       if (first || c.level != old.level) {
         const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]));
         kb.arm = null; kb.buf = ''; buildDial(fresh);
@@ -431,11 +572,14 @@
     const sec = Math.ceil(S.t);
     if (!force && sec == lastSec) return;
     const t = eq.querySelector('.tm');
-    if (t && S.phase == 'play') t.textContent = sec;
-    if (!force && S.phase == 'play' && S.started && sec <= 5 && sec > 0) SND.tick();
+    if (t && S.phase == 'play') t.innerHTML = Math.floor(sec / 60) + '<tspan class="col">:</tspan>' + ('' + sec % 60).padStart(2, '0');
+    if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) sec <= 10 ? SND.tick() : SND.tock();      // it ticks every second, louder at the end
     lastSec = sec;
   }
-  function hud() {
+  function hud(early) {      // early: the capsule just won is not in the bag yet, it is still to fly there
+    const caps = save.caps.reduce((a, b) => a + b, 0) - (early && S.guess != null && S.guess == S.rhs ? 1 : 0);
+    $('#bagn').textContent = caps;
+    $('#shelf').innerHTML = save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
     $('#lvn').textContent = Math.floor(save.s) + 1;
     $('#lvp').style.width = ((save.s % 1) * 100).toFixed(0) + '%';
     $('#snd').classList.toggle('off', !!save.mute);
@@ -446,8 +590,9 @@
     if (S.phase == 'play' && !S.paused) {
       if (S.started) { S.t -= dt; if (S.t <= 0) boom(); }
       S.idle += dt;
+      if (!pick.open) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
-      const fresh = save.n < 2, a = fresh ? 4 : Math.max(9, S.T * .3), b = fresh ? 8 : Math.max(16, S.T * .5);
+      const fresh = save.n < 2, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
       if (S.phase == 'play' && S.idle > a) { const top = eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
       if (S.phase == 'play' && S.idle > b && !dial.querySelector('.hint')) {
         const op = M.solve(S.layers, S.cfg)[0], el = op && segEl(armOf(op), op.v);
@@ -456,16 +601,18 @@
     }
     const k = S.phase == 'demo' ? 1 : clamp(S.t / S.T, 0, 1), fuse = $('#fuse').clientWidth - 14;
     $('#rope').style.transform = `scaleX(${k.toFixed(4)})`; $('#spark').style.transform = `translateX(${(4 + fuse * k).toFixed(1)}px)`;
-    body.classList.toggle('hurry', S.phase == 'play' && S.started && S.t <= 5);
+    body.classList.toggle('hurry', S.phase == 'play' && S.started && S.t <= 10);
     clockText(false);
     requestAnimationFrame(frame);
   }
 
   function pause(on) {
     if (on && S.phase != 'play') return;
+    if (on) pickOpen(false);
     S.paused = on; $('#veil').classList.toggle('on', on); last = performance.now();
   }
   $('#pause').addEventListener('click', () => pause(true));
+  $('#bag').addEventListener('click', () => pause(true));      // the pause screen shows what has been collected
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
   // the one setting, on the pause screen: division in the line (x ÷ 2) or as a fraction bar
   const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', +b.dataset.frac == (save.frac ? 1 : 0)); };
@@ -482,17 +629,19 @@
   let rz = 0;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); }, 120); });
 
+  const hooks = { tier: null };
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
-    S, save, model: M,
+    S, save, model: M, hooks,
+    guess(n) { const d = Math.abs(n); pick.neg = n < 0; pick.d = [Math.floor(d / 10) % 10, d % 10]; pickOk(); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started) {
       flush();
       const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
-      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], hinted: false, idle: 0, started: !!started });
-      S.T = S.t = Math.min(99, Math.round(8 + S.task.par * S.cfg.sec));
-      body.classList.remove('safe', 'hurry', 'demo-on'); body.classList.toggle('idle', !started); sheet.classList.remove('demo'); $('#stars').innerHTML = ''; render();
+      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false });
+      S.T = S.t = M.fuse(S.task.par, save.pace);
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle', 'shake'); sheet.classList.remove('demo'); $('#stars').innerHTML = ''; pickOpen(false); noteShow(); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.text(S.layers) + ' = ' + S.rhs,

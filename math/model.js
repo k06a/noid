@@ -18,19 +18,19 @@
   // What a level is made of. d: how many layers. kinds: 'a' sums only, 'md' products only, 'flat' a product then a
   // sum (no brackets yet), 'any' free order. segs and primes are the joystick: sums go by powers of two, products by
   // primes. cost: the most moves one sum may take (3 is 2 + 1, two moves). nest: brackets the task must have.
-  // cap: the largest right side. neg: numbers below zero are allowed. sec: seconds of fuse per move.
+  // cap: the largest right side. neg: numbers below zero are allowed.
   const LEVELS = [
-    { d: [1, 1], kinds: 'a',    segs: [1, 2],            primes: [],                    x: [1, 5],   cost: 1, nest: 0, cap: 12,  sec: 10 },   // x + 2 = 5
-    { d: [1, 1], kinds: 'a',    segs: [1, 2, 4],         primes: [],                    x: [1, 9],   cost: 2, nest: 0, cap: 20,  sec: 9 },    // x − 3 = 4
-    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3],                x: [1, 6],   cost: 1, nest: 0, cap: 24,  sec: 9 },    // 2·x = 6
-    { d: [2, 2], kinds: 'flat', segs: [1, 2, 4],         primes: [2, 3],                x: [1, 8],   cost: 2, nest: 0, cap: 40,  sec: 8 },    // 2·x + 3 = 9
-    { d: [2, 2], kinds: 'any',  segs: [1, 2, 4],         primes: [2, 3],                x: [1, 9],   cost: 2, nest: 1, cap: 60,  sec: 8 },    // 2·(x + 3) = 10
-    { d: [3, 3], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 10],  cost: 2, nest: 1, cap: 100, sec: 7 },
-    { d: [3, 4], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 12],  cost: 2, nest: 1, cap: 150, sec: 7 },
-    { d: [4, 4], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 12],  cost: 2, nest: 2, cap: 300, sec: 6 },
-    { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], cost: 2, nest: 2, cap: 400, sec: 6, neg: true },
-    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], cost: 2, nest: 2, cap: 600, sec: 5.5, neg: true },
-    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], cost: 3, nest: 3, cap: 999, sec: 5, neg: true },
+    { d: [1, 1], kinds: 'a',    segs: [1, 2],            primes: [],                    x: [1, 5],   cost: 1, nest: 0, cap: 12 },   // x + 2 = 5
+    { d: [1, 1], kinds: 'a',    segs: [1, 2, 4],         primes: [],                    x: [1, 9],   cost: 2, nest: 0, cap: 20 },    // x − 3 = 4
+    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3],                x: [1, 6],   cost: 1, nest: 0, cap: 24 },    // 2·x = 6
+    { d: [2, 2], kinds: 'flat', segs: [1, 2, 4],         primes: [2, 3],                x: [1, 8],   cost: 2, nest: 0, cap: 40 },    // 2·x + 3 = 9
+    { d: [2, 2], kinds: 'any',  segs: [1, 2, 4],         primes: [2, 3],                x: [1, 9],   cost: 2, nest: 1, cap: 60 },    // 2·(x + 3) = 10
+    { d: [3, 3], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 10],  cost: 2, nest: 1, cap: 100 },
+    { d: [3, 4], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 12],  cost: 2, nest: 1, cap: 150 },
+    { d: [4, 4], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 12],  cost: 2, nest: 2, cap: 300 },
+    { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], cost: 2, nest: 2, cap: 400, neg: true },
+    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], cost: 2, nest: 2, cap: 600, neg: true },
+    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], cost: 3, nest: 3, cap: 999, neg: true },
   ];
   const MAXL = LEVELS.length - 1;
   const KMAX = 99;      // no layer carries a number larger than this
@@ -188,15 +188,40 @@
     return { layers: [{ k: 'a', v: 1 }], x: 2, rhs: 3, par: 1 };      // never reached in practice (see tools/mathtest.mjs)
   }
 
+  // ---- time ----
+  // The fuse is generous and is told in minutes: three times what this player usually needs for a task of this
+  // length, never under one minute and never over three. pace is the player's own seconds per move (below); a
+  // newcomer has none yet and gets two minutes.
+  function fuse(par, pace) { return pace ? Math.max(60, Math.min(180, Math.round(par * pace * 3 / 10) * 10)) : 120; }
+  // The pace follows the player quickly when they get faster and slowly when they get slower, so "slower than
+  // usual" keeps its meaning for a while after the tasks have grown harder.
+  function paceOf(old, spm) { spm = Math.max(1.5, Math.min(40, spm)); return old ? old + (spm - old) * (spm < old ? .3 : .08) : spm; }
+
   // ---- how the level moves ----
-  // skill is a number 0 .. MAXL + .99; its whole part is the level. A clean fast answer is worth about a third of a
-  // level, a slow or roundabout one less, a blast takes half a level back: the next bomb is simpler.
-  function grade(par, moves, left, hinted) {
-    const eco = Math.min(1, par / Math.max(1, moves));
-    const stars = hinted ? 1 : eco == 1 && left >= .4 ? 3 : eco >= .6 ? 2 : 1;
-    return { stars, gain: hinted ? .08 : .36 * eco * (left >= .35 ? 1 : .6 + left) - .06 };
+  // skill is a number 0 .. MAXL + .99; its whole part is the level. The level climbs for as long as the answers keep
+  // coming at the player's usual pace (spm: seconds per move of this answer) and by the short way. When the answers
+  // start to take longer the climb slows, at about twice the usual time it stops and a little is taken back. A blast
+  // takes half a level: the next bomb is simpler.
+  function grade(par, moves, spm, pace, hinted) {
+    const eco = Math.min(1, par / Math.max(1, moves)), usual = Math.max(5, (pace || 10) * 1.3);
+    const slow = Math.max(0, Math.min(1, (spm - usual) / (usual * 1.2)));
+    const stars = hinted ? 1 : eco == 1 && !slow ? 3 : eco >= .6 && slow < 1 ? 2 : 1;
+    return { stars, slow, gain: hinted ? .05 : .34 * eco * (1 - slow) - .1 * slow };
   }
   const BLAST = -.5;
+
+  // ---- the capsule for a right guess ----
+  // The player may say what the code is before the bomb is open. A right guess drops a capsule of one of nine
+  // tiers, as in NOID itself: every tier is rarer than the one below. The earlier the guess was made (ahead: the
+  // share of the task that was still to be done) and the higher the level, the more the odds lean upwards.
+  const ODDS = [50, 26, 12, 6, 3, 1.6, .8, .4, .2];
+  const luck = (ahead, level) => Math.max(0, Math.min(1, ahead)) * (.4 + .6 * level / MAXL);
+  function roll(lk, rnd) {
+    const w = ODDS.map((v, k) => v * Math.pow(1 + .45 * lk, k));
+    let r = (rnd || Math.random)() * w.reduce((a, b) => a + b), k = 0;
+    while ((r -= w[k]) > 0 && k < w.length - 1) k++;
+    return k;
+  }
 
   // ---- typing a number: which of the arm's numbers do the digits mean ----
   // Returns { hit: the number the digits spell (or null), more: true when a longer number begins the same way }.
@@ -206,7 +231,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, MAXL, BLAST, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, grade, typed };
+  const api = { PRIMES, LEVELS, MAXL, BLAST, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);
