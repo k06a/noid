@@ -49,7 +49,7 @@ async function win(p, times) {      // opens some bombs, and lets the reward be 
   }
 }
 async function half(p) { await play(p); await p.evaluate(() => { const l = NOIDMATH.S.layers.at(-1); NOIDMATH.op(l.k == 'a' ? l.v > 0 ? '+' : '-' : l.k == 'm' ? '*' : '+', l.k == 'm' ? 2 : 1); }); await sleep(900); }      // one move on the bomb that was dealt: it is not opened
-const earned = p => p.evaluate(() => { const s = NOIDMATH.save; return { n: s.n, coins: s.coins, s: +s.s.toFixed(4), pace: s.pace, frac: s.frac, caps: s.caps, won: s.won == null ? s.coins : s.won, best: (s.rd || []).map(r => r.best) }; });
+const earned = p => p.evaluate(() => { const s = NOIDMATH.save; return { n: s.n, coins: s.coins, s: +s.s.toFixed(4), pace: s.pace, frac: s.frac, caps: s.caps, won: s.won == null ? s.coins : s.won, best: (s.rd || []).map(r => r.best).join('').replace(/0+$/, '') }; });
 const table = p => p.evaluate(() => { const S = NOIDMATH.S; return [NOIDMATH.text(), S.moves, S.guess, S.bet, Math.ceil(S.T)]; });
 const update = async (p, v, o) => { o.v = v; await sleep(200); await Promise.all([p.waitForNavigation(), p.evaluate(() => window.NEWS && NEWS.get ? NEWS.get() : location.replace(location.pathname + '?' + Date.now()))]); await ready(p); };
 const start = async (v) => { const o = await site(v), g = await open(o.url, { w: 390, h: 844, dsf: 1 }); await ready(g.page); return { o, g, p: g.page, end: async () => { eq(g.errors.filter(e => !/404/.test(e)), [], 'errors on the page'); await g.browser.close(); o.close(); } }; };
@@ -61,7 +61,7 @@ async function straight(v) {
   const { o, p, end } = await start(v);
   await win(p, 2); await half(p); if (num(v) >= RUN) { await p.evaluate(() => NOIDMATH.guess(7)); await sleep(100); }
   const a = [await earned(p), await table(p)]; await update(p, 'now', o); const b = [await earned(p), await table(p)];
-  if (!a[0].best.length) a[0].best = b[0].best;      // no rounds to count stars in yet
+  if (!a[0].best) a[0].best = b[0].best;      // no rounds to count stars in yet
   eq(b[0], a[0], `${v} to ${now}: what is earned`); if (num(v) >= RUN) eq(b[1], a[1], `${v} to ${now}: the bomb on the table`);
   await end(); done.push(v);
 }

@@ -41,7 +41,7 @@
     const [hi, lo] = ahead(a, b) >= 0 ? [a, b] : [b, a], o = Object.assign({}, lo, hi), most = (x, y) => Math.max(+x || 0, +y || 0);
     o.coins = most(a.coins, b.coins); if (a.won != null || b.won != null) o.won = most(most(a.won, b.won), o.coins); o.rev = most(a.rev, b.rev);
     if (Array.isArray(a.caps) && Array.isArray(b.caps)) o.caps = hi.caps.map((v, i) => most(v, lo.caps[i]));
-    if (Array.isArray(a.rd) && Array.isArray(b.rd)) o.rd = hi.rd.map((q, i) => Object.assign({}, q, { best: most(q.best, lo.rd[i] && lo.rd[i].best) }));
+    if (Array.isArray(a.rd) && Array.isArray(b.rd)) o.rd = (lo.rd.length > hi.rd.length ? lo : hi).rd.map((_, i) => Object.assign({}, lo.rd[i], hi.rd[i], { best: most(hi.rd[i] && hi.rd[i].best, lo.rd[i] && lo.rd[i].best) }));
     return o;
   }
   let all = read(KEY + '_saves');
@@ -82,17 +82,17 @@
   }
   // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
     const r = save.run;
     try {
       if (!r || r.lv != round() || !(r.t > 0) || !(r.T >= r.t)) return false;
-      const c = M.cfg(r.lv), layers = r.L.map(([k, v]) => ({ k, v })), task = { layers, x: r.x, rhs: M.value(layers, r.x), par: M.par(layers, c) }, hist = [];
-      let st = { layers: M.clone(layers), rhs: task.rhs };
-      for (const op of r.ops) { hist.push({ html: eqHtml(st.layers, st.rhs, true), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
-      if (!st.layers.length || !Number.isInteger(st.rhs)) return false;
-      deal(true, { task, more: { layers: st.layers, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, was: r.was || null, t: r.t, T: r.T } });
+      const c = M.cfg(r.lv), layers = r.L.map(([k, v]) => ({ k, v })), rx = r.rx || 0, task = { layers, x: r.x, rx, rhs: M.value(layers, r.x) - rx * r.x, par: M.par(layers, c, rx) }, hist = [];
+      let st = { layers: M.clone(layers), rhs: task.rhs, rx };
+      for (const op of r.ops) { hist.push({ html: eqHtml(st.layers, st.rhs, true, st.rx), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
+      if (!M.depth(st.layers, st.rx) || !Number.isInteger(st.rhs)) return false;
+      deal(true, { task, more: { layers: st.layers, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, was: r.was || null, t: r.t, T: r.T } });
       if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
       return true;
     } catch (e) { return false; }
@@ -100,7 +100,7 @@
 
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
-  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, left: 1, bet: null, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
+  const S = { phase: 'play', layers: [], rx: 0, rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, left: 1, bet: null, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
 
   // ---- sound: a few synthesised blips ----
@@ -132,6 +132,8 @@
   }
   const SND = {
     cancel() { tone(520, .09, 'triangle', .14); tone(780, .14, 'triangle', .14, 0, .07); },
+    fuse() { tone(392, .1, 'triangle', .13); tone(588, .16, 'triangle', .13, 0, .07); },
+    takeaway() { this.cancel(); },
     share() { tone(520, .09, 'triangle', .14); tone(660, .1, 'triangle', .12, 0, .06); tone(780, .14, 'triangle', .12, 0, .12); },
     merge() { tone(440, .1, 'triangle', .12); },
     wrap() { tone(200, .16, 'sine', .2, 120); },
@@ -196,25 +198,29 @@
     + `<rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/>`
     + `<ellipse cx="31" cy="43" rx="12" ry="6" fill="rgba(255,255,255,.2)" transform="rotate(-38 31 43)"/>`
     + (mini ? '' : `<rect class="scr" x="19" y="52" width="62" height="32" rx="7" fill="#170707" stroke="#5c606b" stroke-width="2.5"/><text class="tm" x="50" y="68.5"></text>`) + `</svg></span>`;
+  // some bombs together, 3·x. They can be tapped: x is what the tap does, see the moves with bombs in model.js
+  const term = (n, x, mini) => `<span class="term${mini ? '' : ' tap'}"${mini ? '' : ` data-x="${x}"`}>${n == 1 ? '' : `<b>${n}</b><i>·</i>`}${bomb(mini)}</span>`;
   function lhsHtml(L, mini) {
-    let h = bomb(mini);
+    let h = bomb(mini); const over = i => i && (L[i - 1].k == 'a' || L[i - 1].k == 'b');      // a product over a sum needs brackets
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
+      if (l.k == 'b') return h = `<span class="sh b${t}">${l.v.map((c, j) => (j || c < 0 ? `<i>${c < 0 ? '−' : '+'}</i>` : '') + term(Math.abs(c), 0, mini)).join('')}</span>`;
       if (l.k == 'a' && l.v > 0 && i && L[i - 1].k == 'n') h = `<span class="sh a${t}"><span class="chip"><b>${l.v}</b></span>${h}</span>`;      // 5 − x
       else if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b></span></span>`;
-      else if (l.k == 'n') h = `<span class="sh n${t}"><span class="chip"><b>−</b></span>${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}</span>`;
-      else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}</span>`;
+      else if (l.k == 'n') h = `<span class="sh n${t}"><span class="chip"><b>−</b></span>${over(i) ? `<span class="par">${h}</span>` : h}</span>`;
+      else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${over(i) ? `<span class="par">${h}</span>` : h}</span>`;
       else if (save.frac) h = `<span class="sh d${t}"><span class="num">${h}</span><span class="bar"></span><span class="chip"><b>${l.v}</b></span></span>`;
-      else h = `<span class="sh d row${t}">${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}<span class="chip"><i>÷</i><b>${l.v}</b></span></span>`;
+      else h = `<span class="sh d row${t}">${over(i) ? `<span class="par">${h}</span>` : h}<span class="chip"><i>÷</i><b>${l.v}</b></span></span>`;
     });
     return `<span class="lhs">${h}</span>`;
   }
-  const colOf = op => op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
-  const eqHtml = (L, n, mini) => lhsHtml(L, mini) + `<span class="eqs">=</span><span class="rhs">${fmt(n)}</span>`;
+  const colOf = op => op.k == 'x' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
+  const eqHtml = (L, n, mini, rx) => lhsHtml(L, mini) + '<span class="eqs">=</span>' + (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), rx, mini) + `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') + `<span class="rhs">${rx ? Math.abs(n) : fmt(n)}</span>`;
+  const opHtml = op => op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + '·') + bomb(true) : bomb(true) + '+' + bomb(true);
 
   function render() {
-    eq.innerHTML = eqHtml(S.layers, S.shown);
-    const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${M.opText(h.op)}</em></div>`).join('');
+    eq.innerHTML = eqHtml(S.layers, S.shown, false, S.rx);
+    const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${opHtml(h.op)}</em></div>`).join('');
     if ($('#hist').dataset.n != S.hist.length) { $('#hist').innerHTML = hl; $('#hist').dataset.n = S.hist.length; }
     fit(); clockText(true); dims();
   }
@@ -238,9 +244,9 @@
   const RINGS = [[], [1], [1, 1], [1, 1, 1], [1, 1, 2], [1, 2, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3]];      // how many numbers lie in each ring, from the hub out
   const SPAN = { '+': [-135, 1], '-': [135, -1], '*': [-45, 1], '/': [-135, -1] };      // where an arm begins and which way it is read: from the left to the right, or from the top down
   const nums = arm => arm == '+' || arm == '-' ? S.cfg.segs : S.cfg.primes;
-  const toOp = (arm, v) => arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
-  const armOf = op => op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
-  const segEl = (arm, v) => arm == 'n' ? dial.querySelector('.hub.flip') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
+  const toOp = (arm, v) => arm == 'x' ? { k: 'x', v } : arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
+  const armOf = op => op.k == 'x' ? 'x' : op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
+  const segEl = (arm, v) => arm == 'x' ? eq.querySelector(`.tap[data-x="${v}"]`) : arm == 'n' ? dial.querySelector('.hub.flip') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
   const pt = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
   function cells(arm) {      // the numbers of an arm with their places: ring, middle and half width in degrees
     const list = nums(arm), [from, way] = SPAN[arm], res = []; let i = 0;
@@ -277,6 +283,7 @@
       const el = segEl(arm, v);
       if (el) el.classList.toggle('dim', live && !M.apply(S, toOp(arm, v), S.cfg).ok);
     }
+    for (const el of eq.querySelectorAll('.tap')) el.classList.toggle('dim', live && !M.apply(S, toOp('x', +el.dataset.x), S.cfg).ok);
     const hub = segEl('n'); if (hub) hub.classList.toggle('dim', live && !M.apply(S, toOp('n'), S.cfg).ok);
   }
   // which number is under the finger: [arm, value], 'hub', or null
@@ -314,6 +321,9 @@
   dial.addEventListener('pointerup', e => lift(e, true));
   dial.addEventListener('pointercancel', e => lift(e, false));
   function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) { pickMove(); doOp(toOp(arm, v)); } }
+
+  // bombs are tapped where they stand: at the right they are taken from both sides, in a bunch they are put together
+  eq.addEventListener('pointerdown', e => { const t = e.target.closest('.tap'); if (t) { wake(); kbArm(null); press('x', +t.dataset.x); } });
 
   // ---- the keyboard: a sign half-selects its arm, digits pick the number ----
   // "1" may be 1 or the start of 16: a pause decides. The pause is tuned to the hands at the keys: it is a little
@@ -363,6 +373,7 @@
     const arm = KEYS[e.key] || CODES[e.code];
     if (arm) { e.preventDefault(); if (kb.buf && M.typed(kb.buf, nums(kb.arm)).hit) kbCommit(); return kbArm(arm); }
     if (S.cfg.flip && /^([±~nNтТ]|F9)$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('n', 1); }
+    if (/^[bBиИ]$/.test(e.key) && eq.querySelector('.tap')) { e.preventDefault(); kbArm(null); return press('x', S.rx); }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); return kbDigit(e.key); }
     if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); if (kb.buf) kbCommit(); }
     else if (e.key == 'Backspace') { clearTimeout(kb.timer); kb.buf = ''; kbShow(); }
@@ -381,8 +392,8 @@
     return el;
   }
   // the colours of the operations as the light show knows them, and how deep into the task the player is: 0 .. 1
-  const HUE = { a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
-  const deep = () => 1 - S.layers.length / Math.max(1, S.task.layers.length);
+  const HUE = { x: '#48e06c', a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
+  const depth = o => M.depth(o.layers, o.rx), deep = () => 1 - depth(S) / Math.max(1, depth(S.task));
   const spot = (on, at) => { const d = $('#dim'); if (at) { d.style.setProperty('--x', at[0] + 'px'); d.style.setProperty('--y', at[1] + 'px'); } body.classList.toggle('dark', on); };
   // the little card under the right side where the sum is done: "÷2 = 5"
   function card(col, label, value, bad) {
@@ -427,19 +438,20 @@
       return;
     }
     const hue = HUE[op.k];
-    S.hist.push({ html: eqHtml(S.layers, S.rhs, true), op }); if (!auto) S.ops.push(op);
-    S.layers = r.layers; S.rhs = r.rhs; S.moves++; S.idle = 0;
-    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, S.layers.length / S.task.layers.length); if (S.layers.length) S.pot = M.pot(S.task.layers.length, S.left); }
-    const done = !S.layers.length;
+    S.hist.push({ html: eqHtml(S.layers, S.rhs, true, S.rx), op }); if (!auto) S.ops.push(op);
+    S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.moves++; S.idle = 0;
+    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) S.pot = M.pot(depth(S.task), S.left); }
+    const done = !depth(S);
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
     const from = seg ? mid(seg) : mid(dial), topChip = eq.querySelector('.sh.top>.chip') || eq.querySelector('.bomb'), num = eq.querySelector('.rhs');
-    const lt = mid(topChip), topBox = (eq.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), label = M.opText(op);
+    const lt = mid(topChip), topBox = (eq.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), label = opHtml(op), own = op.k == 'x';      // own: a move with bombs, the number stays as it is
     let calc = null;
     play([
       [0, fast => {
         if (fast) return;
-        fly(label, 'tok', col, from, lt, 240, hue); fly(label, 'tok', col, from, [nr.right + 26, nr.top + nr.height / 2], 240, hue);
+        if (r.fx != 'fuse') fly(label, 'tok', col, from, lt, 240, hue);
+        if (!own) fly(label, 'tok', col, from, [nr.right + 26, nr.top + nr.height / 2], 240, hue);
         SND.whoosh(); FX.glow(from, hue, 46, .3); FX.sparks(from, [hue, '#fff'], 12, 260, { g: 0 });
       }],
       [240, fast => {      // the operation lands: the left side changes its shape, the right side shows the sum being done
@@ -449,6 +461,7 @@
         // the deeper into the bomb, the harder every layer breaks
         const k = deep(), wide = Math.max(40, topBox.width / 2);
         if (r.fx == 'wrap') { top && top.classList.add('born'); FX.gather(lt, [hue, '#fff'], 22, 130, .3); FX.shock(lt[0], lt[1], -.5, 520, hue); }
+        else if (r.fx == 'fuse') { const p = mid(eq.querySelector('.bomb')); eq.querySelector('.lhs').classList.add('settle'); SND.thud(k); FX.gather(p, [hue, '#fff'], 40, 170, .3); FX.shock(p[0], p[1], .7, 560, hue); FX.sparks(p, [hue, '#fff'], 34, 420); FX.kick(4); }
         else if (r.fx == 'merge') { top && top.querySelector(':scope>.chip').classList.add('bump'); FX.sparks(lt, [hue, '#fff'], 16, 280); FX.glow(lt, hue, 44, .3); FX.shock(lt[0], lt[1], .3, 420, hue); }
         else {
           eq.querySelector('.lhs').classList.add('settle'); SND.crack(k); SND.thud(k);
@@ -456,9 +469,9 @@
           FX.shards(c, [hue, '#ffffff', hue], 18 + k * 16, 420 + k * 260, { r: wide }); FX.sparks(lt, [hue, '#fff', '#ffe9b0'], 34 + k * 40, 520 + k * 320);
           FX.glow(lt, hue, 52 + k * 34, .3); FX.shock(lt[0], lt[1], .75 + k * .5, 640, hue); FX.kick(4 + k * 6); FX.punch(lt, .015 + k * .025);
         }
-        calc = card(col, label, fmt(r.rhs));
+        if (!own) calc = card(col, label, fmt(r.rhs));
       }],
-      [460, fast => {      // "= 13" flies into the number
+      [own ? 200 : 460, fast => {      // "= 13" flies into the number
         if (fast || !calc) return;
         const b = calc.querySelector('b'), p = mid(b), q = mid(eq.querySelector('.rhs'));
         b.animate([{ transform: 'none' }, { transform: `translate(${q[0] - p[0]}px,${q[1] - p[1]}px) scale(1.5)` }], { duration: 190, easing: 'ease-in', fill: 'forwards' });
@@ -468,7 +481,7 @@
       [190, fast => {
         S.shown = S.rhs;
         if (calc) calc.remove();
-        if (fast) render(); else { const n = eq.querySelector('.rhs'); n.textContent = fmt(S.rhs); n.classList.add('bump'); fit(); const p = mid(n); FX.sparks(p, [hue, '#fff'], 14, 240); FX.glow(p, hue, 40, .3); }
+        if (fast || own) render(); else { if (S.rx) render(); const n = eq.querySelector('.rhs'); if (!S.rx) n.textContent = fmt(S.rhs); n.classList.add('bump'); fit(); const p = mid(n); FX.sparks(p, [hue, '#fff'], 14, 240); FX.glow(p, hue, 40, .3); }
         if (done) auto ? endDemo() : win();
         else if (auto) demoTimer = setTimeout(demoNext, 520);
       }],
@@ -492,7 +505,7 @@
     S.passed = progress(g.gain + (right ? .12 * S.ahead : 0), g.stars) ? at0 : null; save.n++; save.lost = 0;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
-    save.won += gain; save.last = [...save.last, gain].slice(-20); if (said) { save.g++; if (right) { save.gok++; save.deep += Math.round(S.ahead * S.task.layers.length); } }
+    save.won += gain; save.last = [...save.last, gain].slice(-20); if (said) { save.g++; if (right) { save.gok++; save.deep += Math.round(S.ahead * depth(S.task)); } }
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
     save.run = null; keep(); pickEnd();
     body.classList.remove('hurry'); body.classList.add('safe');
@@ -609,7 +622,7 @@
   }
   function melt() {
     if (S.phase != 'play') return;
-    S.pot = M.pot(S.task.layers.length, S.left);
+    S.pot = M.pot(depth(S.task), S.left);
     if (S.bet == null) stackShow();
   }
 
@@ -696,7 +709,7 @@
     body.classList.remove('hurry'); hud();
     FX.gather(at, ['#ff6a1a', '#ffd24a', '#fff'], 50, 260, .16); FX.shock(at[0], at[1], -1.6, 1100, '#ff6a1a'); SND.suck();
     later(170, () => {
-      fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); b.classList.add('gone'); sheet.classList.add('burnt');
+      fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); for (const x of eq.querySelectorAll('.bomb')) x.classList.add('gone'); sheet.classList.add('burnt');
       SND.boom(); buzz([60, 30, 120]); stackShow(true);
       const far = Math.max(innerWidth, innerHeight);
       FX.blink(.6, '#fff3d0'); FX.kick(26); FX.punch(at, .12);
@@ -712,10 +725,10 @@
   // then the same task opens by itself, move by move, the way it is done
   let demoQ = [], demoTimer = 0;
   function demo() {
-    S.phase = 'demo'; S.layers = M.clone(S.task.layers); S.rhs = S.shown = S.task.rhs; S.hist = [];
+    S.phase = 'demo'; S.layers = M.clone(S.task.layers); S.rx = S.task.rx || 0; S.rhs = S.shown = S.task.rhs; S.hist = [];
     sheet.classList.add('demo'); body.classList.add('demo-on', 'idle'); kbArm(null); stackShow(true);
     render();
-    demoQ = M.solve(S.layers, S.cfg);
+    demoQ = M.solve(S.layers, S.cfg, S.rx);
     demoTimer = setTimeout(demoNext, 900);
   }
   function demoNext() {
@@ -747,13 +760,13 @@
     flush();
     const level = round(), old = S.cfg, c = M.cfg(level);
     let task = kept && kept.task;
-    for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, save.s % 1); if (M.text(task.layers) + task.rhs != lastText) break; }
-    lastText = M.text(task.layers) + task.rhs;
+    for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, save.s % 1); if (M.text(task.layers) + task.rhs + task.rx != lastText) break; }
+    lastText = M.text(task.layers) + task.rhs + task.rx;
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, was: null, due: 0 });
+      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, was: null, due: 0 });
       S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
-      S.full = S.pot = M.stake(task.layers.length);
-      if (kept) { Object.assign(S, kept.more); S.pot = M.pot(task.layers.length, S.left); }
+      S.full = S.pot = M.stake(depth(task));
+      if (kept) { Object.assign(S, kept.more); S.pot = M.pot(depth(task), S.left); }
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickEnd(); noteShow();
       if (first || c.level != old.level) {
@@ -775,8 +788,7 @@
   function clockText(force) {
     const sec = Math.ceil(S.t);
     if (!force && sec == lastSec) return;
-    const t = eq.querySelector('.tm');
-    if (t && S.phase == 'play') t.innerHTML = Math.floor(sec / 60) + '<tspan class="col">:</tspan>' + ('' + sec % 60).padStart(2, '0');
+    if (S.phase == 'play') for (const t of eq.querySelectorAll('.tm')) t.innerHTML = Math.floor(sec / 60) + '<tspan class="col">:</tspan>' + ('' + sec % 60).padStart(2, '0');
     if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) {      // it ticks every second, louder at the end, and the fuse spits
       sec <= 10 ? SND.tick() : SND.tock();
       const p = mid($('#spark')), hot = sec <= 10; FX.sparks(p, ['#ffd23e', '#ff7a1a', '#fff'], hot ? 26 : 7, hot ? 340 : 190, { life: [.25, .6] });
@@ -812,9 +824,9 @@
       if (!pick.draft || now - pick.at > 4000) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
       const fresh = save.n < 2, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
-      if (S.phase == 'play' && S.idle > a) { const top = eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
+      if (S.phase == 'play' && S.idle > a) { const top = (S.rx || S.layers.length && S.layers[S.layers.length - 1].k == 'b') && eq.querySelector(`.tap[data-x="${S.rx}"]`) || eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
       if (S.phase == 'play' && S.idle > b && !dial.querySelector('.hint')) {
-        const op = M.solve(S.layers, S.cfg)[0], el = op && segEl(armOf(op), op.v);
+        const op = M.solve(S.layers, S.cfg, S.rx)[0], el = op && segEl(armOf(op), op.v);
         if (el) { el.classList.add('hint'); S.hinted = true; }
       }
     }
@@ -849,8 +861,8 @@
     $('#msum').textContent = save.rd.reduce((a, d) => a + d.best, 0) + '/' + 3 * save.rd.length;
     $('#rounds').innerHTML = M.SHOW.map((t, k) => {
       const c = M.cfg(k), b = k ? M.cfg(k - 1) : { segs: [], primes: [] }, d = save.rd[k];
-      const fresh = c.segs.filter(v => !b.segs.includes(v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => !b.primes.includes(v)).map(v => ch('m', '×' + v)), c.flip && !b.flip ? ch('n', '±') : []).join('');
-      return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${k + 1}" style="--h:${135 - 15 * k}"><span class="top"><b>${k + 1}</b><span class="fresh">${fresh}</span><span class="st">${stars3(d.best)}</span></span><span class="pv"><span class="pe">${eqHtml(t.layers, t.rhs, true)}</span></span><span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
+      const fresh = c.segs.filter(v => !b.segs.includes(v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => !b.primes.includes(v)).map(v => ch('m', '×' + v)), c.flip && !b.flip ? ch('n', '±') : [], c.kinds == 'bunch' ? ch('x', bomb(true) + '+' + bomb(true)) : c.kinds == 'both' ? ch('x', bomb(true) + '=' + bomb(true)) : []).join('');
+      return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${k + 1}" style="--h:${135 - 15 * k}"><span class="top"><b>${k + 1}</b><span class="fresh">${fresh}</span><span class="st">${stars3(d.best)}</span></span><span class="pv"><span class="pe">${eqHtml(t.layers, t.rhs, true, t.rx)}</span></span><span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
     }).join('');
     mapFit();
     if (done == null) return;
@@ -997,15 +1009,15 @@
     guess(n) { pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
-    set(layers, x, started) {
+    set(layers, x, started, rx) {
       flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
-      const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
-      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, was: null, due: 0 });
+      rx = rx || 0; const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x) - rx * x;
+      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, rx, par: M.par(L, S.cfg, rx) }, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, was: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.layers.length); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(depth(S.task)); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     op(arm, v) { press(arm, v); },
-    flush, text: () => M.text(S.layers) + ' = ' + S.rhs,
+    flush, text: () => M.text(S.layers) + ' = ' + M.right(S.rhs, S.rx),
   };
 
   // A reload comes back to where the player was: to the screen that was open, or to the bomb under the pause. After a
