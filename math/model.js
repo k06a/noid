@@ -5,8 +5,10 @@
 //   { k: 'm', v }   the layer multiplies by v
 //   { k: 'd', v }   the layer divides by v
 //   { k: 'n', v: -1 }   the layer changes the sign: [n, a 5] reads 5 − x
+//   { k: 'r', v: 1 }    one over what is inside: [r, m 12] reads 12 / x
 //   { k: 'b', v: [2, 1] }   only innermost: a bunch of bombs, 2·x + x
-// so [m 3, a 4, m 2, a -5] reads 2·(3·x + 4) − 5. The right side is a whole number, and in the later rounds some bombs
+// so [m 3, a 4, m 2, a -5] reads 2·(3·x + 4) − 5. The right side is a whole number, after 1/a a fraction for a move or two
+// (12 / x = 3, then x / 12 = 1/3), and in the later rounds some bombs
 // with it: rx of them, rx·x + rhs.
 //
 // A move is an operation of the same shape and it is done to both sides at once. On the left it meets the outermost
@@ -30,7 +32,8 @@
   // sum (no brackets yet), 'any' free order. segs and primes are the joystick: sums go by powers of two, products by
   // primes. acts: the most moves one layer may take (13 is 8 + 4 + 1 and 12 is 2·2·3, three moves). nest: brackets the task must have.
   // cap: the largest right side. neg: the right side may go below zero on the way. flip: tasks may subtract the bomb
-  // (5 − x) and the joystick has ± in its middle, both sides times −1. minus: the bomb and the task go below zero too.
+  // (5 − x) and the joystick has ± in its middle, both sides times −1. recip: tasks may divide by the bomb (12 / x), and
+  // 1/a stands beside the ±. minus: the bomb and the task go below zero too.
   const LEVELS = [
     { d: [1, 1], kinds: 'a',    segs: [1, 2],            primes: [],                    x: [1, 5],   acts: 2, nest: 0, cap: 12 },   // x + 2 = 5
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4],         primes: [],                    x: [1, 9],   acts: 2, nest: 0, cap: 20 },    // x − 3 = 4
@@ -41,14 +44,16 @@
     { d: [3, 4], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 12],  acts: 3, nest: 1, cap: 150, neg: true, flip: true },
     { d: [4, 4], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 2, cap: 300, neg: true, flip: true },
     { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], acts: 4, nest: 2, cap: 400, neg: true, flip: true, minus: true },
-    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], acts: 4, nest: 2, cap: 600, neg: true, flip: true, minus: true },
-    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], acts: 4, nest: 3, cap: 999, neg: true, flip: true, minus: true },
+    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], acts: 4, nest: 2, cap: 600, neg: true, flip: true, recip: true, minus: true },
+    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], acts: 4, nest: 3, cap: 999, neg: true, flip: true, recip: true, minus: true },
     // a new thought begins with small numbers again: the same bomb several times, first at the left, then on both sides
     { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // x + x + 3 = 11
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // 3·x + 2 = x + 10
     // systems, simple at first: the second bomb turns out to be a number, then it is told by the first bomb
     { d: [2, 3], kinds: 'sys',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y + 3 = 8, 2·x + y = 11
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y = x + 2, x + y = 10
+    // the bomb divides: 1/a turns both sides over
+    { d: [2, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true },    // 12 / x = 3
   ];
   // The picture of each level on the map of rounds: one example a player should expect there once the round is warm.
   const SHOW = [
@@ -67,6 +72,7 @@
     [[['m', 5], ['a', 3]], 4, 2],
     [[['m', 2], ['y', 1]], 3, 0, [[['a', 3]], 5]],
     [[['y', 1]], 4, 0, [[], 6, 1]],
+    [[['r', 1], ['m', 12]], 4],
   ].map(([L, x, rx, y]) => task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
   const MAXL = LEVELS.length - 1;
   function layersOf(L) { return L.map(([k, v]) => ({ k, v })); }
@@ -80,7 +86,7 @@
 
   function cfg(level) {
     const c = LEVELS[Math.max(0, Math.min(MAXL, level | 0))];
-    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false, flip: false, minus: false }, c);
+    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false, flip: false, recip: false, minus: false }, c);
   }
 
   // ---- sums out of the joystick's numbers ----
@@ -126,9 +132,13 @@
   const depth = (L, rx, sys) => sys ? sys.layers.length + 1 + depth(put(L, opened(sys))) : L.reduce((n, l) => n + (l.k == 'b' ? 2 : 1), rx ? 1 : 0);
   function value(L, x, y) {
     let v = x;
-    for (const l of L) v = l.k == 'a' ? v + l.v : l.k == 'y' ? v + l.v * y : l.k == 'b' ? v * total(l.v) : l.k == 'd' ? v / l.v : v * l.v;
-    return v;
+    for (const l of L) v = l.k == 'a' ? v + l.v : l.k == 'y' ? v + l.v * y : l.k == 'b' ? v * total(l.v) : l.k == 'd' ? v / l.v : l.k == 'r' ? 1 / v : v * l.v;
+    return snap(v);
   }
+  // fractions are kept as plain numbers: what should be whole is made whole again, and ratio() reads one as [4, 3]
+  function snap(v) { const n = Math.round(v); return Math.abs(v - n) < 1e-9 ? n + 0 : v; }
+  function ratio(v) { for (let d = 1; d <= KMAX; d++) if (Math.abs(v * d - Math.round(v * d)) < 1e-7) return [Math.round(v * d), d]; return null; }
+  const num = v => Number.isInteger(v) ? '' + v : (ratio(v) || [v, 1]).join('/');
   // brackets the notation needs: a product or a quotient standing right over a sum
   function nest(L) {
     let n = 0;
@@ -141,6 +151,8 @@
     for (const l of L) {
       if (l.k == 'b') { s = l.v.map((c, i) => (i ? c < 0 ? ' − ' : ' + ' : '') + (Math.abs(c) == 1 ? '' : Math.abs(c) + '·') + s).join(''); sum = true; }
       else if (l.k == 'y') { s += (l.v < 0 ? ' − ' : ' + ') + (Math.abs(l.v) == 1 ? '' : Math.abs(l.v) + '·') + 'y'; sum = true; }
+      else if (l.k == 'r') { s = '1 / ' + (/ /.test(s) || s[0] == '−' || /·/.test(s) ? '(' + s + ')' : s); sum = false; }
+      else if (l.k == 'm' && L[L.indexOf(l) - 1] && L[L.indexOf(l) - 1].k == 'r') s = l.v + s.slice(1);
       else if (l.k == 'n') { s = '−' + (sum ? '(' + s + ')' : s); sum = false; }
       else if (l.k == 'a' && l.v > 0 && s[0] == '−') { s = l.v + ' − ' + s.slice(1); sum = true; }      // 5 − x, not −x + 5
       else if (l.k == 'a') { s += (l.v < 0 ? ' − ' : ' + ') + Math.abs(l.v); sum = true; }
@@ -148,17 +160,17 @@
     }
     return s;
   }
-  const right = (rhs, rx) => !rx ? '' + rhs : (rx == 1 ? 'x' : rx == -1 ? '−x' : rx + '·x') + (!rhs ? '' : rhs < 0 ? ' − ' : ' + ') + (rhs ? Math.abs(rhs) : '');
+  const right = (rhs, rx) => !rx ? num(rhs) : (rx == 1 ? 'x' : rx == -1 ? '−x' : rx + '·x') + (!rhs ? '' : rhs < 0 ? ' − ' : ' + ') + (rhs ? Math.abs(rhs) : '');
   // a whole task or state: with a system, "y + 3 = 8, 2·x + y = 11"
   const say = t => (t.sys ? text(t.sys.layers).replace('x', 'y') + ' = ' + right(t.sys.rhs, t.sys.rx) + ', ' : '') + text(t.layers) + ' = ' + right(t.rhs, t.rx);
-  const opText = o => o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
+  const opText = o => o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'r' ? '1/a' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
 
   // neighbours of one family fold into one layer
   function tidy(L) {
     for (let i = 1; i < L.length; i++) {
       const a = L[i - 1], b = L[i];
       if (a.k != b.k || a.k == 'b' || a.k == 'y') continue;
-      if (a.k == 'n') { L.splice(i - 1, 2); i = Math.max(0, i - 2); continue; }
+      if (a.k == 'n' || a.k == 'r') { L.splice(i - 1, 2); i = Math.max(0, i - 2); continue; }
       a.v = a.k == 'a' ? a.v + b.v : a.v * b.v;
       L.splice(i, 1);
       if (a.k == 'a' && a.v == 0) { L.splice(i - 1, 1); i--; }
@@ -197,10 +209,13 @@
   function one(st, op, c) {
     const on = st.rx || 0; let rhs, rx = on;
     if (op.k == 'x') return bombs(st, op, c);
+    const q = Number.isInteger(st.rhs) ? null : ratio(st.rhs);      // the right side is a fraction: it is multiplied back to a whole number, sums wait
+    if (q && op.k == 'a') return { ok: false, why: 'frac' };
     if (op.k == 'a') rhs = st.rhs + op.v;
-    else if (op.k == 'm') { rhs = st.rhs * op.v; rx = on * op.v; }
+    else if (op.k == 'r') { if (on || !c.recip) return { ok: false, why: 'deep' }; if (!st.rhs) return { ok: false, why: 'frac' }; if (Math.abs(st.rhs) > KMAX) return { ok: false, why: 'big' }; rhs = snap(1 / st.rhs); }
+    else if (op.k == 'm') { rhs = snap(st.rhs * op.v); rx = on * op.v; }
     else if (op.k == 'n') { rhs = 0 - st.rhs; rx = 0 - on; }
-    else { if (st.rhs % op.v || on % op.v) return { ok: false, why: 'frac' }; rhs = st.rhs / op.v; rx = on / op.v; }
+    else { if ((q ? q[0] : st.rhs) % op.v || on % op.v) return { ok: false, why: 'frac' }; rhs = st.rhs / op.v; rx = on / op.v; }
     if (Math.abs(rhs) > c.lim || Math.abs(rx) > KMAX) return { ok: false, why: 'big' };
     if (rhs < 0 && !c.neg) return { ok: false, why: 'neg' };
     const L = clone(st.layers), fx = act(L, op);
@@ -235,6 +250,14 @@
       if (top && top.k == 'a') { top.v += p; if (top.v) return 'merge'; L.pop(); return 'cancel'; }
       L.push({ k: 'a', v: p }); return 'wrap';
     }
+    if (op.k == 'r') {      // 1/(12 / x) is x / 12: when the bomb is under the line already, every factor over it changes sides
+      if (top && top.k == 'r') { L.pop(); return 'cancel'; }
+      if (top && top.k == 'n') { L.pop(); const fx = act(L, op); L.push(top); return fx; }
+      let at = n - 1; while (at >= 0 && (L[at].k == 'm' || L[at].k == 'd')) at--;
+      if (at < 0 || L[at].k != 'r') { L.push({ k: 'r', v: 1 }); return 'wrap'; }
+      for (const l of L.slice(at + 1)) l.k = l.k == 'm' ? 'd' : 'm';
+      L.splice(at, 1); tidy(L); return 'share';
+    }
     if (op.k == 'n') {
       if (top && top.k == 'n') { L.pop(); return 'cancel'; }
       if (top && top.k == 'a' && low && low.k == 'n') { top.v = -top.v; L.splice(n - 2, 1); tidy(L); return 'share'; }      // −(5 − x) is x − 5
@@ -264,11 +287,13 @@
       if (l.k == 'b') { out.push({ k: 'x', v: 0 }); if (total(l.v) == 1) continue; l = { k: 'm', v: total(l.v) }; }
       if (l.k == 'a') for (const m of addPath(-l.v, c.segs)) out.push({ k: 'a', v: m });
       else if (l.k == 'n') out.push({ k: 'n', v: -1 });
+      else if (l.k == 'r') out.push({ k: 'r', v: 1 });
+      else if (l.k == 'm' && i && L[i - 1].k == 'r') { out.push({ k: 'r', v: 1 }); for (const p of factors(l.v).reverse()) out.push({ k: 'm', v: p }); i--; }
       else for (const p of factors(l.v) || []) out.push({ k: l.k == 'm' ? 'd' : 'm', v: p });
     }
     return out;
   }
-  const cost = (l, c) => l.k == 'a' ? addCost(Math.abs(l.v), c.segs) : l.k == 'n' ? 1 : l.k == 'm' || l.k == 'd' ? (factors(l.v) || []).length : 0;      // the moves one layer takes
+  const cost = (l, c) => l.k == 'a' ? addCost(Math.abs(l.v), c.segs) : l.k == 'n' || l.k == 'r' ? 1 : l.k == 'm' || l.k == 'd' ? (factors(l.v) || []).length : 0;      // the moves one layer takes
   const par = (L, c, rx, sys) => solve(L, c, rx, sys).length;
 
   // ---- how hard a task is made ----
@@ -325,6 +350,13 @@
       if (t.layers.concat(Y, F).every(l => l.k != 'a' || addCost(Math.abs(l.v), c.segs) < k.acts)) continue;
       return Object.assign(t, { par: par(L, c, 0, t.sys) });
     }
+    // the bomb divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
+    if (c.kinds == 'over') for (let tries = 0; tries < 2000; tries++) {
+      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), inside = k.layers && R() < .5, y = inside ? x + n : x;
+      const N = pick(timesBy[k.acts].filter(v => y > 0 && v % y == 0)); if (!N || k.acts > 1 && (y == 1 || y == N)) continue;
+      const L = [{ k: 'r', v: 1 }, { k: 'm', v: N }]; if (inside) L.unshift({ k: 'a', v: n }); else if (k.layers) L.push({ k: 'a', v: n });
+      const v = value(L, x); if (v > 0) return { layers: L, x, rhs: v, rx: 0, par: par(L, c) };
+    }
     for (let tries = 0; tries < 2000; tries++) {
       const depth = c.d[0], L = [];
       let x = ri(c.x[0], c.x[1]), v = x, ok = x != 0;
@@ -347,6 +379,10 @@
         if (c.flip && i + 1 < depth && !L.some(l => l.k == 'n') && R() < .4) {      // the bomb is what is taken away: 5 − x
           const over = sums.filter(n => n > v);
           if (over.length) { const n = pick(over); L.push({ k: 'n', v: -1 }, { k: 'a', v: n }); v = n - v; i++; continue; }
+        }
+        if (c.recip && i + 1 < depth && !L.some(l => l.k == 'r') && R() < .6) {      // or what divides: 12 / x
+          const w = v, N = fit(p => p != Math.abs(w) && Math.abs(w) > 1 && p % w == 0);
+          if (N) { L.push({ k: 'r', v: 1 }, { k: 'm', v: N }); v = N / w; i++; continue; }
         }
         const n = sum() * (R() < .5 ? -1 : 1);
         v += n; L.push({ k: 'a', v: n });
@@ -438,7 +474,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.22">
+<meta name="version" content="1.23">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -107,11 +107,11 @@
 <style>
 /* ---- day and night: every colour that differs. The top of the page sets data-theme. ---- */
 :root{color-scheme:light;--add:#2f7fe0;--mul:#f0861f;--neg:#8a4fe0;--tok:#fff;--ink:#1c2747;--paper:#fdf9ec;--worn:#efe9d6;--edge:#fff;--grid:rgba(70,120,200,.16);--faint:rgba(28,39,71,.18);--desk:#b98a57;
---a:#dce9fb;--a-line:#a9c8f0;--a-ink:#1b56ab;--a-top:#2f7fe0;--m:#fde6c9;--m-line:#f3c088;--m-ink:#a04c00;--m-top:#ee7f12;--n:#eadffb;--n-line:#c5a8f0;--n-ink:#6a2fc4;--n-top:#8a4fe0;--box:#c21f38;--lit:rgba(47,127,224,.09);--lit-line:rgba(47,127,224,.55);
+--a:#dce9fb;--a-line:#a9c8f0;--a-ink:#1b56ab;--a-top:#2f7fe0;--m:#fde6c9;--m-line:#f3c088;--m-ink:#a04c00;--m-top:#ee7f12;--n:#eadffb;--n-line:#c5a8f0;--n-ink:#6a2fc4;--n-top:#8a4fe0;--box:#c21f38;--rec:#0f8f83;--r:#d3f1ec;--r-line:#84cfc5;--r-ink:#08645b;--lit:rgba(47,127,224,.09);--lit-line:rgba(47,127,224,.55);
 --soft:#6d5a34;--note:#ffe36b;--key:#ffe88a;--key-ink:#1c2747;--key-low:#a87f18;--key-hit:#fff;--del:#ffd9e2;--del-low:#c58c9c;--card:#fff;--bad:#d5352b;--good:#0f7a34;--coins:#8f5c00;--dot:#22252d;
 --shade:rgba(244,229,200,.95);--on:#38220a;--pane:rgba(110,70,25,.14);--gold:#c27c00;--sel:#f0861f;--dial-a:#2f7fe0;--dial-m:#ee7f12;--dial-n:#8a4fe0}
 :root[data-theme=night]{color-scheme:dark;--add:#5aa0f8;--mul:#ff9d42;--neg:#ab84ff;--tok:#10131c;--ink:#e9edfa;--paper:#1f2536;--worn:#262c3c;--edge:rgba(255,255,255,.1);--grid:rgba(130,165,235,.13);--faint:rgba(220,228,255,.2);--desk:#1a1009;
---a:#1d3a66;--a-line:#35609c;--a-ink:#add0ff;--a-top:#5fa4ff;--m:#533412;--m-line:#8a5a22;--m-ink:#ffc684;--m-top:#ff9b3c;--n:#3d2a66;--n-line:#6a4dab;--n-ink:#d3bbff;--n-top:#a678ff;--box:#ff7a8a;--lit:rgba(120,175,255,.13);--lit-line:rgba(120,175,255,.6);
+--a:#1d3a66;--a-line:#35609c;--a-ink:#add0ff;--a-top:#5fa4ff;--m:#533412;--m-line:#8a5a22;--m-ink:#ffc684;--m-top:#ff9b3c;--n:#3d2a66;--n-line:#6a4dab;--n-ink:#d3bbff;--n-top:#a678ff;--box:#ff7a8a;--rec:#35d3c2;--r:#123f3d;--r-line:#2b7a74;--r-ink:#8ff0e3;--lit:rgba(120,175,255,.13);--lit-line:rgba(120,175,255,.6);
 --soft:#c0af86;--note:#dcb94c;--key:#4c4123;--key-ink:#ffe9a6;--key-low:#1f190a;--key-hit:#8a7538;--del:#5a3542;--del-low:#24121a;--card:#2c3450;--bad:#ff7a6b;--good:#5fdc86;--coins:#e8bd62;--dot:#98a0b4;
 --shade:rgba(15,10,8,.94);--on:#ffe8c2;--pane:rgba(255,232,194,.12);--gold:#ffc825;--sel:#ffd45e;--dial-a:#2a65b0;--dial-m:#b8620f;--dial-n:#6b3dbb}
 :root{--D:min(94vw,52vh,max(236px,100vh - 334px),440px)}
@@ -210,6 +210,13 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .sh.top.a{border-color:var(--a-top);border-width:.06em}
 .sh.top.m,.sh.top.d{border-color:var(--m-top);border-width:.06em}
 .sh.top.n{border-color:var(--n-top);border-width:.06em}
+.sh.r,.sh.r.d{background:var(--r);border-color:var(--r-line)}
+.sh.top.r{border-color:var(--rec);border-width:.06em}
+.sh.r>.chip,.sh.r>.bar{color:var(--r-ink)!important}
+.q{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;font-size:.62em}
+.q u{align-self:stretch;height:.1em;margin:.08em 0;border-radius:1em;background:currentColor}
+.q b{padding:0 .16em}
+.dots.cake .ring{fill:none}.dots.cake .cut{fill:none;stroke:currentColor;stroke-width:1.6}.dots.cake .on{fill:currentColor}
 #hist .sh{border-color:transparent;background:none;padding:0 .1em}
 .sh.born{animation:born .32s}
 .sh.nudge>.chip{animation:nudge .9s ease-in-out infinite}
@@ -337,6 +344,14 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #dial .hub text{font-size:8.5px;fill:#aeb4c4}
 #dial .hub text.on{fill:#fff}
 #dial .hub text.off{opacity:.25}
+.rc em.r{background:#0f8f83}
+#dial .hub.rec{--c:#0f8f83;transition:opacity .15s}
+#dial .half2>path:first-child{fill:var(--c);stroke:rgba(255,255,255,.3);stroke-width:1.2}
+#dial .half2 text{font-size:20px;fill:#fff}#dial .half2.rec text{font-size:12.5px}
+#dial .half2 .ln1{stroke:#fff;stroke-width:1.8;stroke-linecap:round;fill:none;pointer-events:none}
+#dial .half2.dim{opacity:.4}
+#dial .half2.hot>path:first-child{fill:#fff}#dial .half2.hot text{fill:var(--c)}#dial .half2.hot .ln1{stroke:var(--c)}
+#dial .half2.hint>path:first-child,#dial .half2.new>path:first-child{animation:glow .9s ease-in-out infinite}
 #dial .hub.flip{--c:var(--dial-n);transition:opacity .15s}
 #dial .hub.flip circle{fill:var(--c);stroke:rgba(255,255,255,.3)}
 #dial .hub.flip text{font-size:20px;fill:#fff}
@@ -502,7 +517,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #nm{flex:1;min-width:0;height:54px;border:0;border-radius:14px;padding:0 14px;background:var(--paper);color:var(--ink);font:inherit;font-weight:800;font-size:22px;outline:3px solid var(--sel);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:manipulation}
 #namer .yes{flex:none;width:54px;height:54px;border-radius:14px;background:#22a550;color:#fff;display:grid;place-items:center}
 #namer .yes svg{width:32px;height:32px;stroke-width:3}
-@media (orientation:landscape),(min-width:720px){#rounds{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}#rounds .rc:last-child{grid-column:auto}#list{max-width:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (orientation:landscape),(min-width:720px){#rounds{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(66px,1fr))}#rounds .rc:last-child{grid-column:auto}#list{max-width:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:350px){.rc .fresh{visibility:hidden}}
 @keyframes settle{from{transform:scale(1.14)}}
 @keyframes rise{from{transform:translateY(10px);opacity:0}}

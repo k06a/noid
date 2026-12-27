@@ -4,7 +4,8 @@
   'use strict';
   const M = NoidMath, $ = s => document.querySelector(s);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const fmt = n => (n < 0 ? '−' : '') + Math.abs(n);
+  const fmt = n => (n < 0 ? '−' : '') + (Number.isInteger(n) ? Math.abs(n) : part(M.ratio(Math.abs(n)) || [Math.abs(n).toFixed(2), 1]));
+  const part = ([a, b]) => `<span class="q"><b>${a}</b><u></u><b>${b}</b></span>`;      // a fraction, one number over the other
   const SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' };
 
   // ---- what is kept between visits ----
@@ -94,7 +95,7 @@
       let st = { layers: M.clone(layers), rhs: task.rhs, rx: task.rx, sys: M.copySys(task.sys) };
       for (const op of r.ops) { hist.push({ html: past(st, op), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
       if (st.sys) st.sys.shown = st.sys.rhs;
-      if (!depth(st) || !Number.isInteger(st.rhs)) return false;
+      if (!depth(st) || !M.ratio(st.rhs)) return false;
       deal(true, { task, more: { layers: st.layers, sys: st.sys, on: st.sys && !M.ready(st.sys) && r.on ? 1 : 0, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, was: r.was || null, t: r.t, T: r.T } });
       if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
       return true;
@@ -214,10 +215,16 @@
   // twenty the frames fold into bars. What is taken away is hollow. A product is a pile: as many cards as it
   // says, one behind the other. All this is for the rounds where numbers are still learned: it fades out with large numbers and in the
   // high rounds, and it can be switched off on the pause screen.
-  const amounts = () => !save.plain && S.layers.length < 5 && (S.cfg.level < 7 || S.cfg.kinds == 'bunch' || S.cfg.kinds == 'both');
+  const amounts = () => !save.plain && S.layers.length < 5 && (S.cfg.level < 7 || ['bunch', 'both', 'over'].includes(S.cfg.kinds));
   const DOT = .021;      // how large a dot is: letter heights for a unit of the drawing
   function dots(n, mini) {
     const a = Math.abs(n); if (mini || !a || a > 50 || !amounts()) return '';
+    if (!Number.isInteger(a)) {      // a part of one: a cake cut in as many pieces as it says below the line
+      const [m, d] = M.ratio(a); if (m > d || d > 16) return '';
+      const at = i => { const w = i / d * 2 * Math.PI; return (16 + 14 * Math.sin(w)).toFixed(2) + ' ' + (16 - 14 * Math.cos(w)).toFixed(2); }; let h = `<circle class="ring" cx="16" cy="16" r="14"/>`;
+      for (let i = 0; i < d; i++) h += `<path class="${i < m ? 'cut on' : 'cut'}" d="M16 16L${at(i)}A14 14 0 0 1 ${at(i + 1)}Z"/>`;
+      return `<svg class="dots cake" viewBox="0 0 32 32" style="width:.85em">${h}</svg>`;
+    }
     const tens = Math.floor(a / 10), rest = a % 10, bar = tens > 2 || tens == 2 && rest, c = n < 0 ? ' class="less"' : ''; let x = 0, h = '';
     const dot = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="3.6"/>`;
     for (let t = 0; t < tens; t++) {
@@ -238,12 +245,17 @@
     return `<span class="pile" style="margin-right:${((n - 1) * s).toFixed(2)}em">${b}<span class="pf">${h}</span></span>`;
   }
   function lhsHtml(L, mini, y) {      // y: the bomb of this side is the second one
-    let h = bomb(mini, y); const over = i => i && 'aby'.includes(L[i - 1].k);      // a product over a sum needs brackets
+    let h = bomb(mini, y), under = '', deepIn = false; const over = i => i && 'aby'.includes(L[i - 1].k);      // a product over a sum needs brackets
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
       if (l.k == 'b') return h = `<span class="sh b${t}">${l.v.map((c, j) => (j || c < 0 ? `<i>${c < 0 ? '−' : '+'}</i>` : '') + term(Math.abs(c), 0, mini)).join('')}</span>`;
       if (l.k == 'y') return h = `<span class="sh y${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i>${term(Math.abs(l.v), null, mini, 1)}</span></span>`;
       if (l.k == 'a' && l.v > 0 && i && L[i - 1].k == 'n') h = `<span class="sh a${t}"><span class="chip"${room(l.v, mini)}><b>${l.v}</b>${dots(l.v, mini)}</span>${h}</span>`;      // 5 − x
+      else if (l.k == 'r' || l.k == 'm' && i && L[i - 1].k == 'r') {      // 12 ÷ x: one layer over the other is one card
+        if (l.k == 'r') { under = h; deepIn = i > 0; }
+        const v = `<span class="chip"><b>${l.v}</b>${save.frac ? '' : '<i>÷</i>'}</span>`, w = deepIn && !save.frac ? `<span class="par">${under}</span>` : under;
+        h = save.frac ? `<span class="sh r d${t}">${v}<span class="bar"></span><span class="num">${w}</span></span>` : `<span class="sh r${t}">${v}${w}</span>`;
+      }
       else if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"${room(l.v, mini)}><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b>${dots(l.v, mini)}</span></span>`;
       else if (l.k == 'n') h = `<span class="sh n${t}"><span class="chip"><b>−</b></span>${over(i) ? `<span class="par">${h}</span>` : h}</span>`;
       else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${pile(l.v, over(i) ? `<span class="par">${h}</span>` : h, mini)}</span>`;
@@ -252,7 +264,7 @@
     });
     return `<span class="lhs">${h}</span>`;
   }
-  const colOf = op => op.k == 'y' ? 'var(--box)' : op.k == 'x' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
+  const colOf = op => op.k == 'r' ? 'var(--rec)' : op.k == 'y' ? 'var(--box)' : op.k == 'x' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
   const BRACE = '<svg class="brace" viewBox="0 0 12 100" preserveAspectRatio="none"><path d="M11 1C5 1 7 12 7 30 7 44 6 49 1 50 6 51 7 56 7 70 7 88 5 99 11 99" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
   // y: this is the second equation of a system
   const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs"${room(n, mini || y)}>${rx ? n ? Math.abs(n) : '' : fmt(n)}${dots(n, mini || y)}</span>`;
@@ -261,7 +273,7 @@
   const allHtml = (t, mini) => { const one = eqHtml(t.layers, mini ? t.rhs : S.shown, mini, t.rx); return t.sys ? `<span class="lines">${BRACE}<span class="ln${M.ready(t.sys) ? ' ready' : ''}" data-l="1">${sysHtml(t.sys, mini ? t.sys.rhs : t.sys.shown, mini)}</span><span class="ln" data-l="0">${one}</span></span>` : one; };
   const past = (st, op) => op.on || op.k == 'y' ? sysHtml(st.sys, st.sys.rhs, true) : eqHtml(st.layers, st.rhs, true, st.rx);      // the line a move was done to, as it was
   const row = l => S.sys && eq.querySelector(`.ln[data-l="${l}"]`) || eq;
-  const opHtml = op => op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + '·') + bomb(true) : bomb(true) + '+' + bomb(true);
+  const opHtml = op => op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + '·') + bomb(true) : bomb(true) + '+' + bomb(true);
 
   function render() {
     eq.innerHTML = allHtml(S); focus(S.on);
@@ -295,9 +307,9 @@
   const SPAN = { '+': [-135, 1], '-': [135, -1], '*': [-45, 1], '/': [-135, -1] };      // where an arm begins and which way it is read: from the left to the right, or from the top down
   const nums = arm => arm == '+' || arm == '-' ? S.cfg.segs : S.cfg.primes;
   const toOp = (arm, v) => arm == 'y' ? { k: 'y' } : arm == 'x' ? { k: 'x', v } : S.on ? Object.assign(dialOp(arm, v), { on: 1 }) : dialOp(arm, v);
-  const dialOp = (arm, v) => arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
-  const armOf = op => op.k == 'x' || op.k == 'y' ? op.k : op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
-  const segEl = (arm, v) => arm == 'y' ? eq.querySelector('.ln.ready') : arm == 'x' ? eq.querySelector(`.tap[data-x="${v}"]`) : arm == 'n' ? dial.querySelector('.hub.flip') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
+  const dialOp = (arm, v) => arm == 'r' ? { k: 'r', v: 1 } : arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
+  const armOf = op => 'xyr'.includes(op.k) ? op.k : op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
+  const segEl = (arm, v) => arm == 'y' ? eq.querySelector('.ln.ready') : arm == 'x' ? eq.querySelector(`.tap[data-x="${v}"]`) : arm == 'n' || arm == 'r' ? dial.querySelector(arm == 'n' ? '.flip' : '.rec') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
   const pt = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
   function cells(arm) {      // the numbers of an arm with their places: ring, middle and half width in degrees
     const list = nums(arm), [from, way] = SPAN[arm], res = []; let i = 0;
@@ -309,6 +321,7 @@
     return `M${pt(r0, a0 + i0)}A${r0} ${r0} 0 0 1 ${pt(r0, a1 - i0)}L${pt(r1, a1 - i1)}A${r1} ${r1} 0 0 0 ${pt(r1, a0 + i1)}Z`;
   }
   function buildDial(fresh) {
+    D.R0 = S.cfg.recip ? 20.7 : 17.5;      // two buttons in the middle need more room than one
     const c = S.cfg, n = Math.max(RINGS[c.segs.length].length, RINGS[c.primes.length].length, 2), t = Math.min(33, (100 - D.R0) / n), R = D.R0 + t * n;
     Object.assign(D, { t, n, R });
     let h = `<circle class="bezel" r="${R + 2}"/>`;
@@ -321,7 +334,9 @@
       h += '</g>';
     }
     // the hub shows the four signs; once the tasks subtract the bomb it is a button of its own: ±, both sides times −1
-    h += c.flip ? `<g class="hub flip${fresh && fresh.includes('n') ? ' new' : ''}"><circle r="${D.R0 - 1.5}"/><text y=".5">±</text></g><circle class="knob" r="9"/>`
+    const half = (w, cls, text) => `<g class="hub half2 ${cls}${fresh && fresh.includes(w) ? ' new' : ''}"><path d="M${w == 'n' ? -.7 : .7} ${1.5 - D.R0}A${D.R0 - 1.5} ${D.R0 - 1.5} 0 0 ${w == 'n' ? 0 : 1} ${w == 'n' ? -.7 : .7} ${D.R0 - 1.5}Z"/>${text}</g>`;
+    h += c.recip ? half('n', 'flip', '<text x="-9.7" y=".5">±</text>') + half('r', 'rec', '<text x="9.7" y="-6.3">1</text><path class="ln1" d="M5 0H14.500"/><text x="9.7" y="7.6">a</text>') + '<circle class="knob" r="9"/>'
+      : c.flip ? `<g class="hub flip${fresh && fresh.includes('n') ? ' new' : ''}"><circle r="${D.R0 - 1.5}"/><text y=".5">±</text></g><circle class="knob" r="9"/>`
       : `<g class="hub"><circle r="${D.R0 - 1.5}"/>` + ARMS.map(([arm, deg]) => `<text data-arm="${arm}" class="${nums(arm).length ? '' : 'off'}" x="${(10 * Math.cos(deg * Math.PI / 180)).toFixed(1)}" y="${(10 * Math.sin(deg * Math.PI / 180)).toFixed(1)}">${SIGN[arm]}</text>`).join('') + '</g><circle class="knob" r="9"/>';
     dial.setAttribute('viewBox', `${-R - 3} ${-R - 3} ${2 * R + 6} ${2 * R + 6}`);
     dial.innerHTML = h;
@@ -335,7 +350,7 @@
       if (el) el.classList.toggle('dim', live && !M.apply(S, toOp(arm, v), S.cfg).ok);
     }
     for (const el of eq.querySelectorAll('.tap')) el.classList.toggle('dim', live && !M.apply(S, toOp('x', +el.dataset.x), S.cfg).ok);
-    const hub = segEl('n'); if (hub) hub.classList.toggle('dim', live && !M.apply(S, toOp('n'), S.cfg).ok);
+    for (const w of ['n', 'r']) { const hub = segEl(w); if (hub) hub.classList.toggle('dim', live && !M.apply(S, toOp(w), S.cfg).ok); }
   }
   // which number is under the finger: [arm, value], 'hub', or null
   function segAt(e) {
@@ -354,8 +369,9 @@
     const [arm, x, y, v] = segAt(e), k = Math.min(1, (D.R - 6) / (Math.hypot(x, y) || 1));
     dial.querySelector('.knob').style.transform = `translate(${(x * k).toFixed(1)}px,${(y * k).toFixed(1)}px)`;
     if (arm != 'hub') inHub = false;      // a finger that has left the hub is choosing a number: coming back means "none"
-    setHot(v ? segEl(arm, v) : inHub ? segEl('n') : null);
-    return v ? [arm, v] : inHub && S.cfg.flip ? ['n', 1] : null;
+    const mid1 = S.cfg.recip && x >= 0 ? 'r' : 'n';
+    setHot(v ? segEl(arm, v) : inHub ? segEl(mid1) : null);
+    return v ? [arm, v] : inHub && S.cfg.flip ? [mid1, 1] : null;
   }
   dial.addEventListener('pointerdown', e => {
     wake(); e.preventDefault();
@@ -432,6 +448,7 @@
     if (arm) { e.preventDefault(); if (kb.buf && M.typed(kb.buf, nums(kb.arm)).hit) kbCommit(); return kbArm(arm); }
     if (S.cfg.flip && /^([±~nNтТ]|F9)$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('n', 1); }
     if (/^[bBиИ]$/.test(e.key) && eq.querySelector('.tap')) { e.preventDefault(); kbArm(null); return press('x', S.rx); }
+    if (S.cfg.recip && /^[rRкКiI]$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('r', 1); }
     if (S.sys && (/^[yYнН]$/.test(e.key) || M.ready(S.sys) && /^[bBиИ]$/.test(e.key))) { e.preventDefault(); kbArm(null); return press('y'); }
     if (S.sys && e.key == 'Tab') { e.preventDefault(); kbArm(null); focus(1 - S.on); return dims(); }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); return kbDigit(e.key); }
@@ -452,7 +469,7 @@
     return el;
   }
   // the colours of the operations as the light show knows them, and how deep into the task the player is: 0 .. 1
-  const HUE = { y: '#ff4a5e', x: '#48e06c', a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
+  const HUE = { r: '#19c2b0', y: '#ff4a5e', x: '#48e06c', a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
   const depth = o => M.depth(o.layers, o.rx, o.sys), deep = () => 1 - depth(S) / Math.max(1, depth(S.task));
   const spot = (on, at) => { const d = $('#dim'); if (at) { d.style.setProperty('--x', at[0] + 'px'); d.style.setProperty('--y', at[1] + 'px'); } body.classList.toggle('dark', on); };
   // the little card under the right side where the sum is done: "÷2 = 5"
@@ -472,7 +489,7 @@
   // what the move does to the quantity at the right: ÷3 lays it out in three equal rows and two of them leave, ×3 brings
   // two more like it, + and − bring dots or take them
   function lay(at, op, was, now) {
-    const old = at.querySelector('.rhs .dots'), top = Math.max(was, now); if (!old || op.k == 'n' || was <= 0 || now <= 0 || top > 48) return;
+    const old = at.querySelector('.rhs .dots'), top = Math.max(was, now); if (!old || 'nr'.includes(op.k) || !Number.isInteger(was) || !Number.isInteger(now) || was <= 0 || now <= 0 || top > 48) return;
     const rows = op.k == 'a' ? 0 : op.v, per = rows ? top / rows : 10, keepN = Math.min(was, now); if (per > 24) return;
     const el = document.createElement('div'), b = old.getBoundingClientRect(), d = Math.min(9, (innerWidth * .42) / per); el.className = 'arr'; el.style.setProperty('--c', colOf(op)); el.style.width = per * d + 'px';
     for (let i = 0; i < top; i++) el.innerHTML += `<i class="${i < keepN ? '' : now > was ? 'come' : 'go'}" style="width:${d - 2}px;height:${d - 2}px;animation-delay:${rows ? Math.floor(i / per) * 60 : 0}ms"></i>`;
@@ -516,7 +533,7 @@
       nope(seg); buzz(30); FX.kick(3); FX.sparks(seg ? mid(seg) : mid(dial), ['#ff4a36', '#ff9a7a'], 10, 200);
       const n = at.querySelector(r.why == 'deep' ? '.lhs' : '.rhs'); n.classList.remove('no'); void n.offsetWidth; n.classList.add('no');
       if (r.why != 'deep') {      // what the right side would have become, in red: 5 ÷ 2 is not whole, 3 − 8 is below zero
-        const u = (li ? S.sys : S).rhs, v = op.k == 'a' ? u + op.v : op.k == 'n' ? -u : op.k == 'm' ? u * op.v : u / op.v, bad = card(at, col, M.opText(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
+        const u = (li ? S.sys : S).rhs, v = op.k == 'a' ? u + op.v : op.k == 'n' ? -u : op.k == 'r' ? 1 / u : op.k == 'm' ? u * op.v : u / op.v, bad = card(at, col, opHtml(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
         setTimeout(() => bad.remove(), 800);
       }
       return;
@@ -886,7 +903,7 @@
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickEnd(); noteShow();
       if (first || c.level != old.level) {
-        const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : []);
+        const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : [], c.recip && !old.recip ? ['r'] : []);
         kb.arm = null; kb.buf = ''; buildDial(fresh);
       }
       $('#hist').dataset.n = -1; hud(); render(); keepRun();
@@ -978,7 +995,7 @@
     $('#msum').textContent = save.rd.reduce((a, d) => a + d.best, 0) + '/' + 3 * save.rd.length;
     $('#rounds').innerHTML = M.SHOW.map((t, k) => {
       const c = M.cfg(k), b = k ? M.cfg(k - 1) : { segs: [], primes: [] }, d = save.rd[k];
-      const fresh = c.segs.filter(v => !b.segs.includes(v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => !b.primes.includes(v)).map(v => ch('m', '×' + v)), c.flip && !b.flip ? ch('n', '±') : [], c.kinds == 'bunch' ? ch('x', bomb(true) + '+' + bomb(true)) : c.kinds == 'both' ? ch('x', bomb(true) + '=' + bomb(true)) : c.kinds == 'sys' ? ch('y', bomb(true, 1) + '= 5') : c.kinds == 'put' ? ch('y', bomb(true, 1) + '=' + bomb(true)) : []).join('');
+      const fresh = c.segs.filter(v => !b.segs.includes(v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => !b.primes.includes(v)).map(v => ch('m', '×' + v)), c.flip && !b.flip ? ch('n', '±') : [], c.recip && !b.recip ? ch('r', '1/a') : [], c.kinds == 'bunch' ? ch('x', bomb(true) + '+' + bomb(true)) : c.kinds == 'both' ? ch('x', bomb(true) + '=' + bomb(true)) : c.kinds == 'sys' ? ch('y', bomb(true, 1) + '= 5') : c.kinds == 'put' ? ch('y', bomb(true, 1) + '=' + bomb(true)) : []).join('');
       return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${k + 1}" style="--h:${135 - 15 * k}"><span class="top"><b>${k + 1}</b><span class="fresh">${fresh}</span><span class="st">${stars3(d.best)}</span></span><span class="pv"><span class="pe">${allHtml(t, true)}</span></span><span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
     }).join('');
     mapFit(); $('#rounds').children[done == null ? ease == null ? r : ease : done].scrollIntoView({ block: 'nearest' });
