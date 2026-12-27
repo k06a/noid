@@ -4,6 +4,7 @@
 //   { k: 'a', v }   the layer adds v (v < 0 subtracts)
 //   { k: 'm', v }   the layer multiplies by v
 //   { k: 'd', v }   the layer divides by v
+//   { k: 'n', v: -1 }   the layer changes the sign: [n, a 5] reads 5 − x
 // so [m 3, a 4, m 2, a -5] reads 2·(3·x + 4) − 5. The right side is always one whole number.
 //
 // A move is an operation of the same shape and it is done to both sides at once. On the left it meets the outermost
@@ -18,7 +19,8 @@
   // What a level is made of. d: how many layers. kinds: 'a' sums only, 'md' products only, 'flat' a product then a
   // sum (no brackets yet), 'any' free order. segs and primes are the joystick: sums go by powers of two, products by
   // primes. cost: the most moves one sum may take (3 is 2 + 1, two moves). nest: brackets the task must have.
-  // cap: the largest right side. neg: numbers below zero are allowed.
+  // cap: the largest right side. neg: the right side may go below zero on the way. flip: tasks may subtract the bomb
+  // (5 − x) and the joystick has ± in its middle, both sides times −1. minus: the bomb and the task go below zero too.
   const LEVELS = [
     { d: [1, 1], kinds: 'a',    segs: [1, 2],            primes: [],                    x: [1, 5],   cost: 1, nest: 0, cap: 12 },   // x + 2 = 5
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4],         primes: [],                    x: [1, 9],   cost: 2, nest: 0, cap: 20 },    // x − 3 = 4
@@ -26,18 +28,18 @@
     { d: [2, 2], kinds: 'flat', segs: [1, 2, 4],         primes: [2, 3],                x: [1, 8],   cost: 2, nest: 0, cap: 40 },    // 2·x + 3 = 9
     { d: [2, 2], kinds: 'any',  segs: [1, 2, 4],         primes: [2, 3],                x: [1, 9],   cost: 2, nest: 1, cap: 60 },    // 2·(x + 3) = 10
     { d: [3, 3], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 10],  cost: 2, nest: 1, cap: 100 },
-    { d: [3, 4], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 12],  cost: 2, nest: 1, cap: 150 },
-    { d: [4, 4], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 12],  cost: 2, nest: 2, cap: 300 },
-    { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], cost: 2, nest: 2, cap: 400, neg: true },
-    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], cost: 2, nest: 2, cap: 600, neg: true },
-    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], cost: 3, nest: 3, cap: 999, neg: true },
+    { d: [3, 4], kinds: 'any',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 12],  cost: 2, nest: 1, cap: 150, neg: true, flip: true },
+    { d: [4, 4], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 12],  cost: 2, nest: 2, cap: 300, neg: true, flip: true },
+    { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], cost: 2, nest: 2, cap: 400, neg: true, flip: true, minus: true },
+    { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], cost: 2, nest: 2, cap: 600, neg: true, flip: true, minus: true },
+    { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], cost: 3, nest: 3, cap: 999, neg: true, flip: true, minus: true },
   ];
   const MAXL = LEVELS.length - 1;
   const KMAX = 99;      // no layer carries a number larger than this
 
   function cfg(level) {
     const c = LEVELS[Math.max(0, Math.min(MAXL, level | 0))];
-    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false }, c);
+    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false, flip: false, minus: false }, c);
   }
 
   // ---- sums out of the joystick's numbers ----
@@ -75,7 +77,7 @@
   const clone = L => L.map(l => ({ k: l.k, v: l.v }));
   function value(L, x) {
     let v = x;
-    for (const l of L) v = l.k == 'a' ? v + l.v : l.k == 'm' ? v * l.v : v / l.v;
+    for (const l of L) v = l.k == 'a' ? v + l.v : l.k == 'd' ? v / l.v : v * l.v;
     return v;
   }
   // brackets the notation needs: a product or a quotient standing right over a sum
@@ -88,18 +90,21 @@
   function text(L, x) {
     let s = x == null ? 'x' : '' + x, sum = false;
     for (const l of L) {
-      if (l.k == 'a') { s += (l.v < 0 ? ' − ' : ' + ') + Math.abs(l.v); sum = true; }
+      if (l.k == 'n') { s = '−' + (sum ? '(' + s + ')' : s); sum = false; }
+      else if (l.k == 'a' && l.v > 0 && s[0] == '−') { s = l.v + ' − ' + s.slice(1); sum = true; }      // 5 − x, not −x + 5
+      else if (l.k == 'a') { s += (l.v < 0 ? ' − ' : ' + ') + Math.abs(l.v); sum = true; }
       else { if (sum || /\//.test(s) && l.k == 'd') s = '(' + s + ')'; s = l.k == 'm' ? l.v + '·' + s : s + ' / ' + l.v; sum = false; }
     }
     return s;
   }
-  const opText = o => o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
+  const opText = o => o.k == 'n' ? '×(−1)' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
 
   // neighbours of one family fold into one layer
   function tidy(L) {
     for (let i = 1; i < L.length; i++) {
       const a = L[i - 1], b = L[i];
       if (a.k != b.k) continue;
+      if (a.k == 'n') { L.splice(i - 1, 2); i = Math.max(0, i - 2); continue; }
       a.v = a.k == 'a' ? a.v + b.v : a.v * b.v;
       L.splice(i, 1);
       if (a.k == 'a' && a.v == 0) { L.splice(i - 1, 1); i--; }
@@ -115,29 +120,39 @@
     let rhs;
     if (op.k == 'a') rhs = st.rhs + op.v;
     else if (op.k == 'm') rhs = st.rhs * op.v;
+    else if (op.k == 'n') rhs = 0 - st.rhs;
     else { if (st.rhs % op.v) return { ok: false, why: 'frac' }; rhs = st.rhs / op.v; }
     if (Math.abs(rhs) > c.lim) return { ok: false, why: 'big' };
     if (rhs < 0 && !c.neg) return { ok: false, why: 'neg' };
-
-    const L = clone(st.layers), top = L[L.length - 1], low = L[L.length - 2], p = op.v;
-    let fx = 'wrap';
-    if (op.k == 'a') {
-      if (top && top.k == 'a') { top.v += p; fx = 'merge'; if (!top.v) { L.pop(); fx = 'cancel'; } }
-      else L.push({ k: 'a', v: p });
-    } else {
-      const same = op.k, inv = same == 'm' ? 'd' : 'm';
-      if (top && top.k == same) { top.v *= p; fx = 'merge'; }
-      else if (top && top.k == inv && top.v % p == 0) { top.v /= p; fx = 'merge'; if (top.v == 1) { L.pop(); fx = 'cancel'; } }
-      else if (top && top.k == 'a' && low && low.k == inv && low.v % p == 0 && (same == 'm' || top.v % p == 0)) {
-        // a common factor goes through the sum: (6·x + 4) / 2 is 3·x + 2, and (x / 2 + 1)·2 is x + 2
-        low.v /= p; top.v = same == 'm' ? top.v * p : top.v / p; fx = 'share';
-        if (low.v == 1) { L.splice(L.length - 2, 1); tidy(L); }
-      }
-      else L.push({ k: same, v: p });
-    }
+    const L = clone(st.layers), fx = act(L, op);
     if (L.some(l => Math.abs(l.v) > KMAX)) return { ok: false, why: 'big' };
     if (L.length > c.deep && L.length > st.layers.length) return { ok: false, why: 'deep' };
     return { ok: true, layers: L, rhs, was: st.rhs, fx };
+  }
+  // the same move on the left side alone: changes L, returns what happened to it
+  function act(L, op) {
+    const n = L.length, top = L[n - 1], low = L[n - 2], p = op.v;
+    if (op.k == 'a') {
+      if (top && top.k == 'a') { top.v += p; if (top.v) return 'merge'; L.pop(); return 'cancel'; }
+      L.push({ k: 'a', v: p }); return 'wrap';
+    }
+    if (op.k == 'n') {
+      if (top && top.k == 'n') { L.pop(); return 'cancel'; }
+      if (top && top.k == 'a' && low && low.k == 'n') { top.v = -top.v; L.splice(n - 2, 1); tidy(L); return 'share'; }      // −(5 − x) is x − 5
+      L.push({ k: 'n', v: -1 }); return 'wrap';
+    }
+    if (top && top.k == 'n') { L.pop(); const fx = act(L, op); L.push(top); return fx; }      // a sign lets a factor through: −2·x / 2 is −x
+    const same = op.k, inv = same == 'm' ? 'd' : 'm';
+    if (top && top.k == same) { top.v *= p; return 'merge'; }
+    if (top && top.k == inv && top.v % p == 0) { top.v /= p; if (top.v != 1) return 'merge'; L.pop(); return 'cancel'; }
+    const at = low && low.k == 'n' ? n - 3 : n - 2, f = L[at];      // the factor under the sum, past a sign: 4 − 2·x
+    if (top && top.k == 'a' && f && f.k == inv && f.v % p == 0 && (same == 'm' || top.v % p == 0)) {
+      // a common factor goes through the sum: (6·x + 4) / 2 is 3·x + 2, and (x / 2 + 1)·2 is x + 2
+      f.v /= p; top.v = same == 'm' ? top.v * p : top.v / p;
+      if (f.v == 1) { L.splice(at, 1); tidy(L); }
+      return 'share';
+    }
+    L.push({ k: same, v: p }); return 'wrap';
   }
 
   // the moves that open the expression from the outside in, one layer after another
@@ -146,6 +161,7 @@
     for (let i = L.length - 1; i >= 0; i--) {
       const l = L[i];
       if (l.k == 'a') for (const m of addPath(-l.v, c.segs)) out.push({ k: 'a', v: m });
+      else if (l.k == 'n') out.push({ k: 'n', v: -1 });
       else for (const p of factors(l.v) || []) out.push({ k: l.k == 'm' ? 'd' : 'm', v: p });
     }
     return out;
@@ -178,11 +194,15 @@
           const p = pick(ps); v *= p; L.push({ k, v: p }); continue;
         }
         if (prev && prev.k == 'a') { ok = false; break; }
+        if (c.flip && i + 1 < depth && !L.some(l => l.k == 'n') && R() < .4) {      // the bomb is what is taken away: 5 − x
+          const over = sums.filter(n => n > v);
+          if (over.length) { const n = pick(over); L.push({ k: 'n', v: -1 }, { k: 'a', v: n }); v = n - v; i++; continue; }
+        }
         const n = pick(sums) * (R() < .5 ? -1 : 1);
         v += n; L.push({ k: 'a', v: n });
-        if (v == 0 || v < 0 && !c.neg) ok = false;
+        if (v == 0 || v < 0 && !c.minus) ok = false;
       }
-      if (!ok || L.length != depth || Math.abs(v) > c.cap || v == 0 || v < 0 && !c.neg || nest(L) < Math.min(c.nest, depth - 1)) continue;
+      if (!ok || L.length != depth || Math.abs(v) > c.cap || v == 0 || v < 0 && !c.minus || nest(L) < Math.min(c.nest, depth - 1)) continue;
       return { layers: L, x, rhs: v, par: par(L, c) };
     }
     return { layers: [{ k: 'a', v: 1 }], x: 2, rhs: 3, par: 1 };      // never reached in practice (see tools/mathtest.mjs)
