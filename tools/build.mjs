@@ -110,6 +110,11 @@ fs.writeFileSync(path.join(dist, 'sw.js'), DEV ? read('sw.js') : (await (await i
 
 // NOID Math, the bomb in an expression: a page of its own, served as it lies in math/ (no packing)
 fs.cpSync(path.join(root, 'math'), path.join(dist, 'math'), { recursive: true });
+// its scripts carry a mark of their contents, so a browser never runs an old one from its cache under a new page
+{
+  const page = path.join(dist, 'math', 'index.html');
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/<script src="([\w.]+)">/g, (_, f) => `<script src="${f}?v=${zlib.crc32(fs.readFileSync(path.join(dist, 'math', f))).toString(36)}">`));
+}
 
 // numbers for the README badges (served next to the game)
 if (!DEV) {
