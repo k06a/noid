@@ -168,6 +168,8 @@ new number flies into place. When the bomb stands alone, the number on the right
   player adds pays nothing. The price is fixed when the guess is last changed; the same number written again is no
   change. A right guess wins exactly that stack, a wrong one or none wins nothing. It also drops a sealed
   capsule that climbs through nine tiers, as in NOID itself; the tier is for the collection and the fireworks.
+- A sum is done in the line: `10`, `10 ÷2`, `10 ÷2 = 5`, and the 5 takes the place of the 10. When the stack gets smaller
+  a hand with a huge sword cuts it in two (`sword()`); exactly the coins that are gone fly off.
 - The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
   in stacks, a prize is thrown in by the handful and lies before them until the next visit; all coins are of one size.
   Above them each player's statistics: coins for a bomb, the last twenty prizes, right guesses, layers still on.

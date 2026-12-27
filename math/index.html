@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.18">
+<meta name="version" content="1.19">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -323,6 +323,15 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 /* ---- things in flight ---- */
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tok{position:absolute;left:0;top:0;margin:-.75em 0 0 -1.3em;min-width:2.6em;height:1.5em;padding:0 .4em;border-radius:1em;display:grid;place-items:center;font-size:19px;font-weight:800;color:var(--tok);background:var(--c);box-shadow:0 2px 6px rgba(0,0,0,.4);will-change:transform}
+.run{display:inline-flex;align-items:center;gap:.22em;margin-left:-.06em}
+.run u{text-decoration:none;color:var(--c);animation:born .16s}
+.run i{font-style:normal;opacity:.75;margin-right:.22em}
+.run b{display:inline-block;font-weight:800}
+.run .res{visibility:hidden}
+.run.done .res{visibility:visible;animation:born .16s}
+.sword{position:absolute;transform-origin:92% 50%;filter:drop-shadow(0 8px 8px rgba(20,8,0,.4));will-change:transform}
+.sword svg{display:block;width:100%;overflow:visible}
+.chop{position:absolute;display:block;border-radius:50%;box-shadow:0 2px 0 #a86a0c;will-change:transform}
 .calc{position:absolute;display:flex;align-items:center;gap:.35em;padding:.22em .55em;border-radius:.6em;background:var(--card);color:var(--ink);font-size:19px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(20,8,0,.35);animation:born .18s}
 .calc u{text-decoration:none;color:var(--c)}
 .calc.bad b{color:var(--bad);text-decoration:line-through}

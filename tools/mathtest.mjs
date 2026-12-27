@@ -153,7 +153,7 @@ await shot('math-3b-refused');
 ok(await page.evaluate(() => document.querySelector('.arm[data-arm="/"] .seg[data-v="2"]').classList.contains('dim')), '÷2 is dimmed while the right side is odd');
 await tapSeg('-', 2); await tapSeg('-', 1);      // the second tap does not wait for the first one's picture
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs, NOIDMATH.S.moves]), ['won', 2, 3], 'the bomb is open: x = 2 in three moves');
-await sleep(1450);
+await page.waitForFunction(() => document.querySelectorAll('#stars b').length, { timeout: 6000, polling: 30 });
 eq(await page.evaluate(() => [NOIDMATH.save.n, NOIDMATH.save.coins]), [1, 0], 'the answer is counted; without a guess it pays nothing');
 eq(await page.evaluate(() => [document.querySelector('.bomb .tm').textContent, document.querySelectorAll('#stars b:not(.no)').length]), ['2', 3], 'the code is on the bomb, three stars');
 await shot('math-4-defused');
@@ -183,11 +183,24 @@ const drag = async (to) => {
 await drag('back'); eq(await text(), 'x + 1 = 3', 'a drag that returns to the hub does nothing');
 await drag('hot'); eq(await text(), '3·(x + 1) = 9', 'a drag released on ×3 multiplies both sides');
 }), part(async ({ page }) => {
-  // what stands on the sheet, what flies and what the vault gets is one number, whatever the tier; without a right guess it is none
+// a layer comes off: the sum is written out in the line, and the sword cuts exactly the coins that are gone
+  const film = await page.evaluate(async () => {
+    NOIDMATH.screen(''); NOIDMATH.level(5.2); NOIDMATH.set([['a', 3], ['m', 5], ['a', 1]], 4); await new Promise(r => setTimeout(r, 200)); NOIDMATH.op('-', 1);
+    const line = new Set(), end = performance.now() + 2200; let sword = 0, chop = 0, most = 0;
+    while (performance.now() < end) {
+      const r = document.querySelector('#eq .run'), e = document.querySelector('#eq').getBoundingClientRect(), b = document.querySelector('#sheet').getBoundingClientRect(); if (r && Math.abs(parseFloat(getComputedStyle(document.querySelector('#eq')).fontSize) - parseFloat(document.querySelector('#eq').style.fontSize)) < .2) most = Math.max(most, e.right - b.right);
+      line.add(document.querySelector('#eq .rhs').textContent + (r ? ' ' + r.querySelector('u').textContent + (r.classList.contains('done') ? r.querySelector('.res').textContent : '') : ''));
+      if (document.querySelector('.sword')) sword = 1; chop = Math.max(chop, document.querySelectorAll('.chop').length); await new Promise(r => requestAnimationFrame(r));
+    }
+    NOIDMATH.guess(4); NOIDMATH.op('/', 5); await new Promise(r => setTimeout(r, 300)); const calm = !document.querySelector('.sword'); NOIDMATH.flush();
+    return [[...line], sword, chop, document.querySelectorAll('#stack i').length, most < 4, calm];
+  });
+  eq(film, [['36', '36 −1', '36 −1=35', '35'], 1, 8, 8, true, true], 'the sum in the line; the sword takes 8 coins of 16, and none once the guess is written');
+    // what stands on the sheet, what flies and what the vault gets is one number, whatever the tier; without a right guess it is none
   await page.evaluate(() => { const c = FX.coins, v = VAULT.show; window.SEEN = []; FX.coins = (f, t, n, o) => { SEEN.push(n); c(f, t, n, o); }; VAULT.show = (n, fresh, o) => { SEEN.push('+' + fresh); v(n, fresh, o); }; });
   const coinsOf = (L, x, g, tier, ops) => page.evaluate(async (L, x, g, tier, ops) => {
     NOIDMATH.screen(''); NOIDMATH.hooks.tier = tier; NOIDMATH.level(10.2); NOIDMATH.set(L, x); if (g != null) NOIDMATH.guess(g); const had = NOIDMATH.save.coins, sheet = +document.querySelector('#stack b').textContent; for (const o of ops) NOIDMATH.op(...o);
-    SEEN.length = 0; const end = performance.now() + 14000; while (performance.now() < end && NOIDMATH.S.phase != 'play' && !VAULT.open) await new Promise(r => setTimeout(r, 40)); const seen = SEEN.join(); NOIDMATH.flush(); NOIDMATH.flush(); await new Promise(r => setTimeout(r, 400)); NOIDMATH.screen('');
+    SEEN.length = 0; const end = performance.now() + 30000; while (performance.now() < end && NOIDMATH.S.phase != 'play' && !VAULT.open) await new Promise(r => setTimeout(r, 40)); const seen = SEEN.join(); NOIDMATH.flush(); NOIDMATH.flush(); await new Promise(r => setTimeout(r, 400)); NOIDMATH.screen('');
     return [sheet, NOIDMATH.save.coins - had, seen];
   }, L, x, g, tier, ops);
   const six = [['a', 1], ['m', 2], ['a', 1], ['m', 3], ['a', 1], ['m', 2]], open6 = [['/', 2], ['-', 1], ['/', 3], ['-', 1], ['/', 2], ['-', 1]];
@@ -244,11 +257,11 @@ await page.evaluate(() => { NOIDMATH.S.t = 90; }); await sleep(120); eq(await pa
 await key('ok'); await page.evaluate(() => { NOIDMATH.S.t = 60; }); await sleep(120);
 eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#noteN').textContent, document.body.classList.contains('picking'), document.querySelector('#stack').classList.contains('set')]), [2, 8, '2', false, true], 'the guess is on the note and stops the stack where it was');
 await tapSeg('/', 2); await sleep(50); await tapSeg('-', 2); await sleep(50); await tapSeg('-', 1);
-await sleep(2000);
+await page.waitForFunction(() => /ok|bad/.test(document.querySelector('#note').className), { timeout: 9000, polling: 30 });
 eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('ok'), NOIDMATH.save.caps[3], NOIDMATH.save.coins, document.querySelector('#bagn').textContent]), [true, 1, 8, '0'], 'a right guess: the note is ticked, the coins are the stack on the sheet, whatever the capsule, and the coins are still on their way');
-await sleep(1800); await shot('math-12-capsule-climbs');
+await page.waitForFunction(() => document.querySelector('#fx .cap:not(.sealed)'), { timeout: 12000, polling: 30 }); await shot('math-12-capsule-climbs');
 ok(await page.evaluate(() => !!document.querySelector('#fx .cap')), 'the capsule is on the table');
-await sleep(2600); await shot('math-13-capsule-opens');
+await page.waitForFunction(() => document.querySelector('#fx .cap.open'), { timeout: 12000, polling: 30 }); await shot('math-13-capsule-opens');
 eq(await page.evaluate(() => document.querySelector('.sum').textContent), '+8', 'the coins are written under it');
 await page.waitForFunction(() => VAULT.open && VAULT.baked == 8, { timeout: 9000 }); await shot('math-14-vault');
 await page.waitForFunction(() => !VAULT.open && NOIDMATH.S.phase == 'play', { timeout: 6000 }); await sleep(350);
@@ -295,9 +308,9 @@ eq(await page.evaluate(() => {
 }), [], 'a finger hits every number');
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
 await page.evaluate(() => { NOIDMATH.set([['a', 3]], 2); NOIDMATH.guess(9); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); });
-await sleep(2000);
+await page.waitForFunction(() => /ok|bad/.test(document.querySelector('#note').className), { timeout: 12000, polling: 30 });
 eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b), NOIDMATH.save.coins]), [true, 1, 8], 'a wrong guess: crossed out, no capsule, nothing taken and nothing paid');
-await sleep(1500);
+await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 12000, polling: 30 });
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'and the next bomb comes at once');
 await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
 await page.keyboard.press('='); await page.keyboard.press('1'); await page.keyboard.press('-'); await page.keyboard.press('7');
@@ -322,7 +335,7 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
 await page.evaluate(() => { NOIDMATH.level(5.3); NOIDMATH.set([['a', 3], ['m', 2], ['a', -4]], 4); });
 await page.evaluate(() => { FX.q = 1; NOIDMATH.op('+', 4); }); await sleep(330);
 ok(await page.evaluate(() => FX.ok && FX.load > 20), 'a layer breaks into shards and sparks');
-eq(await page.evaluate(() => { const c = FX.snap(), p = document.querySelector('#sheet').getBoundingClientRect(), k = c.width / innerWidth, d = c.getContext('2d').getImageData((p.left + 10) * k | 0, (p.top + p.height * .5) * k | 0, 4, 12).data; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 2] > 200) return true; return [...d.slice(0, 3)]; }), true, 'the paper is on the copy');
+eq(await page.evaluate(() => { const c = FX.snap(), p = document.querySelector('#sheet').getBoundingClientRect(), k = c.width / innerWidth, d = c.getContext('2d').getImageData((p.left + 10) * k | 0, (p.top + p.height * .72) * k | 0, 4, 12).data; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 2] > 200) return true; return [...d.slice(0, 3)]; }), true, 'the paper is on the copy');
 await page.evaluate(() => { NOIDMATH.S.paused = true; }); await sleep(2600);
 eq(await page.evaluate(() => [FX.load, document.querySelector('#app').style.transform]), [0, ''], 'and nothing is left of it after a while');
 await page.evaluate(() => { NOIDMATH.S.paused = false; });
