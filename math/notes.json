@@ -1,4 +1,7 @@
 [
+  { "v": "1.14", "date": "2026-12-27",
+    "en": ["An update no longer loses progress: a tab left open from before cannot write its old state over the new one", "A digit of the guess you have begun to type survives an update too"],
+    "ru": ["Обновление больше не сбивает прогресс: забытая старая вкладка не может записать своё старое состояние поверх нового", "Начатая догадка тоже переживает обновление"] },
   { "v": "1.13", "date": "2026-12-27",
     "en": ["Day and night: by default the game goes with the phone, and on the pause screen you can choose for yourself"],
     "ru": ["День и ночь: по умолчанию игра следует за телефоном, а на паузе можно выбрать самому"] },

@@ -16,23 +16,67 @@
   const keyOf = id => id ? KEY + '_' + id : KEY, PLAYER = /^(ru|uk|be)/.test(navigator.language || '') ? 'Игрок ' : 'Player ';
   // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; lost: blasts
   // in a row; caps: capsules opened, by tier; rd: the rounds, see step() in model.js (p of the round in play is in s)
+  // rev: how many times it was written. Every write goes to two places, and what is read is the two together, see blend()
+  const spare = id => KEY + '_spare_' + id;
   function open(id) {
-    const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0 }, read(keyOf(id))), had = Array.isArray(o.rd) ? o.rd : null;
+    const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0, rev: 0 }, blend(read(keyOf(id)), read(spare(id)))), had = Array.isArray(o.rd) ? o.rd : null;
     if (!Array.isArray(o.caps) || o.caps.length != 9) o.caps = Array(9).fill(0);
     o.s = clamp(+o.s || 0, 0, M.MAXL + .99);
     o.rd = M.LEVELS.map((_, k) => Object.assign({ p: 0, sum: 0, n: 0, best: !had && k < Math.floor(o.s) ? 1 : 0 }, had && had[k]));      // from before the map: what lies below is passed
     return o;
   }
+  // The same save can be open in several tabs, and a tab left behind knows only what there was when it was opened. So a
+  // save is never written over one that has gone further: the two are joined. What is earned (bombs, coins, capsules,
+  // stars) never goes down; the rest is taken from the one with more bombs opened, then from the one written more times.
+  // Versions before 1.14 write without looking: the spare copy, which they do not know, is what their write is joined to.
+  const ahead = (a, b) => (a.n || 0) - (b.n || 0) || (a.rev || 0) - (b.rev || 0);
+  function blend(a, b) {
+    if (!a || !b) return a || b || null;
+    const [hi, lo] = ahead(a, b) >= 0 ? [a, b] : [b, a], o = Object.assign({}, lo, hi), most = (x, y) => Math.max(+x || 0, +y || 0);
+    o.coins = most(a.coins, b.coins); o.rev = most(a.rev, b.rev);
+    if (Array.isArray(a.caps) && Array.isArray(b.caps)) o.caps = hi.caps.map((v, i) => most(v, lo.caps[i]));
+    if (Array.isArray(a.rd) && Array.isArray(b.rd)) o.rd = hi.rd.map((q, i) => Object.assign({}, q, { best: most(q.best, lo.rd[i] && lo.rd[i].best) }));
+    return o;
+  }
   let all = read(KEY + '_saves');
   if (!all || !Array.isArray(all.list) || !all.list.length) all = { cur: 0, mute: (read(KEY) || {}).mute || 0, list: [{ id: 0, name: PLAYER + 1 }] };
   if (!all.list.some(a => a.id == all.cur)) all.cur = all.list[0].id;
-  const save = open(all.cur);
+  try {      // a save that a tab left behind has dropped from the list is put back into it
+    for (let i = 0; i < localStorage.length; i++) {
+      const m = /^noid_math_(\d+)$/.exec(localStorage.key(i)), id = m && +m[1], o = m && read(m[0]);
+      if (o && o.n > 0 && !all.list.some(a => a.id == id)) { all.list.push({ id, name: o.name || PLAYER + (id + 1) }); write(KEY + '_saves', all); }
+    }
+  } catch (e) { }
+  const raw = () => { try { return localStorage.getItem(keyOf(all.cur)); } catch (e) { return null; } };
+  const save = open(all.cur); let seen = raw(), behind = false;
   const keepAll = () => write(KEY + '_saves', all);
+  // the list as it is now: another tab may have added, renamed or deleted a player
+  function listNow() { const o = read(KEY + '_saves'); if (o && Array.isArray(o.list) && o.list.length) { all.list = o.list; all.mute = o.mute; } return all.list.some(a => a.id == all.cur); }
+  // joins what another tab has written since; true when that tab has gone further, so the bomb on this table is an old one
+  function look() {
+    const now = raw(); if (now == seen) return behind;
+    seen = now; const o = now && read(keyOf(all.cur)); if (!o) return behind;
+    if (ahead(o, save) > 0) behind = true;
+    Object.assign(save, blend(save, o)); return behind;
+  }
   const round = () => Math.floor(save.s);
-  const keep = () => { save.rd[round()].p = save.s % 1; if (S.phase == 'play' && S.task) save.run = runOf(); write(keyOf(all.cur), save); };
+  const keep = () => {
+    if (look()) setTimeout(catchUp, 0);
+    else { save.rd[round()].p = save.s % 1; if (S.phase == 'play' && S.task) save.run = runOf(); }
+    if (!listNow()) return;      // this player was deleted in another tab
+    save.rev++; save.name = nameOf(all.cur); write(spare(all.cur), save); write(keyOf(all.cur), save); seen = raw();
+  };
+  // a tab that comes back takes over whatever was played elsewhere meanwhile
+  function catchUp(rest) {      // rest: the other tab is the one being played, this one waits
+    if (!listNow()) { useSave(all.list[0].id); return pause(true, 'saves'); }
+    if (!look()) return;
+    behind = false; const at = S.screen, on = S.paused;
+    S.passed = null; optShow(); if (!resume()) deal(true);
+    hud(); if (on || rest) pause(true, at || 'veil');
+  }
   // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, full: S.full, pot: S.pot, bet: S.bet, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, full: S.full, pot: S.pot, bet: S.bet, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
     const r = save.run;
@@ -43,6 +87,7 @@
       for (const op of r.ops) { hist.push({ html: eqHtml(st.layers, st.rhs, true), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
       if (!st.layers.length || !Number.isInteger(st.rhs)) return false;
       deal(true, { task, more: { layers: st.layers, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, t: r.t, T: r.T, full: r.full, pot: r.pot } });
+      if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
       return true;
     } catch (e) { return false; }
   }
@@ -816,10 +861,11 @@
     $('#more').style.display = all.list.length < MANY ? '' : 'none';
   }
   const BIN = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>', GRID = '<svg class="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
+  const wipe = id => { try { localStorage.removeItem(keyOf(id)); localStorage.removeItem(spare(id)); } catch (e) { } };
   // another player sits down: everything on the table is theirs from here
   function useSave(id) {
-    keepRun(); all.cur = id; keepAll();
-    const o = open(id); for (const k in save) delete save[k]; Object.assign(save, o);
+    keepRun(); listNow(); all.cur = id; keepAll();
+    const o = open(id); seen = raw(); behind = false; for (const k in save) delete save[k]; Object.assign(save, o);
     S.passed = null; optShow(); if (!resume()) deal(true);
   }
   $('#list').addEventListener('click', e => {
@@ -829,9 +875,9 @@
     if (d == 'pen') return nameShow(id);
     if (d == 'ask') asked = id;
     if (d == 'kill') {
-      if (id == all.cur) useSave(all.list.find(a => a.id != id).id);
+      listNow(); if (id == all.cur) useSave(all.list.find(a => a.id != id).id);
       all.list = all.list.filter(a => a.id != id); keepAll();
-      try { localStorage.removeItem(keyOf(id)); } catch (e) { }
+      wipe(id);
     }
     savesShow();
   });
@@ -857,8 +903,9 @@
     if (id == null) return;
     if (!name) { const f = $('#namer'); f.classList.remove('no'); void f.offsetWidth; f.classList.add('no'); return SND.no(); }
     nameShow(null); SND.merge();
-    if (id < 0) { const a = { id: nextId(), name }; all.list.push(a); useSave(a.id); keep(); return pause(true, 'map'); }
-    all.list.find(a => a.id == id).name = name; keepAll(); savesShow();
+    listNow();
+    if (id < 0) { const a = { id: nextId(), name }; wipe(a.id); all.list.push(a); keepAll(); useSave(a.id); keep(); return pause(true, 'map'); }
+    const who = all.list.find(a => a.id == id); if (who) who.name = name; keepAll(); savesShow();
   });
   $('#nbye').addEventListener('click', () => nameShow(null));
   // ---- a newer version ----
@@ -885,9 +932,11 @@
   for (const b of document.querySelectorAll('#mode button')) b.addEventListener('pointerdown', e => { e.stopPropagation(); wake(); SND.key(); THEME.set(b.dataset.mode); modeShow(); });
   addEventListener('theme', paintWood);
   modeShow();
-  $('#snd').addEventListener('click', () => { all.mute = all.mute ? 0 : 1; keepAll(); hud(); wake(); });
+  $('#snd').addEventListener('click', () => { listNow(); all.mute = all.mute ? 0 : 1; keepAll(); hud(); wake(); });
   addEventListener('pagehide', keepRun);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) keepRun(); if (document.hidden && S.started && !S.paused) pause(true); });
+  addEventListener('pageshow', e => { if (e.persisted) catchUp(); }); addEventListener('focus', () => catchUp());
+  addEventListener('storage', e => { if (!document.hasFocus() && (e.key == keyOf(all.cur) || e.key == KEY + '_saves')) catchUp(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keepRun(); else catchUp(); if (document.hidden && S.started && !S.paused) pause(true); });
   const field = e => !!e.target.closest && !!e.target.closest('input,.scroll');      // the name field and a list that scrolls keep their own touches
   addEventListener('contextmenu', e => { if (!field(e)) e.preventDefault(); });
   // The page never zooms or scrolls. iOS Safari ignores user-scalable=no, and a quick double tap on the joystick would
