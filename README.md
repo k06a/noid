@@ -132,6 +132,7 @@ new number flies into place. When the bomb stands alone, the number on the right
   (2, 3, 5, 7, 11, 13). Tap a number, or drag from the hub and let go. It grows with the level.
 - Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
   the pause between the keys decides, and it is tuned to the hands at the keys.
+- Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
 - Eleven levels, from `x + 2 = 5` to six layers. A clean fast answer raises the level, a blast lowers it and the same
   task is then opened move by move as a worked answer.
 
