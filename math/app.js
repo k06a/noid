@@ -209,16 +209,44 @@
     + `<rect x="38" y="16" width="24" height="14" rx="3" fill="#8f1626"/><rect x="11" y="27" width="78" height="80" rx="12" fill="#e2293f" stroke="#8f1626" stroke-width="4"/><path d="M13 48H87M13 86H87" stroke="#8f1626" stroke-width="4"/><path d="M21 37H45" stroke="#ff9aa6" stroke-width="6" stroke-linecap="round"/><path d="M50 54l4.200 8.700 9.600 1.200-7 6.600 1.800 9.500-8.600-4.700-8.600 4.700 1.800-9.500-7-6.600 9.600-1.200z" fill="#ffe27a"/></svg></span>`;
   // some bombs together, 3·x. They can be tapped: x is what the tap does, see the moves with bombs in model.js
   const term = (n, x, mini, y) => `<span class="term${mini || x == null ? '' : ' tap'}"${mini || x == null ? '' : ` data-x="${x}"`}>${n == 1 ? '' : `<b>${n}</b><i>·</i>`}${bomb(mini, y)}</span>`;
+  // ---- how much it is ----
+  // Under a number stands as much as it says, in dots: every ten is a frame of ten, and past
+  // twenty the frames fold into bars. What is taken away is hollow. A product is a pile: as many cards as it
+  // says, one behind the other. All this is for the rounds where numbers are still learned: it fades out with large numbers and in the
+  // high rounds, and it can be switched off on the pause screen.
+  const amounts = () => !save.plain && S.layers.length < 5 && (S.cfg.level < 7 || S.cfg.kinds == 'bunch' || S.cfg.kinds == 'both');
+  const DOT = .021;      // how large a dot is: letter heights for a unit of the drawing
+  function dots(n, mini) {
+    const a = Math.abs(n); if (mini || !a || a > 50 || !amounts()) return '';
+    const tens = Math.floor(a / 10), rest = a % 10, bar = tens > 2 || tens == 2 && rest, c = n < 0 ? ' class="less"' : ''; let x = 0, h = '';
+    const dot = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="3.6"/>`;
+    for (let t = 0; t < tens; t++) {
+      if (bar) { h += `<rect class="ten" x="${x + 1}" y="1" width="8" height="24" rx="4"/>`; x += 11; }
+      else { h += `<rect class="fr" x="${x + 1}" y="1" width="52" height="24" rx="5"/>`; for (let i = 0; i < 10; i++) h += dot(x + 7 + i % 5 * 10, i < 5 ? 8 : 18); x += 56; }
+    }
+    for (let i = 0; i < rest; i++) h += dot(x + 6 + i % 5 * 10, rest < 6 ? 13 : i < 5 ? 8 : 18);
+    x += rest ? Math.min(5, rest) * 10 + 2 : 0;
+    return `<svg class="dots" viewBox="0 0 ${x} 26" style="width:${(x * DOT).toFixed(2)}em"><g${c}>${h}</g></svg>`;
+  }
+  // and the room they need
+  const room = (n, mini) => { const m = /width:([\d.]+)em/.exec(dots(n, mini)); return m ? ` style="min-width:${m[1]}em"` : ''; };
+  // the thing that is multiplied, with its copies peeking out from behind it
+  function pile(n, h, mini) {
+    if (mini || !amounts() || n > 24) return h;
+    const s = Math.min(.12, .5 / (n - 1)); let b = '';
+    for (let i = n - 1; i > 0; i--) b += `<i class="pc" style="transform:translate(${(i * s).toFixed(3)}em,${(-i * s * .55).toFixed(3)}em)"></i>`;
+    return `<span class="pile" style="margin-right:${((n - 1) * s).toFixed(2)}em">${b}<span class="pf">${h}</span></span>`;
+  }
   function lhsHtml(L, mini, y) {      // y: the bomb of this side is the second one
     let h = bomb(mini, y); const over = i => i && 'aby'.includes(L[i - 1].k);      // a product over a sum needs brackets
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
       if (l.k == 'b') return h = `<span class="sh b${t}">${l.v.map((c, j) => (j || c < 0 ? `<i>${c < 0 ? '−' : '+'}</i>` : '') + term(Math.abs(c), 0, mini)).join('')}</span>`;
       if (l.k == 'y') return h = `<span class="sh y${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i>${term(Math.abs(l.v), null, mini, 1)}</span></span>`;
-      if (l.k == 'a' && l.v > 0 && i && L[i - 1].k == 'n') h = `<span class="sh a${t}"><span class="chip"><b>${l.v}</b></span>${h}</span>`;      // 5 − x
-      else if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b></span></span>`;
+      if (l.k == 'a' && l.v > 0 && i && L[i - 1].k == 'n') h = `<span class="sh a${t}"><span class="chip"${room(l.v, mini)}><b>${l.v}</b>${dots(l.v, mini)}</span>${h}</span>`;      // 5 − x
+      else if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"${room(l.v, mini)}><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b>${dots(l.v, mini)}</span></span>`;
       else if (l.k == 'n') h = `<span class="sh n${t}"><span class="chip"><b>−</b></span>${over(i) ? `<span class="par">${h}</span>` : h}</span>`;
-      else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${over(i) ? `<span class="par">${h}</span>` : h}</span>`;
+      else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${pile(l.v, over(i) ? `<span class="par">${h}</span>` : h, mini)}</span>`;
       else if (save.frac) h = `<span class="sh d${t}"><span class="num">${h}</span><span class="bar"></span><span class="chip"><b>${l.v}</b></span></span>`;
       else h = `<span class="sh d row${t}">${over(i) ? `<span class="par">${h}</span>` : h}<span class="chip"><i>÷</i><b>${l.v}</b></span></span>`;
     });
@@ -227,7 +255,7 @@
   const colOf = op => op.k == 'y' ? 'var(--box)' : op.k == 'x' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
   const BRACE = '<svg class="brace" viewBox="0 0 12 100" preserveAspectRatio="none"><path d="M11 1C5 1 7 12 7 30 7 44 6 49 1 50 6 51 7 56 7 70 7 88 5 99 11 99" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
   // y: this is the second equation of a system
-  const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs">${rx ? n ? Math.abs(n) : '' : fmt(n)}</span>`;
+  const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs"${room(n, mini || y)}>${rx ? n ? Math.abs(n) : '' : fmt(n)}${dots(n, mini || y)}</span>`;
   const sysHtml = (s, n, mini) => eqHtml(s.layers, n, mini, s.rx, 1);
   // a system is two lines, the second bomb above: it is found first. The line the dial works on is lit
   const allHtml = (t, mini) => { const one = eqHtml(t.layers, mini ? t.rhs : S.shown, mini, t.rx); return t.sys ? `<span class="lines">${BRACE}<span class="ln${M.ready(t.sys) ? ' ready' : ''}" data-l="1">${sysHtml(t.sys, mini ? t.sys.rhs : t.sys.shown, mini)}</span><span class="ln" data-l="0">${one}</span></span>` : one; };
@@ -438,8 +466,25 @@
   // the same sum in the line itself, when the right side is a number alone: 10, then 10 ÷2, then 10 ÷2 = 5
   function runIn(at, col, label, value) {
     const el = document.createElement('span'); el.className = 'run'; el.style.setProperty('--c', col);
-    el.innerHTML = `<u>${label}</u><span class="res"><i>=</i><b>${value}</b></span>`; at.appendChild(el); fit(true);
+    el.innerHTML = `<u>${label}</u><span class="res"><i>=</i><b>${value}</b></span>`; at.appendChild(el); at.querySelector('.rhs').style.minWidth = 0; fit(true);
     return el;
+  }
+  // what the move does to the quantity at the right: ÷3 lays it out in three equal rows and two of them leave, ×3 brings
+  // two more like it, + and − bring dots or take them
+  function lay(at, op, was, now) {
+    const old = at.querySelector('.rhs .dots'), top = Math.max(was, now); if (!old || op.k == 'n' || was <= 0 || now <= 0 || top > 48) return;
+    const rows = op.k == 'a' ? 0 : op.v, per = rows ? top / rows : 10, keepN = Math.min(was, now); if (per > 24) return;
+    const el = document.createElement('div'), b = old.getBoundingClientRect(), d = Math.min(9, (innerWidth * .42) / per); el.className = 'arr'; el.style.setProperty('--c', colOf(op)); el.style.width = per * d + 'px';
+    for (let i = 0; i < top; i++) el.innerHTML += `<i class="${i < keepN ? '' : now > was ? 'come' : 'go'}" style="width:${d - 2}px;height:${d - 2}px;animation-delay:${rows ? Math.floor(i / per) * 60 : 0}ms"></i>`;
+    fx.appendChild(el); el.style.left = clamp(b.right - per * d, 8, innerWidth - per * d - 10) + 'px'; el.style.top = b.top + 'px'; old.style.visibility = 'hidden';
+    later(700, () => el.remove());
+  }
+  // the cards of a pile that a division takes away
+  function thin(cards) {
+    for (const [i, r] of cards.entries()) {
+      const el = document.createElement('i'); el.className = 'pc gone'; Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); fx.appendChild(el);
+      el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${60 + i * 26}px,${-50 - i * 14}px) rotate(${8 + i * 5}deg)`, opacity: 0 }], { duration: 420, delay: i * 40, easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'both' }).onfinish = () => el.remove();
+    }
   }
   const clearFx = () => { for (const t of fxTimers) clearTimeout(t); fxTimers = []; for (const el of [...fx.children]) if (el.id != 'flash') el.remove(); };
 
@@ -486,6 +531,7 @@
     if (!auto) keepRun();
     const from = seg ? mid(seg) : mid(dial), putIn = op.k == 'y', main = putIn ? eq.querySelector('.ln[data-l="0"]') : at, topChip = putIn ? main.querySelector('.box') : at.querySelector('.sh.top>.chip') || at.querySelector('.bomb'), num = main.querySelector('.rhs');
     const lt = mid(topChip), topBox = (main.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), own = op.k == 'x' || putIn, label = told || opHtml(op);      // own: a move with bombs, the number stays as it is
+    const cards = op.k == 'd' && r.fx != 'wrap' ? [...at.querySelectorAll('.pile')].slice(0, 1).flatMap(p => [...p.querySelectorAll(':scope>.pc')]).map(c => c.getBoundingClientRect()) : [];
     let calc = null, run = null;
     play([
       [0, fast => {
@@ -511,7 +557,8 @@
           FX.glow(lt, hue, 52 + k * 34, .3); FX.shock(lt[0], lt[1], .75 + k * .5, 640, hue); FX.kick(4 + k * 6); FX.punch(lt, .015 + k * .025);
         }
         if (own) return;
-        const now = li ? r.sys : r; if (now.rx) calc = card(at, col, label, fmt(now.rhs)); else run = runIn(at, col, label, fmt(now.rhs));
+        const now = li ? r.sys : r; if (cards.length) { const n = cards.length + 1; thin(cards.slice(0, n - n / op.v)); }
+        if (now.rx) calc = card(at, col, label, fmt(now.rhs)); else { run = runIn(at, col, label, fmt(now.rhs)); lay(at, op, r.was, now.rhs); }
       }],
       [own ? 0 : 200, fast => { if (!fast && run) { run.classList.add('done'); SND.key(); } }],      // "= 5" is written after it
       [own ? 200 : 330, fast => {      // "= 13" flies into the number and takes its place
@@ -1030,9 +1077,9 @@
   $('#bag').addEventListener('click', () => pause(true, 'vault'));      // the game waits while the player looks at the coins
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
   // the one setting, on the pause screen: division in the line (x ÷ 2) or as a fraction bar
-  const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', +b.dataset.frac == (save.frac ? 1 : 0)); };
+  const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', b.dataset.dots ? !save.plain : +b.dataset.frac == (save.frac ? 1 : 0)); };
   for (const b of document.querySelectorAll('#opt button')) b.addEventListener('pointerdown', e => {
-    e.stopPropagation(); save.frac = +b.dataset.frac; keep(); optShow(); $('#hist').dataset.n = -1;
+    e.stopPropagation(); if (b.dataset.dots) save.plain = save.plain ? 0 : 1; else save.frac = +b.dataset.frac; keep(); optShow(); $('#hist').dataset.n = -1;
     for (const h of S.hist) h.html = '';      // lines written the other way are dropped, the next ones follow the new way
     S.hist = []; render();
   });

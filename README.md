@@ -173,6 +173,8 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Every number may take several moves (`13` is 8 + 4 + 1, `12` is 2·2·3), up to `acts` of the round. How many, how large the
   numbers are and how many layers there are is set by the player's heat (`save.heat`): it climbs a ladder of rungs, one
   knob each, and moves after every bomb by how that bomb went (`ladder`, `knobs`, `feel`, `heatOf` in `model.js`).
+- Under a number stands its quantity in dots, tens in frames (`dots`), a multiplier is a pile of cards (`pile`), and a move
+  shows what it does to the dots at the right (`lay`). Rounds 1 to 7, 12 and 13, numbers up to 50; a switch on the pause screen.
 - Rounds 14 and 15 are systems of two equations with two bombs, `S.sys` being the second one (`🟥 + 3 = 8`, `2·💣 + 🟥 = 11`).
   The dial works on the lit line, a tap on the other line lights it. When a line says what the red bomb is, a tap puts
   that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black bomb.

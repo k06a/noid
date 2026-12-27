@@ -1,4 +1,7 @@
 [
+  { "v": "1.22", "date": "2026-12-28",
+    "en": ["Under every number there is as much as it says: dots, every ten in a frame of its own", "A multiplier is a pile of cards, and ÷3 lays the dots out in three rows and takes two away", "It is there in the first seven rounds and can be switched off on the pause screen"],
+    "ru": ["Под числом нарисовано, сколько это: точки, каждый десяток в своей рамке", "Множитель это стопка карточек, а ÷3 раскладывает точки на три ряда и два уносит", "Точки есть в первых семи раундах, выключаются на экране паузы"] },
   { "v": "1.21", "date": "2026-12-28",
     "en": ["Numbers made of several parts: 13 is 8 + 4 + 1, 12 is 2 × 2 × 3, from one move to four for a layer", "The game follows you after every bomb: quick answers and early right guesses make the next one harder, a stumble makes it easier", "When everything flies, a round is shorter"],
     "ru": ["Составные числа: 13 это 8 + 4 + 1, 12 это 2 × 2 × 3, от одного действия до четырёх на слой", "Игра подстраивается после каждой бомбы: быстрый ответ и ранняя верная догадка делают следующую сложнее, запинка делает её легче", "Когда всё получается с лёту, раунд короче"] },

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.21">
+<meta name="version" content="1.22">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -213,6 +213,21 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #hist .sh{border-color:transparent;background:none;padding:0 .1em}
 .sh.born{animation:born .32s}
 .sh.nudge>.chip{animation:nudge .9s ease-in-out infinite}
+.chip,.rhs{position:relative}
+.chip{justify-content:center}
+.dots{position:absolute;left:50%;top:calc(100% + .07em);height:auto;transform:translateX(-50%);overflow:visible;pointer-events:none}
+.dots circle,.dots .ten{fill:currentColor}
+.dots .fr{fill:none;stroke:currentColor;stroke-width:1.6;opacity:.55}
+.dots .less circle,.dots .less .ten{fill:none;stroke:currentColor;stroke-width:2}
+.pile{position:relative;display:inline-flex}
+.pf{position:relative;display:inline-flex;align-items:center;padding:.04em .1em;border-radius:.34em;background:var(--card);border:.045em solid var(--m-top)}
+.pc{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:.34em;background:var(--card);border:.045em solid var(--m-top)}
+.pc.gone{position:fixed;border:2px solid var(--m-top);border-radius:12px}
+.arr{position:fixed;display:flex;flex-wrap:wrap}
+.arr i{margin:1px;border-radius:50%;background:var(--ink)}
+.arr .come{background:var(--c);animation:born .25s both}
+.arr .go{background:var(--c);animation:leave .5s .12s both}
+@keyframes leave{40%{transform:none;opacity:1}to{transform:translate(26px,8px);opacity:0}}
 .chip{display:inline-flex;align-items:center;gap:.12em}
 .chip i{font-style:normal}
 .sh.a>.chip{color:var(--a-ink)}
@@ -416,6 +431,8 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #opt em{font-style:normal;color:var(--m-ink)}
 #opt i{display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--dot)}
 #opt .fr{display:inline-flex;flex-direction:column;align-items:center;gap:.14em}
+#opt .five{display:flex;gap:2px}#opt .five i{width:9px;height:9px}
+#opt button{width:min(112px,28vw)!important}
 #opt .fr u{display:block;width:1.3em;height:.12em;border-radius:1em;background:var(--m-ink)}
 
 @keyframes flick{50%{transform:scale(.72) rotate(40deg);opacity:.8}}
@@ -555,7 +572,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 <div id="veil"><svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg>
   <button id="who" class="who" aria-label="saves"></button>
   <div id="mode"><button data-mode="day" aria-label="day"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.500v2.500M12 19v2.500M2.5 12H5M19 12h2.500M5.3 5.300l1.8 1.800M16.9 16.900l1.8 1.800M18.7 5.300l-1.8 1.800M7.1 16.900l-1.8 1.8"/></svg></button><button data-mode="auto" aria-label="as the phone"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="half" d="M12 3.500a8.5 8.5 0 010 17z"/></svg></button><button data-mode="night" aria-label="night"><svg viewBox="0 0 24 24"><path d="M20 14.500A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.500z"/></svg></button></div>
-  <div id="opt"><button data-frac="0" aria-label="division in a line"><i></i><em>÷ 2</em></button><button data-frac="1" aria-label="division as a fraction"><span class="fr"><i></i><u></u><em>2</em></span></button></div>
+  <div id="opt"><button data-frac="0" aria-label="division in a line"><i></i><em>÷ 2</em></button><button data-frac="1" aria-label="division as a fraction"><span class="fr"><i></i><u></u><em>2</em></span></button><button data-dots="1" aria-label="quantity in dots"><span class="fr"><b>5</b><span class="five"><i></i><i></i><i></i><i></i><i></i></span></span></button></div>
 </div>
 <div id="vault"><canvas id="heap"></canvas><div id="vtop"><div id="vsum"><i class="coin"></i><b id="vn">0</b></div><div id="shelf"></div><div id="stat"></div></div></div>
 <div id="map" class="over"><header><button id="mwho" class="who" aria-label="saves"></button><div class="sum2"><i>★</i><b id="msum"></b></div></header><div id="rounds" class="scroll"></div></div>
