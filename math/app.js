@@ -113,10 +113,11 @@
   function paintWood() {
     const c = $('#wood'), dpr = Math.min(2, window.devicePixelRatio || 1), w = innerWidth, h = innerHeight, g = c.getContext('2d');
     c.width = w * dpr; c.height = h * dpr; g.scale(dpr, dpr);
+    const night = document.documentElement.dataset.theme == 'night', L0 = night ? 13 : 56, S0 = night ? 38 : 44, H0 = night ? 24 : 29;      // walnut in the dark, light oak by day
     let s = 20261227; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
     const ph = clamp(h / 7, 84, 128);
     for (let y = -ph * rnd() * .6; y < h; y += ph) {
-      g.fillStyle = `hsl(${25 + rnd() * 6},${46 + rnd() * 10}%,${35 + rnd() * 9}%)`; g.fillRect(0, y, w, ph + 1);
+      g.fillStyle = `hsl(${H0 + rnd() * 6},${S0 + rnd() * 10}%,${L0 + rnd() * (night ? 5 : 9)}%)`; g.fillRect(0, y, w, ph + 1);
       for (let k = 0; k < 44; k++) {      // the grain: long lazy waves, most of them dark, a few light
         const gy = y + rnd() * ph, amp = 1 + rnd() * 3, wl = 140 + rnd() * 300, p0 = rnd() * 6.28;
         g.strokeStyle = rnd() < .72 ? `rgba(58,28,8,${.05 + rnd() * .11})` : `rgba(255,222,170,${.04 + rnd() * .07})`;
@@ -129,12 +130,12 @@
         for (let r = kr * 2.4; r > 1; r -= 2.2) { g.strokeStyle = `rgba(52,24,6,${.1 + (1 - r / (kr * 2.4)) * .3})`; g.lineWidth = 1.1; g.beginPath(); g.ellipse(kx, ky, r * 1.9, r, 0, 0, 6.29); g.stroke(); }
         g.fillStyle = 'rgba(40,18,4,.6)'; g.beginPath(); g.ellipse(kx, ky, kr * .8, kr * .45, 0, 0, 6.29); g.fill();
       }
-      g.fillStyle = 'rgba(28,12,2,.5)'; g.fillRect(rnd() * w, y, 1.5, ph);                                         // where two boards meet end to end
-      g.fillStyle = 'rgba(24,10,2,.6)'; g.fillRect(0, y + ph - 2, w, 2);                                           // the seam below
-      g.fillStyle = 'rgba(255,226,180,.13)'; g.fillRect(0, y, w, 1);                                               // and its lit edge
+      g.fillStyle = night ? 'rgba(6,2,0,.6)' : 'rgba(70,38,12,.5)'; g.fillRect(rnd() * w, y, 1.5, ph);                                         // where two boards meet end to end
+      g.fillStyle = night ? 'rgba(5,2,0,.7)' : 'rgba(70,38,12,.6)'; g.fillRect(0, y + ph - 2, w, 2);                                           // the seam below
+      g.fillStyle = `rgba(255,226,180,${night ? .06 : .3})`; g.fillRect(0, y, w, 1);                                               // and its lit edge
     }
     const L = g.createRadialGradient(w / 2, h * .32, 0, w / 2, h * .42, Math.hypot(w, h) * .62);      // a lamp over the sheet
-    L.addColorStop(0, 'rgba(255,220,160,.26)'); L.addColorStop(.42, 'rgba(255,200,130,0)'); L.addColorStop(1, 'rgba(18,7,0,.62)');
+    L.addColorStop(0, `rgba(255,${night ? '190,110,.13' : '240,205,.3'})`); L.addColorStop(.42, 'rgba(255,200,130,0)'); L.addColorStop(1, night ? 'rgba(4,2,0,.7)' : 'rgba(80,42,10,.34)');
     g.fillStyle = L; g.fillRect(0, 0, w, h);
   }
 
@@ -405,7 +406,7 @@
         if (fast || !calc) return;
         const b = calc.querySelector('b'), p = mid(b), q = mid(eq.querySelector('.rhs'));
         b.animate([{ transform: 'none' }, { transform: `translate(${q[0] - p[0]}px,${q[1] - p[1]}px) scale(1.5)` }], { duration: 190, easing: 'ease-in', fill: 'forwards' });
-        calc.animate([{ background: '#fff', boxShadow: '0 3px 10px rgba(20,8,0,.35)' }, { background: 'rgba(255,255,255,0)', boxShadow: '0 0 0 rgba(0,0,0,0)' }], { duration: 190, fill: 'forwards' });
+        calc.animate([{ background: getComputedStyle(calc).backgroundColor, boxShadow: '0 3px 10px rgba(20,8,0,.35)' }, { background: 'rgba(255,255,255,0)', boxShadow: '0 0 0 rgba(0,0,0,0)' }], { duration: 190, fill: 'forwards' });
         for (const el of calc.querySelectorAll('u,span')) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
       }],
       [190, fast => {
@@ -879,6 +880,11 @@
     S.hist = []; render();
   });
   optShow();
+  // day, as the phone, night: for the whole device, see THEME at the top of index.html
+  const modeShow = () => { for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.mode == THEME.mode); };
+  for (const b of document.querySelectorAll('#mode button')) b.addEventListener('pointerdown', e => { e.stopPropagation(); wake(); SND.key(); THEME.set(b.dataset.mode); modeShow(); });
+  addEventListener('theme', paintWood);
+  modeShow();
   $('#snd').addEventListener('click', () => { all.mute = all.mute ? 0 : 1; keepAll(); hud(); wake(); });
   addEventListener('pagehide', keepRun);
   document.addEventListener('visibilitychange', () => { if (document.hidden) keepRun(); if (document.hidden && S.started && !S.paused) pause(true); });

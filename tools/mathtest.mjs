@@ -415,6 +415,31 @@ await shot('math-10-landscape');
   eq(await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('noid_math_1')); return [Math.floor(o.s), o.n]; }), [2, 1], 'the second one kept their own');
   await tapAt('#mwho'); await sleep(100); await tapAt('.sv[data-id="1"] [data-do=ask]'); await sleep(60); await tapAt('[data-do=no]'); await sleep(60); eq(await page.evaluate(() => document.querySelectorAll('.sv').length), 2, 'deleting asks first');
   await tapAt('.sv[data-id="1"] [data-do=ask]'); await sleep(60); await tapAt('[data-do=kill]'); await sleep(80); eq([await page.evaluate(() => document.querySelectorAll('.sv').length), await store('noid_math_1')], [1, null], 'the second tap deletes');
+}), part(async ({ page, sleep, shot, tapAt }) => {
+  // day and night: with the phone by default, live; by hand on the pause screen; everything legible in both
+  const now = () => page.evaluate(() => [THEME.mode, document.documentElement.dataset.theme]), phone = async v => { await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: v }]); await sleep(120); };
+  const wood = () => page.evaluate(() => { const c = document.querySelector('#wood'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4000) s += d[i]; return s / (d.length / 4000); });
+  await phone('light'); eq(await now(), ['auto', 'day'], 'a light phone: day'); const day = await wood();
+  // the weakest contrast among the letters on their own ground (3 is enough for large bold ones)
+  const weak = () => page.evaluate(() => {
+    const rgb = c => c.match(/[\d.]+/g).map(Number), lum = c => { const f = v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+    const ground = e => { let c = [0, 0, 0, 0], a = 0; for (; e && a < .99; e = e.parentElement) { const b = rgb(getComputedStyle(e).backgroundColor), k = (b[3] == null ? 1 : b[3]) * (1 - a); c = c.map((v, i) => v + (b[i] || 0) * k); a += k; } return c; };
+    let low = [99, ''];
+    for (const s of ['.sh.a>.chip', '.sh.m>.chip', '.sh.d>.chip', '.sh.n>.chip', '.rhs', '#bet>span', '#stack b', '#noteN', '#keys [data-k="1"]', '#mwho b', '#msum', '.rc .pe .rhs', '.sv b', '.sv small', '#nv', '#nlist', '#ver']) for (const e of [...document.querySelectorAll(s)].slice(0, 12)) {
+      const x = lum(rgb(getComputedStyle(e).color)), y = lum(ground(e)), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < low[0]) low = [+k.toFixed(2), s];
+    }
+    return low;
+  });
+  const fill = () => page.evaluate(() => { NOIDMATH.level(8.2); NOIDMATH.set([['n', -1], ['a', 14], ['m', 5], ['a', -15], ['d', 2]], 5); NOIDMATH.screen('saves'); NOIDMATH.screen('map'); NOIDMATH.screen(''); });
+  await fill(); const a = await weak(); ok(a[0] >= 4.5, 'by day the letters stand out: ' + a);
+  await phone('dark'); eq(await now(), ['auto', 'night'], 'the phone goes dark and the game with it, at once');
+  const b = await weak(); ok(b[0] >= 4.5, 'at night the letters stand out: ' + b); ok(await wood() < day * .4, 'the table is repainted'); await shot('math-16-night');
+  await tapAt('#pause'); await sleep(150); eq(await page.evaluate(() => document.querySelector('#mode .on').dataset.mode), 'auto', 'the pause screen shows what is chosen');
+  await tapAt('[data-mode=day]'); await sleep(80); eq([await now(), await page.evaluate(() => [NOIDMATH.S.paused, localStorage.getItem('noid_math_theme'), document.querySelector('meta[name=theme-color]').content])], [['day', 'day'], [true, 'day', '#b98a57']], 'day by hand on a dark phone; the pause stays');
+  await phone('light'); await tapAt('[data-mode=night]'); await sleep(80); eq(await now(), ['night', 'night'], 'night by hand on a light phone');
+  await page.setViewport({ width: 844, height: 340, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(200);
+  ok(await page.evaluate(() => [...document.querySelectorAll('#veil>*')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })), 'the pause screen fits a phone on its side');
+  await tapAt('[data-mode=auto]'); await sleep(80); eq(await now(), ['auto', 'day'], 'back to the phone');
 }), (async () => {
   // a visit after the update: the progress from before the saves is the first save, and two saves ask who plays
   const old = { s: 4.6, n: 30, mute: 1, frac: 1, pace: 6, coins: 512, caps: [3, 1, 0, 0, 0, 0, 0, 0, 0] };

@@ -1,4 +1,7 @@
 [
+  { "v": "1.13", "date": "2026-12-27",
+    "en": ["Day and night: by default the game goes with the phone, and on the pause screen you can choose for yourself"],
+    "ru": ["День и ночь: по умолчанию игра следует за телефоном, а на паузе можно выбрать самому"] },
   { "v": "1.12", "date": "2026-12-27",
     "en": ["The keys for the guess are always in sight: nothing to open or close", "A guess that is typed counts by itself with your next move"],
     "ru": ["Клавиши для догадки всегда на виду: ничего не надо открывать и закрывать", "Набранная догадка засчитывается сама со следующим ходом"] },

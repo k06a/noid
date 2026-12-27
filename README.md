@@ -153,6 +153,8 @@ new number flies into place. When the bomb stands alone, the number on the right
   it waits for the end of the bomb in play. With every change raise `<meta name="version">` and add an entry on top of
   `notes.json` (Russian and English); the test checks that they agree.
 - A page that finds itself zoomed in Safari gets out by itself.
+- Day, night and automatic (the default: with the phone, live), chosen on the pause screen for the whole device. Every
+  colour that differs is a CSS variable at the top of the styles; the wood is painted for each.
 - The guess: a yellow note on the sheet says what the code is before the bomb is open. Its keys (ten digits, an eraser,
   a tick, a minus once numbers go below zero) are always in sight between the sheet and the dial. The tick writes the
   guess down, and so does the next move. At a real keyboard digits are moves, so `=` turns them to the note until
