@@ -500,7 +500,7 @@
   function win() {
     const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), at0 = round();
     const said = S.guess != null, right = said && S.guess == S.rhs;
-    const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = right ? M.prize(S.bet, tier) : 1;
+    const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = right ? S.bet : 0;      // exactly the stack that stood on the sheet when the guess was fixed, or nothing
     // a code worked out in the head, early, is mastery too: it moves the level a little by itself
     S.passed = progress(g.gain + (right ? .12 * S.ahead : 0), g.stars) ? at0 : null; save.n++; save.lost = 0;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
@@ -527,29 +527,25 @@
         FX.sparks(c, ['#48e06c', '#ffe27a', '#fff', '#8dffb0'], 130, 900); FX.shards(c, PARTY, 60, 760);
         $('#stars').innerHTML = [0, 1, 2].map(i => `<b class="${i < g.stars ? '' : 'no'}" style="animation-delay:${i * .12}s">★</b>`).join('');
         for (let i = 0; i < g.stars; i++) later(120 + i * 120, () => { const s = $('#stars').children[i]; if (s) FX.sparks(mid(s), ['#ffd23f', '#fff'], 14, 260); });
-        if (right) FX.coins(from, at, S.bet, { life: .5, gap: .02, r: 20, each: i => SND.clink(i % 6) });      // the stake goes under the capsule
-        else {      // one coin is the pay for the moves, the rest of the stack is gone
-          FX.coins(from, mid($('#bag')), 1, { life: .7, s: 11, each() { S.due = 0; hud(); bagUp(); } });
-          if (S.pot > 1 && S.bet == null || S.bet > 1) FX.coins(from, [from[0] - 40, innerHeight + 40], Math.min(29, (S.bet || S.pot) - 1), { life: .8, wide: 160, gap: .015 });
-        }
+        if (right) FX.coins(from, at, S.bet, { life: .5, gap: Math.min(.02, .6 / S.bet), r: 20, each: i => SND.clink(i % 6) });      // the stake goes under the capsule
+        else { const n = S.bet == null ? S.pot : S.bet; FX.coins(from, [from[0] - 40, innerHeight + 40], n, { life: .8, wide: 160, gap: Math.min(.015, .5 / n) }); }      // the stack was not won: it falls off the table
         hud();
         if (S.passed != null) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); FX.rocket(mid(l)[0], mid(l)[1] + 10, '#ffd23f', 1); }
       }],
       [1000, () => right ? capsule(tier, at, gain) : deal()],
     ]);
   }
-  const bagUp = () => { const b = $('#bag'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); SND.clink(4); FX.sparks(mid(b), ['#ffd23f', '#fff'], 12, 220); };
 
   // ---- the capsule: the reward for a right guess ----
   // It lands on the stake sealed and grey. Then it climbs: it takes the colour of the lowest tier and, after a pause,
-  // of the next one, up to its own, each step louder than the one before, and with every step the stake counts once
-  // more: 8, 8 × 2, 8 × 3. Then it opens, the coins burst out, and all of them pour into the vault.
+  // of the next one, up to its own, each step louder than the one before. The tier is for the collection and the
+  // fireworks; the coins are the stake and stay as many as they were. Then it opens, they burst out and pour into the vault.
   const TIER = ['#a9a6c4', '#49b6ff', '#b388ff', '#ffd23f', '#ff2e7a', '#5ff2d6', '#9be04a', '#fff4b8', '#f4ecff'];
   const PARTY = ['#ff2e7a', '#ffd23f', '#49b6ff', '#9be04a', '#b388ff', '#ff8a1f', '#5ff2d6', '#ffffff'];
   let fxTimers = [];
   const later = (ms, fn) => fxTimers.push(setTimeout(fn, ms));
   function capsule(tier, at, gain) {
-    const bet = S.bet, big = Math.max(innerWidth, innerHeight) * .6;
+    const big = Math.max(innerWidth, innerHeight) * .6;
     let el = null, sum = null;
     const say = html => { sum.innerHTML = html; sum.classList.remove('up'); void sum.offsetWidth; sum.classList.add('up'); };
     const list = [[200, fast => {
@@ -558,7 +554,7 @@
       el = document.createElement('div'); el.className = 'cap sealed'; el.style.left = at[0] + 'px'; el.style.top = at[1] + 'px';
       el.innerHTML = '<div class="halo"></div><svg viewBox="0 0 60 84"><g class="top"><path d="M6 43V30a24 24 0 0148 0v13z"/><path class="gl" d="M14 30a16 16 0 0112-15" /></g><g class="bot"><path d="M6 41v13a24 24 0 0048 0V41z"/><path class="sh2" d="M6 41v13a24 24 0 0048 0V41z"/></g><rect class="band" x="3" y="37" width="54" height="10" rx="4"/><text x="30" y="43">?</text></svg><i class="gem"></i>';
       sum = document.createElement('div'); sum.className = 'sum'; sum.style.left = at[0] + 'px'; sum.style.top = at[1] + 82 + 'px';
-      fx.append(el, sum); say(`<i class="coin"></i><b>${bet}</b>`);
+      fx.append(el, sum); say(`<i class="coin"></i><b>${gain}</b>`);
       el.animate([{ transform: 'translateY(-70vh) rotate(-25deg)' }, { transform: 'translateY(0) rotate(0)', offset: .6 }, { transform: 'translateY(-26px) rotate(4deg)', offset: .78 }, { transform: 'none' }], { duration: 520, easing: 'ease-in' });
       later(300, () => { SND.drop(); SND.thud(.7); buzz(15); FX.kick(9); FX.shock(at[0], at[1] + 50, .8, 600, '#ffe9c0'); FX.smoke([at[0], at[1] + 66], 9, 190); FX.sparks([at[0], at[1] + 66], ['#ffe9c0', '#fff'], 24, 420); });
     }]];
@@ -566,7 +562,6 @@
       if (fast || !el) return;
       el.classList.remove('sealed'); el.style.setProperty('--c', TIER[k]); el.style.setProperty('--t', k); el.classList.toggle('prism', k >= 5);
       el.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.2 + k * .04}) rotate(${k % 2 ? 6 : -6}deg)` }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-      if (k) say(`<i class="coin"></i><b>${bet}</b><u style="color:${TIER[k]}">×${k + 1}</u>`);
       SND.step(k); if (k > 1) SND.thud(k / 9); buzz(10 + k * 4);
       FX.shock(at[0], at[1], .4 + k * .14, 520 + k * 40, TIER[k]); FX.kick(2 + k * 1.6); FX.punch(at, .008 + k * .006);
       FX.sparks(at, [TIER[k], '#fff', TIER[Math.max(0, k - 1)]], 30 + k * 22, 420 + k * 70); FX.glow(at, TIER[k], 90 + k * 8, .3, .35);
@@ -582,12 +577,12 @@
     list.push([280, fast => {      // and it opens
       if (fast || !el) return;
       el.classList.add('open'); SND.fan(tier); SND.thud(1); buzz([30, 30, 30 + tier * 20]);
-      say(tier ? `<i class="coin"></i><b>${bet}</b><u style="color:${TIER[tier]}">×${tier + 1}</u><b>= ${gain}</b>` : `<i class="coin"></i><b>${gain}</b>`);
+      say(`<i class="coin"></i><b>+${gain}</b>`);
       FX.blink(.3 + tier * .06, tier > 1 ? '#ffffff' : TIER[tier]); FX.kick(9 + tier * 2); FX.punch(at, .04 + tier * .012);
       FX.shock(at[0], at[1], 1.2 + tier * .13, 760, TIER[tier]); if (tier > 1) FX.shock(at[0], at[1], .9, 600, '#ffffff', .16); if (tier > 4) FX.shock(at[0], at[1], .9, 520, TIER[tier], .34);
       FX.shine(at, TIER[tier], big * (.7 + tier * .06), .75 + tier * .06, 1.6 + tier * .35, 34);
       FX.sparks(at, [TIER[tier], '#fff', '#ffe27a'], 90 + tier * 45, 820 + tier * 60); FX.shards(at, PARTY, 40 + tier * 22, 760 + tier * 40);
-      FX.coins(at, [at[0], innerHeight + 60], Math.min(90, gain), { life: 1.1, gap: Math.min(.03, 1 / gain), wide: innerWidth * .9, up: innerHeight * .55, s: 10 });
+      FX.coins(at, [at[0], innerHeight + 60], gain, { life: 1.1, gap: Math.min(.03, 1 / gain), wide: innerWidth * .9, up: innerHeight * .55, s: 10 });
       if (tier) FX.confetti(30 + tier * 34, PARTY);
       for (let i = 0; i < (tier >= 2 ? tier * 2 - 2 : 0); i++) later(150 + i * 220, () => FX.rocket(innerWidth * (.12 + Math.random() * .76), innerHeight * (.1 + Math.random() * .3), i % 3 ? PARTY[i % PARTY.length] : TIER[tier], 2 + tier * .7, () => { SND.pop(); FX.kick(2); }));
     }]);

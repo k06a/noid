@@ -166,9 +166,8 @@ new number flies into place. When the bomb stands alone, the number on the right
 - The stake: a stack of coins on the sheet; with the note it reads as one phrase, *guess … to win …*. Every layer of the
   expression doubles it (4, 8, 16 … 128), and every layer taken off halves it; time costs nothing, and a layer the
   player adds pays nothing. The price is fixed when the guess is last changed; the same number written again is no
-  change. A right guess drops a sealed capsule. The capsule climbs through nine tiers, as in NOID itself, and with
-  every tier the stake counts once more: `16 × 5 = 80`. A wrong guess takes nothing away; one coin is the pay for the
-  moves alone.
+  change. A right guess wins exactly that stack, a wrong one or none wins nothing. It also drops a sealed
+  capsule that climbs through nine tiers, as in NOID itself; the tier is for the collection and the fireworks.
 - The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
   in stacks, a prize is thrown in by the handful and lies before them until the next visit; all coins are of one size.
   Above them each player's statistics: coins for a bomb, the last twenty prizes, right guesses, layers still on.

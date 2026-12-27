@@ -1,4 +1,7 @@
 [
+  { "v": "1.18", "date": "2026-12-27",
+    "en": ["You win exactly as many coins as stood on the sheet when you fixed the guess: the capsule no longer multiplies them", "No right guess, no coins: the stack falls off the table"],
+    "ru": ["Выигрываешь ровно столько монет, сколько стояло на листе, когда догадка была зафиксирована: капсула их больше не умножает", "Нет верной догадки, нет и монет: стопка падает со стола"] },
   { "v": "1.17", "date": "2026-12-27",
     "en": ["Rounds 12 and 13: the same bomb stands in the expression several times, then on both sides", "Tap the bombs: a bunch becomes one, and bombs at the right are taken from both sides"],
     "ru": ["Раунды 12 и 13: одна и та же бомба встречается несколько раз, а потом и с обеих сторон", "Нажми на бомбы: одинаковые сложатся вместе, а те, что справа, уйдут сразу с обеих сторон"] },
