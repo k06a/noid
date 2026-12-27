@@ -1,4 +1,7 @@
 [
+  { "v": "1.23", "date": "2026-12-28",
+    "en": ["1/a in the middle of the dial, beside ±: it turns both sides over", "Round 16: the bomb divides, 12 ÷ bomb = 3; such layers also turn up in rounds 10 and 11", "Fractions at the right, with a slice of a cake for how much it is"],
+    "ru": ["1/a в центре джойстика рядом с ±: переворачивает обе части уравнения", "Раунд 16: на бомбу делят, 12 ÷ бомба = 3; такие слои встречаются и в раундах 10 и 11", "Справа бывают дроби, и под ними кусок круга: видно, сколько это"] },
   { "v": "1.22", "date": "2026-12-28",
     "en": ["Under every number there is as much as it says: dots, every ten in a frame of its own", "A multiplier is a pile of cards, and ÷3 lays the dots out in three rows and takes two away", "It is there in the first seven rounds and can be switched off on the pause screen"],
     "ru": ["Под числом нарисовано, сколько это: точки, каждый десяток в своей рамке", "Множитель это стопка карточек, а ÷3 раскладывает точки на три ряда и два уносит", "Точки есть в первых семи раундах, выключаются на экране паузы"] },

@@ -37,7 +37,7 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its leve
     ok(two == !!t.sys && (!two || M.value(t.sys.layers, t.y) == t.sys.rhs + t.sys.rx * t.x && t.y > 0 && t.y != t.x && !!t.sys.rx == (c.kinds == 'put') && t.layers.filter(l => l.k == 'y').length == 1), name + ': the second equation');
     ok(two || t.layers.length >= c.d[0] && t.layers.length <= c.d[1], name + ' has the wrong depth');
     ok(Math.abs(t.rhs) <= c.cap && (c.minus || t.rhs > 0 && t.x > 0), name + ' leaves the range');
-    ok(t.layers.every(l => l.k == 'a' || two && (l.k == 'y' && l.v < 4 || l.k == 'm' && l.v < 5) || l.k == 'n' && c.flip || c.kinds == 'both' && l.k == 'm' && l.v < 8 || l.k == 'b' && c.kinds.startsWith('b') || onDial(l.v, c)), name + ' has a factor that is not on the joystick');
+    ok(t.layers.every(l => l.k == 'a' || two && (l.k == 'y' && l.v < 4 || l.k == 'm' && l.v < 5) || l.k == 'n' && c.flip || l.k == 'r' && c.recip || c.kinds == 'both' && l.k == 'm' && l.v < 8 || l.k == 'b' && c.kinds.startsWith('b') || onDial(l.v, c)), name + ' has a factor that is not on the joystick');
     ok(t.layers.concat(two ? t.sys.layers : []).every(l => M.cost(l, c) <= c.acts), name + ' has a layer that takes too many moves');
     ok(c.kinds == 'both' ? t.rx > 0 && t.rx < M.total(t.layers[0].k == 'b' ? t.layers[0].v : [t.layers[0].v]) : !t.rx, name + ': the bombs at the right');
     let st = t, n = 0, deep = M.depth(t.layers, t.rx, t.sys);
@@ -52,8 +52,8 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
     ok(M.value(t.layers, t.x, t.y) == t.rhs + t.rx * t.x && (t.sys || t.layers.length == c.d[0]) && M.nest(t.layers) >= Math.min(c.nest, c.d[0] - 1), `round ${lv + 1}, first task: ${M.say(t)}`);
   }
   ok(a < b, `round ${lv + 1} starts with smaller numbers (${a} and ${b})`); ok(seen.size > 6, `round ${lv + 1}: only ${seen.size} different first tasks`);
-  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v, e.y); whole = whole && Number.isInteger(v); }      // its picture is a task the round could give
-  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.acts : onDial(l.v, c) && M.cost(l, c) <= c.acts), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
+  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v, e.y); whole = whole && (Number.isInteger(v) || l.k == 'r'); }      // its picture is a task the round could give
+  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'r' ? c.recip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.acts : onDial(l.v, c) && M.cost(l, c) <= c.acts), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
 }
 {
   const r = { p: 0, sum: 0, n: 0, best: 0 };
@@ -99,6 +99,16 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
   { let bad = 0, put = 0; const ops = [{ k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'd', v: 2 }, { k: 'd', v: 3 }], all = [{ k: 'y' }, { k: 'x', v: 0 }, ...ops, ...ops.map(o => ({ ...o, on: 1 }))];      // and both equations of a system
     for (let i = 0; i < 4000; i++) { const t = M.make(13 + i % 2, rnd, i % 3); let q = { layers: t.layers, rhs: t.rhs, rx: 0, sys: t.sys }; for (let j = 0; j < 12; j++) { const w = M.apply(q, all[Math.floor(rnd() * all.length)], M.cfg(13)); if (w.ok) { put += w.fx == 'put'; q = w; } } if (Math.abs(M.value(q.layers, t.x, t.y) - q.rhs) > 1e-9 || q.sys && Math.abs(M.value(q.sys.layers, t.y) - q.sys.rhs - q.sys.rx * t.x) > 1e-9) bad++; }
     eq([bad, put > 500], [0, true], 'random moves that broke a system'); }
+  { const w = M.cfg(15), R1 = { k: 'r', v: 1 }, say = q => [q.fx, flat(q), M.num(q.rhs)];      // one over a: both sides are turned over
+    eq([M.text(L([['r', 1], ['m', 12]])), M.text(L([['a', 3], ['r', 1], ['m', 12], ['a', -1]])), M.text(L([['m', 3], ['r', 1]])), M.value(L([['r', 1], ['m', 12]]), 4)], ['12 / x', '12 / (x + 3) − 1', '1 / (3·x)', 3], '12 / x as it is written');
+    let q = M.apply(st([['r', 1], ['m', 12]], 4), R1, w); eq(say(q), ['share', 'd12', '1/3'], '12 / x = 3, turned over');
+    eq([M.apply(q, { k: 'a', v: 1 }, w).why, M.apply(q, { k: 'd', v: 2 }, w).why], ['frac', 'frac'], 'a fraction is multiplied first');
+    q = M.apply(q, { k: 'm', v: 2 }, w); eq(say(q), ['merge', 'd6', '2/3'], 'x / 6 = 2/3'); q = M.apply(q, { k: 'm', v: 3 }, w); eq(say(q), ['merge', 'd2', '2'], 'x / 2 = 2');
+    q = M.apply(st([['a', 3]], 2), R1, w); eq(say(q), ['wrap', 'a3 r1', '1/5'], 'x + 3 = 5, turned over'); eq(say(M.apply(q, R1, w)), ['cancel', 'a3', '5'], 'and back');
+    eq([M.apply(st([['a', -4]], 4), R1, w).ok, M.apply(st([['a', 3]], 2), R1, M.cfg(5)).ok], [false, false], 'zero has no 1/a, and before its rounds there is none');
+    let bad = 0, turned = 0; const ops = [NEG, R1, R1, { k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'm', v: 3 }, { k: 'd', v: 2 }, { k: 'd', v: 5 }];
+    for (let i = 0; i < 4000; i++) { const t = M.make([9, 10, 15][i % 3], rnd, i % 7); let q = { layers: t.layers, rhs: t.rhs }; for (let j = 0; j < 10; j++) { const w = M.apply(q, ops[Math.floor(rnd() * ops.length)], M.cfg(15)); if (w.ok) { turned += !Number.isInteger(w.rhs); q = w; } } if (Math.abs(M.value(q.layers, t.x) - q.rhs) > 1e-6 || !M.ratio(q.rhs)) bad++; }
+    eq([bad, turned > 1000], [0, true], 'random moves with fractions that broke an equation'); }
   { let n = 0; for (let i = 0; i < 1000; i++) if (M.make(6, rnd).layers.some(l => l.k == 'n')) n++; ok(n > 200 && n < 700, 'tasks that subtract the bomb on level 7: ' + n + ' of 1000'); }
   eq(M.solve(L([['d', 6]]), c).map(M.opText), ['×2', '×3'], 'x / 6 opens with two primes');
   eq(M.addPath(7, [1, 2, 4, 8]), [8, -1], '7 is 8 − 1');
@@ -321,6 +331,7 @@ eq(await page.evaluate(() => {
       }
     }
     if (n != segs.length * 2 + 12) bad.push(n + ' numbers');
+    for (const [cls, way] of [['flip', -1], ['rec', 1]]) for (const [x, y] of [[4, 0], [18, 0], [30, 0], [16, 21], [16, -21]]) { send('pointerdown', ox + way * x, oy + y); const hot = dial.querySelector('.hot'); send('pointercancel', ox, oy); if (!hot || !hot.classList.contains(cls)) bad.push(cls + ' ' + x + ',' + y); }      // ± and 1/a, each a half of the middle
   }
   c.segs = was; NOIDMATH.level(s0); return bad;
 }), [], 'a finger hits every number');
@@ -383,6 +394,15 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   await sleep(1200); eq([await much(), await page.evaluate(() => document.querySelectorAll('.arr,.pc.gone').length)], [['2 6', 0, 0], 0], 'what is left of it');
   await page.evaluate(() => { NOIDMATH.level(7.2); NOIDMATH.set([['a', 13], ['m', 3]], 2); }); eq(await much(), ['', 0, 0], 'not in the high rounds'); await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); });
   await tapAt('#pause'); await sleep(120); await tapAt('#opt [data-dots]'); await sleep(80); eq([await much(), await page.evaluate(() => NOIDMATH.save.plain)], [['', 0, 0], 1], 'and it can be switched off'); await tapAt('#opt [data-dots]'); eq((await much())[0], '3 10', 'and on again');
+
+  // one over a, in the middle of the dial beside ±: 12 ÷ x = 3 is turned over
+  await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.flush(); NOIDMATH.level(15.2); NOIDMATH.set([['r', 1], ['m', 12]], 4); });
+  const rhs = () => page.evaluate(() => [NOIDMATH.text(), document.querySelector('#eq .rhs').textContent, document.querySelectorAll('#eq .cake .on').length, document.querySelector('#dial .rec').classList.contains('dim')]);
+  eq(await page.evaluate(() => document.querySelector('#eq .lhs').textContent.replace(/\d+:\d\d/, 'x')), '12÷x', '12 ÷ x on the sheet');
+  await tapAt('#dial .rec path'); await sleep(1100); eq(await rhs(), ['x / 12 = 1/3', '13', 1, false], 'the right half of the middle: x ÷ 12 = 1/3, and a third of a cake'); await shot('math-25-one-over-a');
+  await tapSeg('+', 1); await sleep(60); eq((await rhs())[0], 'x / 12 = 1/3', 'nothing is added to a fraction');
+  await tapSeg('*', 3); await tapSeg('*', 2); await tapSeg('*', 2); await sleep(60); eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs]), ['won', 4], 'and it opens');
+  await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(15.2); NOIDMATH.set([['r', 1], ['m', 12]], 4); }); await page.keyboard.press('r'); await page.keyboard.press('r'); eq((await rhs())[0], '1 / (x / 12) = 3', 'r on the keyboard, and it can be turned back');
 }), part(async ({ page, sleep, shot, at, tapAt, tapSeg }) => {
 // the light show: it draws, it stops by itself, and the copy of the page that the waves bend looks like the page
 await page.evaluate(() => { NOIDMATH.level(5.3); NOIDMATH.set([['a', 3], ['m', 2], ['a', -4]], 4); });
@@ -485,7 +505,8 @@ await shot('math-10-landscape');
     await page.evaluate(() => { for (const o of NOIDMATH.model.solve(NOIDMATH.S.layers, NOIDMATH.S.cfg)) NOIDMATH.op(o.k == 'a' ? o.v < 0 ? '-' : '+' : '/', Math.abs(o.v)); }); eq(await on().then(a => a[3]), 'won', 'and it is opened');
     await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(13.2); NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); NOIDMATH.op('-', 2); }); await sleep(300); await page.reload(); await sleep(500);
     const two = () => page.evaluate(() => { NOIDMATH.screen(''); return [NOIDMATH.text(), NOIDMATH.S.on, NOIDMATH.S.moves, NOIDMATH.S.pot]; }); eq(await two(), ['y + 1 = 6, 2·x + y = 11', 1, 1, 32], 'a reload keeps a system and the line that was chosen');
-    await page.evaluate(() => { NOIDMATH.op('-', 1); NOIDMATH.op('y'); }); await sleep(300); await page.reload(); await sleep(500); eq(await two(), ['2·x + 5 = 11', 0, 3, 8], 'and what was put in its place'); await page.evaluate(() => { NOIDMATH.level(12.7); });
+    await page.evaluate(() => { NOIDMATH.op('-', 1); NOIDMATH.op('y'); }); await sleep(300); await page.reload(); await sleep(500); eq(await two(), ['2·x + 5 = 11', 0, 3, 8], 'and what was put in its place');
+    await page.evaluate(() => { NOIDMATH.level(15.2); NOIDMATH.set([['r', 1], ['m', 12]], 4); NOIDMATH.op('r'); NOIDMATH.op('*', 2); }); await sleep(300); await page.reload(); await sleep(500); eq(await two(), ['x / 6 = 2/3', 0, 2, 4], 'a fraction outlives a reload'); await page.evaluate(() => { NOIDMATH.level(12.7); });
     await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); }); await sleep(400); await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['m', 3], ['a', 2]], 4, true, 1); NOIDMATH.S.t = .1; }); await sleep(8500);
     ok(await page.evaluate(() => NOIDMATH.S.phase == 'play' || NOIDMATH.S.phase == 'demo' && !NOIDMATH.S.rx), 'after a blast the bombs are taken away in the worked answer too'); await page.evaluate(() => { NOIDMATH.flush(); document.querySelector('#sheet').dispatchEvent(new PointerEvent('pointerdown')); }); await sleep(400);
 
@@ -512,7 +533,7 @@ await shot('math-10-landscape');
   eq(await on(), '', 'a new player starts with a bomb, not with a menu');
   await tapAt('#lvl'); await sleep(150);
   const cut = () => page.evaluate(() => [...document.querySelectorAll('#rounds .pv')].filter(b => { const e = b.firstChild.getBoundingClientRect(), r = b.getBoundingClientRect(); return e.width > r.width + .5 || e.height > r.height + .5 || e.width < 40; }).length);
-  eq([await on(), await page.evaluate(() => [...document.querySelectorAll('.rc .top>b')].map(b => b.textContent).join()), await cut()], ['map', '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15', 0], 'fifteen numbered rounds, every example whole');
+  eq([await on(), await page.evaluate(() => [...document.querySelectorAll('.rc .top>b')].map(b => b.textContent).join()), await cut()], ['map', '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16', 0], 'sixteen numbered rounds, every example whole');
   await shot('math-11-map');
   await page.setViewport({ width: 375, height: 548, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'every example is whole on a small phone');
   await page.setViewport({ width: 844, height: 340, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'and on a phone on its side');
@@ -573,7 +594,7 @@ await shot('math-10-landscape');
 }), (async () => {
   // a visit after the update: the progress from before the saves is the first save, and two saves ask who plays
   const old = { s: 4.6, n: 30, mute: 1, frac: 1, pace: 6, coins: 512, caps: [3, 1, 0, 0, 0, 0, 0, 0, 0] };
-  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false]]].entries()) {
+  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false]]].entries()) {
     const g = await open('math/index.html', { w: 390, h: 844, dsf: 1, seed }); await g.sleep(300);
     eq(await g.page.evaluate(() => { const on = document.querySelector('.over.on').id; NOIDMATH.screen('saves'); return [on, Math.floor(NOIDMATH.save.s), NOIDMATH.save.coins, NOIDMATH.save.frac, document.querySelectorAll('.sv').length, NOIDMATH.save.rd.map(d => d.best), document.querySelector('#snd').classList.contains('off')]; }), want, 'an old save, visit ' + i);
     ok(!g.errors.length, 'page errors:\n' + g.errors.join('\n')); await g.browser.close();
