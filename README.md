@@ -155,7 +155,7 @@ new number flies into place. When the bomb stands alone, the number on the right
 - A page that finds itself zoomed in Safari gets out by itself.
 - The guess: a yellow note on the sheet says what the code is before the bomb is open (a calculator with an eraser
   takes the place of the dial; `=` on the keyboard). The moves still have to be made, and then the note is checked.
-- The stake: a stack of coins on the sheet, in columns of ten. It melts with time and with every step done until the
+- The stake: a stack of coins on the sheet, in columns of ten; with the note it reads as one phrase, *guess … to win …*. It melts with time and with every step done until the
   guess is written, then it stands still. A right guess drops a sealed capsule on it. The capsule climbs through nine
   tiers, as in NOID itself, and with every tier the stake counts once more: `14 × 5 = 70`. A wrong guess takes nothing
   away; the last coin of the stack is the pay for the moves alone.
