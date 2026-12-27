@@ -5,13 +5,68 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#5d3b20">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="version" content="1.8">
 <title>NOID Math</title>
+<script>
+// Two things that must work even if nothing else on the page does, so they stand here and not in a file.
+// 1. The way out of a zoomed page. iOS Safari keeps the zoom of a tab when the page is reloaded. If the page finds
+//    itself zoomed it first asks for the plain scale, then opens itself anew under an address it has not had, which
+//    starts at scale 1. If even that does not help, a button stays on the screen and the fingers may pinch it back.
+// 2. The newest version. The page asks the server, past every cache, which version is out, and moves to it.
+(function () {
+  var vv = window.visualViewport, root = document.documentElement, web = /^http/.test(location.protocol);
+  var ver = document.querySelector('meta[name=version]').content, busy = 0, seen = 0;
+  function get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function anew(q) { location.replace(location.pathname + '?' + q); }
+  function big() { return !!vv && vv.scale > 1.02; }
+  function place() {
+    var b = document.getElementById('unzoom');
+    if (b && big()) b.style.transform = 'translate(' + (vv.offsetLeft + vv.width / 2) + 'px,' + (vv.offsetTop + vv.height / 2) + 'px) scale(' + 1 / vv.scale + ') translate(-50%,-50%)';
+  }
+  function look() {
+    root.classList.toggle('zoomed', big()); place();
+    if (!big() || busy) return;
+    busy = 1;
+    var m = document.querySelector('meta[name=viewport]'), was = m.content;
+    m.content = 'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no';
+    setTimeout(function () { m.content = was; }, 120);
+    setTimeout(function () {
+      busy = 0; root.classList.toggle('zoomed', big()); place();
+      if (big() && web && Date.now() - (+get('noid_math_out') || 0) > 20000 && put('noid_math_out', Date.now())) anew('z=' + Date.now());
+    }, 450);
+  }
+  function news() {
+    if (!web || !window.fetch || Date.now() - seen < 60000) return;
+    seen = Date.now();
+    fetch(location.pathname + '?t=' + seen, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var v = (/name="version" content="([^"]+)"/.exec(t) || [])[1], g = window.NOIDMATH && NOIDMATH.S;
+      if (!v || v == ver || get('noid_math_got') == v || g && (g.moves || g.bet != null)) return;      // not in the middle of a task
+      if (put('noid_math_got', v)) anew('v=' + v);
+    }).catch(function () { });
+  }
+  if (vv) { vv.addEventListener('resize', look); vv.addEventListener('scroll', place); }
+  addEventListener('pageshow', look); addEventListener('load', function () { look(); setTimeout(look, 700); setTimeout(look, 2000); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { look(); news(); } });
+  document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('ver').textContent = 'v' + ver;
+    document.getElementById('unzoom').addEventListener('click', function () { anew('z=' + Date.now()); });
+    look();
+  });
+  news();
+})();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 8c0-5 5-6 8-3' fill='none' stroke='%23a8875a' stroke-width='2'/%3E%3Ccircle cx='25' cy='5' r='3' fill='%23ff9b1a'/%3E%3Ccircle cx='16' cy='19' r='11' fill='%2322252d'/%3E%3C/svg%3E">
 <style>
 :root{--add:#2f7fe0;--mul:#f0861f;--neg:#8a4fe0;--ink:#1c2747;--paper:#f8f4e7;--D:min(92vw,44vh,400px)}
 @supports (height:1dvh){:root{--D:min(92vw,44dvh,400px)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#5d3b20;color:#fff;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+.zoomed *{touch-action:auto!important}
+#unzoom{position:fixed;left:0;top:0;width:128px;height:128px;border:4px solid #fff;border-radius:50%;background:#22a550;color:#fff;display:none;place-items:center;padding:0;transform-origin:0 0;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+.zoomed #unzoom{display:grid}
+#unzoom svg{width:70px;height:70px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#ver{position:fixed;left:calc(env(safe-area-inset-left) + 8px);bottom:calc(env(safe-area-inset-bottom) + 5px);font-size:11px;font-weight:700;color:#ffe8c2;opacity:.55;pointer-events:none}
 #wood{position:fixed;inset:0;width:100%;height:100%}
 #app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 
@@ -307,7 +362,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
   <div id="opt"><button data-frac="0" aria-label="division in a line"><i></i><em>÷ 2</em></button><button data-frac="1" aria-label="division as a fraction"><span class="fr"><i></i><u></u><em>2</em></span></button></div>
 </div>
 <div id="vault"><canvas id="heap"></canvas><div id="vtop"><div id="vsum"><i class="coin"></i><b id="vn">0</b></div><div id="shelf"></div></div></div>
+<div id="ver"></div>
 <canvas id="gl"></canvas>
+<button id="unzoom" aria-label="zoom out"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5L21 21M7 10h6"/></svg></button>
 <script src="model.js"></script>
 <script src="fx.js"></script>
 <script src="vault.js"></script>

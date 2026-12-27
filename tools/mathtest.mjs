@@ -5,6 +5,7 @@
 // No build is needed: math/ is served as it lies in the repository.
 import fs from 'node:fs';
 import path from 'node:path';
+import http from 'node:http';
 import { open, root } from './harness.mjs';
 
 const out = process.argv[2] || path.join(root, 'shots');
@@ -159,9 +160,10 @@ await page.keyboard.press('-'); await page.keyboard.press('1');
 await sleep(60);
 eq(await text(), 'x + 17 = 21', 'after "− 1" nothing yet: it may be 16');
 ok(await page.evaluate(() => [...document.querySelectorAll('.arm[data-arm="-"] .seg.cand')].map(e => e.dataset.v).join()) == '1,16', '1 and 16 are lit as candidates');
-await shot('math-6-keyboard-digit');
-await page.keyboard.press('6');
+await page.keyboard.press('Backspace');
+await page.evaluate(() => { for (const key of ['1', '6']) dispatchEvent(new KeyboardEvent('keydown', { key })); });      // no slower than fingers, however busy the machine is
 eq(await text(), 'x + 1 = 5', '"1" then "6" quickly is −16');
+await shot('math-6-keyboard-digit');
 await page.keyboard.press('1'); await sleep(750);
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs]), ['won', 4], '"1" and a pause is −1 (the arm stays selected): x = 4');
 await sleep(3000);
@@ -285,6 +287,29 @@ await sleep(400);
 ok(await fits(), 'six layers fit the sheet on a phone on its side');
 ok(await page.evaluate(() => { const d = document.querySelector('#dial').getBoundingClientRect(); return d.bottom <= innerHeight && d.right <= innerWidth && d.width > 250; }), 'the dial fits a phone on its side');
 await shot('math-10-landscape');
-})]);
+}), (async () => {
+  // served over the web: a page that finds itself zoomed gets out, and an old copy moves to the version that is out
+  let ver = null;
+  const srv = http.createServer((q, a) => {
+    const u = new URL(q.url, 'http://x'), f = path.join(root, 'math', u.pathname == '/' ? 'index.html' : path.basename(u.pathname));
+    if (!fs.existsSync(f)) { a.writeHead(404); return a.end(); }
+    let t = fs.readFileSync(f, 'utf8'); if (ver && (u.searchParams.has('t') || u.searchParams.has('v'))) t = t.replace(/name="version" content="[^"]+"/, `name="version" content="${ver}"`);
+    a.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }); a.end(t);
+  }).listen(0);
+  await new Promise(r => srv.once('listening', r));
+  const url = `http://localhost:${srv.address().port}/`, g = await open(url, { w: 390, h: 844, dsf: 1 }), { page, sleep } = g;
+  const zoom = z => page.evaluate(z => { Object.defineProperty(visualViewport, 'scale', { configurable: true, get: () => z }); visualViewport.dispatchEvent(new Event('resize')); }, z);
+  const where = () => page.evaluate(() => location.search.replace(/\d{6,}/, 'N'));
+  try {
+    await sleep(500); eq([await where(), await page.evaluate(() => document.querySelector('#ver').textContent == 'v' + document.querySelector('meta[name=version]').content)], ['', true], 'the newest page stays and shows its version');
+    await zoom(2); await sleep(1100); eq(await where(), '?z=N', 'a zoomed page opens anew by itself');
+    await zoom(2); await sleep(900);
+    eq(await page.evaluate(() => { const b = document.querySelector('#unzoom').getBoundingClientRect(), e = new Event('touchstart', { cancelable: true, bubbles: true }); e.touches = [1]; document.querySelector('#dial').dispatchEvent(e); return [getComputedStyle(document.querySelector('#unzoom')).display, Math.round(b.width), getComputedStyle(document.querySelector('#dial')).touchAction, e.defaultPrevented]; }), ['grid', 64, 'auto', false], 'zoomed again at once: no endless reloads, but a button, and the fingers are free to pinch');
+    await zoom(1); await sleep(60); eq(await page.evaluate(() => [getComputedStyle(document.querySelector('#unzoom')).display, getComputedStyle(document.querySelector('#dial')).touchAction]), ['none', 'none'], 'back at the plain scale the gestures are stopped again');
+    ver = '99.1'; await page.goto(url); await sleep(900); eq([await where(), await page.evaluate(() => document.querySelector('#ver').textContent)], ['?v=99.1', 'v99.1'], 'an old copy moves to the version that is out');
+  } catch (e) { ok(false, 'the web part broke off: ' + e.stack); }
+  ok(!g.errors.filter(e => !/404/.test(e)).length, 'page errors:\n' + g.errors.join('\n'));
+  await g.browser.close(); srv.close();
+})()]);
 console.log(fails ? `${fails} FAILED` : 'math: all ok');
 process.exit(fails ? 1 : 0);
