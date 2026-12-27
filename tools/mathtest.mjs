@@ -28,15 +28,17 @@ const host = {}; new Function('self', fs.readFileSync(path.join(root, 'math/mode
 const M = host.NoidMath, L = a => a.map(([k, v]) => ({ k, v })), flat = r => r.layers.map(l => l.k + l.v).join(' ');
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 
+const onDial = (v, c) => (M.factors(v) || [0]).every(p => c.primes.includes(p));
 for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its level and opens with the level's own joystick
   const c = M.cfg(lv);
   for (let i = 0; i < 2000; i++) {
-    const t = M.make(lv, rnd), name = `level ${lv}: ${M.say(t)}`, two = c.kinds == 'sys' || c.kinds == 'put';
+    const t = M.make(lv, rnd, i % 4 ? rnd() * 7 : null), name = `level ${lv}: ${M.say(t)}`, two = c.kinds == 'sys' || c.kinds == 'put';
     ok(M.value(t.layers, t.x, t.y) == t.rhs + t.rx * t.x, name + ' is not true for x = ' + t.x);
     ok(two == !!t.sys && (!two || M.value(t.sys.layers, t.y) == t.sys.rhs + t.sys.rx * t.x && t.y > 0 && t.y != t.x && !!t.sys.rx == (c.kinds == 'put') && t.layers.filter(l => l.k == 'y').length == 1), name + ': the second equation');
     ok(two || t.layers.length >= c.d[0] && t.layers.length <= c.d[1], name + ' has the wrong depth');
     ok(Math.abs(t.rhs) <= c.cap && (c.minus || t.rhs > 0 && t.x > 0), name + ' leaves the range');
-    ok(t.layers.every(l => l.k == 'a' || two && (l.k == 'y' && l.v < 4 || l.k == 'm' && l.v < 5) || l.k == 'n' && c.flip || c.kinds == 'both' && l.k == 'm' && l.v < 8 || l.k == 'b' && c.kinds.startsWith('b') || c.primes.includes(l.v)), name + ' has a factor that is not on the joystick');
+    ok(t.layers.every(l => l.k == 'a' || two && (l.k == 'y' && l.v < 4 || l.k == 'm' && l.v < 5) || l.k == 'n' && c.flip || c.kinds == 'both' && l.k == 'm' && l.v < 8 || l.k == 'b' && c.kinds.startsWith('b') || onDial(l.v, c)), name + ' has a factor that is not on the joystick');
+    ok(t.layers.concat(two ? t.sys.layers : []).every(l => M.cost(l, c) <= c.acts), name + ' has a layer that takes too many moves');
     ok(c.kinds == 'both' ? t.rx > 0 && t.rx < M.total(t.layers[0].k == 'b' ? t.layers[0].v : [t.layers[0].v]) : !t.rx, name + ': the bombs at the right');
     let st = t, n = 0, deep = M.depth(t.layers, t.rx, t.sys);
     for (const op of M.solve(t.layers, c, t.rx, t.sys)) { const r = M.apply(st, op, c); if (!r.ok) { ok(false, name + ' refuses ' + M.opText(op) + ' (' + r.why + ')'); break; } st = r; n++; const now = M.depth(st.layers, st.rx, st.sys); ok(now <= deep, name + ' gets deeper by ' + M.opText(op)); deep = now; }
@@ -46,12 +48,12 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its leve
 for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own shape, smaller numbers, and still enough different tasks
   const c = M.cfg(lv), seen = new Set(); let a = 0, b = 0;
   for (let i = 0; i < 1500; i++) {
-    const t = M.make(lv, rnd, 0), u = M.make(lv, rnd, 1); a += Math.abs(t.rhs); b += Math.abs(u.rhs); seen.add(M.say(t));
+    const t = M.make(lv, rnd, 0), u = M.make(lv, rnd); a += Math.abs(t.rhs); b += Math.abs(u.rhs); seen.add(M.say(t));
     ok(M.value(t.layers, t.x, t.y) == t.rhs + t.rx * t.x && (t.sys || t.layers.length == c.d[0]) && M.nest(t.layers) >= Math.min(c.nest, c.d[0] - 1), `round ${lv + 1}, first task: ${M.say(t)}`);
   }
   ok(a < b, `round ${lv + 1} starts with smaller numbers (${a} and ${b})`); ok(seen.size > 6, `round ${lv + 1}: only ${seen.size} different first tasks`);
   const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v, e.y); whole = whole && Number.isInteger(v); }      // its picture is a task the round could give
-  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.cost : c.primes.includes(l.v)), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
+  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.acts : onDial(l.v, c) && M.cost(l, c) <= c.acts), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
 }
 {
   const r = { p: 0, sum: 0, n: 0, best: 0 };
@@ -95,7 +97,7 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
     for (let i = 0; i < 4000; i++) { const t = M.make(6 + i % 5, rnd); let q = { layers: t.layers, rhs: t.rhs }; for (let j = 0; j < 8; j++) { const w = M.apply(q, ops[Math.floor(rnd() * ops.length)], M.cfg(10)); if (w.ok) q = w; } if (Math.abs(M.value(q.layers, t.x) - q.rhs) > 1e-9) bad++; }
     eq(bad, 0, 'random moves that broke an equation'); }
   { let bad = 0, put = 0; const ops = [{ k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'd', v: 2 }, { k: 'd', v: 3 }], all = [{ k: 'y' }, { k: 'x', v: 0 }, ...ops, ...ops.map(o => ({ ...o, on: 1 }))];      // and both equations of a system
-    for (let i = 0; i < 4000; i++) { const t = M.make(13 + i % 2, rnd); let q = { layers: t.layers, rhs: t.rhs, rx: 0, sys: t.sys }; for (let j = 0; j < 12; j++) { const w = M.apply(q, all[Math.floor(rnd() * all.length)], M.cfg(13)); if (w.ok) { put += w.fx == 'put'; q = w; } } if (Math.abs(M.value(q.layers, t.x, t.y) - q.rhs) > 1e-9 || q.sys && Math.abs(M.value(q.sys.layers, t.y) - q.sys.rhs - q.sys.rx * t.x) > 1e-9) bad++; }
+    for (let i = 0; i < 4000; i++) { const t = M.make(13 + i % 2, rnd, i % 3); let q = { layers: t.layers, rhs: t.rhs, rx: 0, sys: t.sys }; for (let j = 0; j < 12; j++) { const w = M.apply(q, all[Math.floor(rnd() * all.length)], M.cfg(13)); if (w.ok) { put += w.fx == 'put'; q = w; } } if (Math.abs(M.value(q.layers, t.x, t.y) - q.rhs) > 1e-9 || q.sys && Math.abs(M.value(q.sys.layers, t.y) - q.sys.rhs - q.sys.rx * t.x) > 1e-9) bad++; }
     eq([bad, put > 500], [0, true], 'random moves that broke a system'); }
   { let n = 0; for (let i = 0; i < 1000; i++) if (M.make(6, rnd).layers.some(l => l.k == 'n')) n++; ok(n > 200 && n < 700, 'tasks that subtract the bomb on level 7: ' + n + ' of 1000'); }
   eq(M.solve(L([['d', 6]]), c).map(M.opText), ['×2', '×3'], 'x / 6 opens with two primes');
@@ -109,9 +111,21 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
   eq(M.typed('9', [1, 2, 4, 8, 16]), { hit: null, more: false }, 'typing 9');
   eq(M.typed('16', [1, 2, 4]), { hit: null, more: false }, 'typing 16 before the level has it');
   eq(M.grade(3, 3, 4, 8).stars, 3, 'a clean answer at the usual pace'); eq(M.grade(3, 6, 4, 8).stars, 1, 'twice the moves'); eq(M.grade(3, 3, 4, 8, true).stars, 1, 'with a hint');
-  ok(M.grade(3, 3, 4, 8).gain > .3, 'the level climbs while the answers come at the usual pace');
-  eq(M.grade(3, 3, 14, 8).stars, 2, 'slower than usual'); ok(M.grade(3, 3, 14, 8).gain < M.grade(3, 3, 4, 8).gain && M.grade(3, 3, 14, 8).gain > 0, 'slower than usual: the climb slows');
-  ok(M.grade(3, 3, 30, 8).gain < 0, 'much slower than usual: the climb stops and a little is taken back');
+  eq([M.grade(3, 3, 14, 8).stars, M.grade(3, 3, 30, 8).stars], [2, 1], 'slower than usual');
+  // the heat: how the next bomb is made after the one before it
+  const f = o => +M.feel({ layers: 3, par: 6, moves: 6, used: 31, hinted: false, said: false, right: false, ahead: 0, ...o }).toFixed(2);
+  eq([f({}), f({ used: 8 }), f({ used: 8, said: true, right: true, ahead: 1 }), f({ used: 90, said: true, right: true, ahead: 1 })], [.12, .82, 1, .5], 'quick or right early: harder; to think long and be right is no slowness');
+  ok(f({ used: 90 }) < 0 && f({ moves: 12 }) < -.4 && f({ said: true }) < -.4 && f({ hinted: true }) < -.6, 'slow, wasteful, wrong or with a clue: easier');
+  for (let lv = 0; lv <= M.MAXL; lv++) {      // one rung turns one knob by one notch, and every task of a rung takes just that many moves for its hardest layer
+    const c = M.cfg(lv), n = M.ladder(lv).length, K = [...Array(n + 1)].map((_, h) => M.knobs(lv, h)); eq(K[n], { acts: c.acts, size: 1, layers: c.d[1] > c.d[0] ? 1 : 0 }, `round ${lv + 1}: all the knobs up`);
+    ok(K.slice(1).every((k, h) => [k.acts - K[h].acts, 2 * (k.size - K[h].size), k.layers - K[h].layers].sort().join() == '0,0,1'), `round ${lv + 1}: one knob at a time`);
+    for (let i = 0; i < 300; i++) { const h = i % (n + 1), t = M.make(lv, rnd, h), most = Math.max(...t.layers.filter(l => l.k == 'a' || !t.rx).concat(t.sys ? [...t.sys.layers, ...M.put(t.layers, M.opened(t.sys))] : []).map(l => M.cost(l, c))); ok(most == K[h].acts, `round ${lv + 1}, heat ${h}: ${M.say(t)} takes ${most} moves a layer`); }
+  }
+  // three players in one round of three layers: seconds a move and a layer, and how deep they see. The quick one is at the top in a
+  // few bombs, the slow one stays at the plainest, the one between settles between them; no bomb turns more than one rung
+  const settle = p => { let sum = 0, step = 0; for (let k = 0; k < 60; k++) { let h = 1; for (let i = 0; i < 12; i++) { const t = M.make(5, rnd, h), used = t.layers.reduce((s, l) => s + p.think * (.5 + .5 * M.cost(l, M.cfg(5))), 0) + t.par * p.tap, said = t.par <= p.see, right = said && rnd() < .8, was = h; h = M.heatOf(h, M.feel({ layers: 3, par: t.par, moves: t.par + (rnd() < p.slip ? 2 : 0), used, said, right, ahead: 1 }), 5); step = Math.max(step, Math.abs(h - was)); if (i > 5) sum += h; } } return [sum / 360, step]; };
+  { const [a, b, z] = [{ think: 1.2, tap: 1.3, see: 9, slip: .05 }, { think: 3.5, tap: 2.4, see: 5, slip: .1 }, { think: 9, tap: 4.5, see: 0, slip: .5 }].map(settle); ok(a[0] > 4.5 && b[0] < 4 && b[0] > z[0] + .15 && z[0] < 1.3 && Math.max(a[1], b[1], z[1]) < 1.001, 'a quick, a middling and a slow player: ' + [a, b, z].join(' | ')); }
+  eq([M.heatOf(3, M.BANG, 5), M.gainOf(1, 5, 5), M.gainOf(1, 2, 5), +M.gainOf(0, 2, 5).toFixed(2), M.warm(4, 1, 6), M.warm(4, .1, 6), M.warm(4, .1, 12)], [1.5, 1, .6, .3, 4, 3, 2], 'after a blast it is easier; one bomb is a round when it is as hard as can be and flies');
   eq([M.fuse(3, 0), M.fuse(1, 5), M.fuse(4, 10), M.fuse(9, 12)], [120, 60, 120, 180], 'the fuse: two minutes for a newcomer, then one to three by the pace');
   eq([M.paceOf(0, 8), M.paceOf(10, 5), +M.paceOf(10, 20).toFixed(1)], [8, 8.5, 10.8], 'the pace follows faster answers quickly and slower ones slowly');
   eq([M.roll(0, () => 0), M.roll(0, () => .999999), M.roll(1, () => .999999)], [0, 8, 8], 'the ends of the capsule roll');
