@@ -223,41 +223,44 @@
   }
 
   // ---- the joystick ----
-  // Four arms round a hub: '+' up, '-' down, '*' right, '/' left. Each arm is cut into rings, the smallest number
-  // next to the hub. It is built from the level: an arm with no numbers yet is an empty quarter of the dial.
+  // Four arms round a hub: '+' up, '-' down, '*' right, '/' left. An arm is cut into rings, the smallest number next to
+  // the hub, and a ring far enough out is long enough to be cut again. So there are never more than three rings and
+  // every number is as large as a fingertip, however many there are. It is built from the level: an arm with no
+  // numbers yet is an empty quarter of the dial.
   const ARMS = [['+', -90, 'add'], ['-', 90, 'add'], ['*', 0, 'mul'], ['/', 180, 'mul']];
-  const D = { R0: 21, t: 30, n: 2, R: 81 };
+  const D = { R0: 17.5, t: 27.5, n: 3, R: 100 };
+  const RINGS = [[], [1], [1, 1], [1, 1, 1], [1, 1, 2], [1, 2, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3]];      // how many numbers lie in each ring, from the hub out
+  const SPAN = { '+': [-135, 1], '-': [135, -1], '*': [-45, 1], '/': [-135, -1] };      // where an arm begins and which way it is read: from the left to the right, or from the top down
   const nums = arm => arm == '+' || arm == '-' ? S.cfg.segs : S.cfg.primes;
   const toOp = (arm, v) => arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
   const armOf = op => op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
   const segEl = (arm, v) => arm == 'n' ? dial.querySelector('.hub.flip') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
   const pt = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
-  function sector(deg, r0, r1) {
-    const a0 = (deg - 45) * Math.PI / 180, a1 = (deg + 45) * Math.PI / 180, g = 1.1, i0 = Math.asin(g / r0), i1 = Math.asin(g / r1);
+  function cells(arm) {      // the numbers of an arm with their places: ring, middle and half width in degrees
+    const list = nums(arm), [from, way] = SPAN[arm], res = []; let i = 0;
+    RINGS[list.length].forEach((m, j) => { for (let k = 0; k < m; k++) res.push({ v: list[i++], j, a: from + way * 90 * (k + .5) / m, w: 45 / m }); });
+    return res;
+  }
+  function sector(deg, w, r0, r1) {
+    const a0 = (deg - w) * Math.PI / 180, a1 = (deg + w) * Math.PI / 180, g = 1.1, i0 = Math.asin(g / r0), i1 = Math.asin(g / r1);
     return `M${pt(r0, a0 + i0)}A${r0} ${r0} 0 0 1 ${pt(r0, a1 - i0)}L${pt(r1, a1 - i1)}A${r1} ${r1} 0 0 0 ${pt(r1, a0 + i1)}Z`;
   }
   function buildDial(fresh) {
-    const c = S.cfg, n = Math.max(c.segs.length, c.primes.length, 2), t = Math.min(30, (100 - D.R0) / n), R = D.R0 + t * n;
+    const c = S.cfg, n = Math.max(RINGS[c.segs.length].length, RINGS[c.primes.length].length, 2), t = Math.min(33, (100 - D.R0) / n), R = D.R0 + t * n;
     Object.assign(D, { t, n, R });
-    // every number wears its sign. Where the rings are thin, the side arms have no room for "÷13" in one line:
-    // there the sign stands over the number
-    const stack = t < 19, fs = Math.min(13, t * (stack ? .58 : .5));
-    let h = `<circle class="bezel" r="${R + 3}"/>`;
-    for (const [arm, deg, cls] of ARMS) {
+    let h = `<circle class="bezel" r="${R + 2}"/>`;
+    for (const [arm, , cls] of ARMS) {
       h += `<g class="arm ${cls}" data-arm="${arm}">`;
-      nums(arm).forEach((v, j) => {
-        const r0 = D.R0 + j * t + 1, r1 = r0 + t - 1.4, rm = (r0 + r1) / 2, a = deg * Math.PI / 180;
-        const x = (rm * Math.cos(a)).toFixed(1), y = rm * Math.sin(a), f = fs.toFixed(1);
-        h += `<g class="seg${fresh && fresh.includes(arm + v) ? ' new' : ''}" data-v="${v}"><path d="${sector(deg, r0, r1)}"/>`
-          + (stack && cls == 'mul' ? `<text x="${x}" y="${(y - fs * .52).toFixed(1)}" font-size="${f}">${SIGN[arm]}</text><text x="${x}" y="${(y + fs * .5).toFixed(1)}" font-size="${f}">${v}</text>`
-            : `<text x="${x}" y="${y.toFixed(1)}" font-size="${f}">${SIGN[arm] + v}</text>`) + '</g>';
-      });
+      for (const { v, j, a, w } of cells(arm)) {      // every number wears its sign
+        const r0 = D.R0 + j * t + .7, r1 = r0 + t - 1.4, rm = (r0 + r1) / 2, q = a * Math.PI / 180;
+        h += `<g class="seg${fresh && fresh.includes(arm + v) ? ' new' : ''}" data-v="${v}"><path d="${sector(a, w, r0, r1)}"/><text x="${(rm * Math.cos(q)).toFixed(1)}" y="${(rm * Math.sin(q)).toFixed(1)}" font-size="${v > 9 ? 13.5 : 15}">${SIGN[arm] + v}</text></g>`;
+      }
       h += '</g>';
     }
     // the hub shows the four signs; once the tasks subtract the bomb it is a button of its own: ±, both sides times −1
     h += c.flip ? `<g class="hub flip${fresh && fresh.includes('n') ? ' new' : ''}"><circle r="${D.R0 - 1.5}"/><text y=".5">±</text></g><circle class="knob" r="9"/>`
-      : `<g class="hub"><circle r="${D.R0 - 1.5}"/>` + ARMS.map(([arm, deg]) => `<text data-arm="${arm}" class="${nums(arm).length ? '' : 'off'}" x="${(11.5 * Math.cos(deg * Math.PI / 180)).toFixed(1)}" y="${(11.5 * Math.sin(deg * Math.PI / 180)).toFixed(1)}">${SIGN[arm]}</text>`).join('') + '</g><circle class="knob" r="9"/>';
-    dial.setAttribute('viewBox', `${-R - 5} ${-R - 5} ${2 * R + 10} ${2 * R + 10}`);
+      : `<g class="hub"><circle r="${D.R0 - 1.5}"/>` + ARMS.map(([arm, deg]) => `<text data-arm="${arm}" class="${nums(arm).length ? '' : 'off'}" x="${(10 * Math.cos(deg * Math.PI / 180)).toFixed(1)}" y="${(10 * Math.sin(deg * Math.PI / 180)).toFixed(1)}">${SIGN[arm]}</text>`).join('') + '</g><circle class="knob" r="9"/>';
+    dial.setAttribute('viewBox', `${-R - 3} ${-R - 3} ${2 * R + 6} ${2 * R + 6}`);
     dial.innerHTML = h;
     kbShow();
   }
@@ -272,12 +275,14 @@
   }
   // which number is under the finger: [arm, value], 'hub', or null
   function segAt(e) {
-    const r = dial.getBoundingClientRect(), u = (2 * D.R + 10) / r.width, x = (e.clientX - r.left - r.width / 2) * u, y = (e.clientY - r.top - r.height / 2) * u, d = Math.hypot(x, y);
+    const r = dial.getBoundingClientRect(), u = (2 * D.R + 6) / r.width, x = (e.clientX - r.left - r.width / 2) * u, y = (e.clientY - r.top - r.height / 2) * u, d = Math.hypot(x, y);
     if (d < D.R0) return ['hub', x, y];
-    const a = Math.atan2(y, x) * 180 / Math.PI, arm = a > -45 && a <= 45 ? '*' : a > 45 && a <= 135 ? '-' : a > -135 && a <= -45 ? '+' : '/', list = nums(arm);
+    const a = Math.atan2(y, x) * 180 / Math.PI, arm = a > -45 && a <= 45 ? '*' : a > 45 && a <= 135 ? '-' : a > -135 && a <= -45 ? '+' : '/', rings = RINGS[nums(arm).length];
     let j = Math.floor((d - D.R0) / D.t);
-    if (j >= list.length) j = d <= D.R0 + D.t * list.length + 12 ? list.length - 1 : -1;      // a finger just past the rim still means the last ring
-    return j < 0 ? [null, x, y] : [arm, x, y, list[j]];
+    if (j >= rings.length) j = d <= D.R0 + D.t * rings.length + 14 ? rings.length - 1 : -1;      // a finger just past the rim still means the last ring
+    if (j < 0) return [null, x, y];
+    const [from, way] = SPAN[arm], far = ((way * (a - from)) % 360 + 360) % 360, k = clamp(Math.floor(far / 90 * rings[j]), 0, rings[j] - 1);
+    return [arm, x, y, nums(arm)[rings.slice(0, j).reduce((s, m) => s + m, 0) + k]];
   }
   let hot = null, inHub = false;
   function setHot(el) { if (hot != el) { hot && hot.classList.remove('hot'); hot = el; hot && hot.classList.add('hot'); } }

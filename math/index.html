@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.14">
+<meta name="version" content="1.15">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -114,8 +114,8 @@
 --a:#1d3a66;--a-line:#35609c;--a-ink:#add0ff;--a-top:#5fa4ff;--m:#533412;--m-line:#8a5a22;--m-ink:#ffc684;--m-top:#ff9b3c;--n:#3d2a66;--n-line:#6a4dab;--n-ink:#d3bbff;--n-top:#a678ff;
 --soft:#c0af86;--note:#dcb94c;--key:#4c4123;--key-ink:#ffe9a6;--key-low:#1f190a;--key-hit:#8a7538;--del:#5a3542;--del-low:#24121a;--card:#2c3450;--bad:#ff7a6b;--good:#5fdc86;--coins:#e8bd62;--dot:#98a0b4;
 --shade:rgba(15,10,8,.94);--on:#ffe8c2;--pane:rgba(255,232,194,.12);--gold:#ffc825;--sel:#ffd45e;--dial-a:#2a65b0;--dial-m:#b8620f;--dial-n:#6b3dbb}
-:root{--D:min(92vw,44vh,max(220px,100vh - 370px),400px)}
-@supports (height:1dvh){:root{--D:min(92vw,44dvh,max(220px,100dvh - 370px),400px)}}
+:root{--D:min(94vw,52vh,max(236px,100vh - 334px),440px)}
+@supports (height:1dvh){:root{--D:min(94vw,52dvh,max(236px,100dvh - 334px),440px)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--desk);color:#fff;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
 .zoomed *{touch-action:auto!important}
@@ -255,7 +255,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #stars b.no{color:var(--faint);text-shadow:none}
 
 /* ---- the joystick: a dial, sums up and down, products right and left ---- */
-#pad{position:relative;display:flex;justify-content:center;align-items:center;padding:2px 0 10px}
+#pad{position:relative;display:flex;justify-content:center;align-items:center;padding:0 0 6px}
 /* the keys of the note: always on the table between the sheet and the dial, in the note's own yellow */
 #keys{display:grid;grid-template-columns:repeat(5,1fr) 1.05fr 1.15fr;grid-auto-rows:clamp(34px,5.8vh,46px);gap:5px;width:calc(100% - 20px);max-width:660px;margin:0 auto 8px;font-size:21px}
 #keys button{border:0;padding:0;min-width:0;font:inherit;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;border-radius:9px;background:var(--key);color:var(--key-ink);box-shadow:0 3px 0 var(--key-low)}
@@ -292,12 +292,12 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #dial .seg.hint path{animation:glow .9s ease-in-out infinite}
 #dial .no{animation:shake .3s}
 #dial .hub circle{fill:#1b1d24;stroke:#5a5f6d;stroke-width:1.2}
-#dial .hub text{font-size:9px;fill:#aeb4c4}
+#dial .hub text{font-size:8.5px;fill:#aeb4c4}
 #dial .hub text.on{fill:#fff}
 #dial .hub text.off{opacity:.25}
 #dial .hub.flip{--c:var(--dial-n);transition:opacity .15s}
 #dial .hub.flip circle{fill:var(--c);stroke:rgba(255,255,255,.3)}
-#dial .hub.flip text{font-size:21px;fill:#fff}
+#dial .hub.flip text{font-size:20px;fill:#fff}
 #dial .hub.flip.dim{opacity:.4}
 #dial .hub.flip.hot circle{fill:#fff}
 #dial .hub.flip.hot text{fill:var(--c)}
@@ -456,7 +456,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 
 /* a phone on its side: the sheet at the left, the dial at the right */
 @media (orientation:landscape) and (max-height:560px){
-  :root{--D:min(44vw,100vh - 62px)}
+  :root{--D:min(46vw,100vh - 54px)}
   #app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
   #keys{grid-column:1;grid-row:3;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;grid-auto-rows:40px}
   #keys button[data-k]{grid-area:auto!important}
@@ -472,6 +472,8 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 [data-theme=night] .bomb circle[fill^=url]{stroke:#8790a8;stroke-width:2}
 @media (orientation:landscape) and (max-height:560px){#veil{gap:12px}#veil>svg{width:56px;height:56px}#opt button{height:60px}#mode button{height:48px}}
 @media (orientation:landscape) and (max-height:560px){#vtop{flex-direction:row;justify-content:center;gap:34px;padding-top:12px}#vsum{font-size:36px}}
+/* a short screen (Safari with its bars): the dial keeps its size, so of the lines above only the last one stays, and small */
+@media (orientation:portrait) and (max-height:760px){#hist{margin:8px 14px 0;max-height:22px;font-size:11px}#hist .bomb{font-size:.9em}#box{padding:2px 6px;margin-bottom:52px}}
 @media (prefers-reduced-motion:reduce){.hurry .bomb,.hurry #app::after{animation:none}}
 </style>
 </head>

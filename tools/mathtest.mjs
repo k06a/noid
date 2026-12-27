@@ -249,6 +249,23 @@ for (const [w, h] of [[320, 568], [375, 548], [390, 660], [844, 340]]) {      //
   ok(m.key[0] >= 36 && m.key[1] >= 33 && !m.over && m.eq && m.font >= 13, `the keys on a screen ${w} × ${h}: ${JSON.stringify(m)}`);
   await shot('math-15-keys-' + w);
 }
+// every number of the fullest dial, and of one with 32 on it, takes a finger 42 points wide laid on its middle: iPhone with Safari's bars
+await page.setViewport({ width: 390, height: 664, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250);
+eq(await page.evaluate(() => {
+  const c = NOIDMATH.model.LEVELS[10], was = c.segs, s0 = NOIDMATH.save.s, bad = [], dial = document.querySelector('#dial'), send = (type, x, y) => dial.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+  for (const segs of [was, [...was, 32]]) {
+    c.segs = segs; NOIDMATH.level(10.5); const d = dial.getBoundingClientRect(), ox = d.left + d.width / 2, oy = d.top + d.height / 2; let n = 0;
+    for (const g of dial.querySelectorAll('.seg')) {
+      const r = g.querySelector('text').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, l = Math.hypot(x - ox, y - oy), ux = (x - ox) / l, uy = (y - oy) / l; n++;
+      for (const [a, b] of [[0, 0], [21, 0], [-21, 0], [0, 21], [0, -21], [14, 14], [14, -14], [-14, 14], [-14, -14]]) {
+        send('pointerdown', x + ux * a - uy * b, y + uy * a + ux * b); const hot = dial.querySelector('.hot'); send('pointercancel', x, y);
+        if (hot != g) bad.push(g.textContent + ' ' + a + ',' + b);
+      }
+    }
+    if (n != segs.length * 2 + 12) bad.push(n + ' numbers');
+  }
+  c.segs = was; NOIDMATH.level(s0); return bad;
+}), [], 'a finger hits every number');
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
 await page.evaluate(() => { NOIDMATH.set([['a', 3]], 2); NOIDMATH.guess(9); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); });
 await sleep(2000);
