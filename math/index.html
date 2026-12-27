@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#5d3b20">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.9">
+<meta name="version" content="1.10">
 <title>NOID Math</title>
 <script>
 // Two things that must work even if nothing else on the page does, so they stand here and not in a file.
 // 1. The way out of a zoomed page. iOS Safari keeps the zoom of a tab when the page is reloaded. If the page finds
 //    itself zoomed it first asks for the plain scale, then opens itself anew under an address it has not had, which
 //    starts at scale 1. If even that does not help, a button stays on the screen and the fingers may pinch it back.
-// 2. The newest version. The page asks the server, past every cache, which version is out, and moves to it.
+// 2. The newest version. The page asks the server, past every cache, for the list of versions (notes.json), at the start,
+//    when it is looked at again and every minute. A newer one is told about: its number, what has changed since the
+//    version at hand and a button. The page never moves to it by itself, and the bomb on the table is kept.
 (function () {
   var vv = window.visualViewport, root = document.documentElement, web = /^http/.test(location.protocol);
   var ver = document.querySelector('meta[name=version]').content, busy = 0, seen = 0;
@@ -36,13 +38,38 @@
       if (big() && web && Date.now() - (+get('noid_math_out') || 0) > 20000 && put('noid_math_out', Date.now())) anew('z=' + Date.now());
     }, 450);
   }
+  // versions are numbers between dots: 1.10 is newer than 1.9
+  function newer(a, b) {
+    a = a.split('.'); b = b.split('.');
+    for (var i = 0; i < 3; i++) if ((+a[i] || 0) != (+b[i] || 0)) return (+a[i] || 0) > (+b[i] || 0);
+    return false;
+  }
+  var ru = /^(ru|uk|be)/.test(navigator.language || ''), el = function (id) { return document.getElementById(id); };
+  var NEWS = window.NEWS = {
+    v: '', list: [], due: false,
+    show: function () {
+      var game = window.NOIDMATH, box = el('nlist'); if (!NEWS.v) return;
+      NEWS.due = false; el('nv').textContent = (ru ? 'Новая версия ' : 'New version ') + NEWS.v; el('nget').textContent = ru ? 'Обновить' : 'Update'; box.textContent = '';
+      NEWS.list.forEach(function (n) {
+        if (NEWS.list.length > 1) { var h = document.createElement('h3'); h.textContent = n.v; box.appendChild(h); }
+        var u = document.createElement('ul'); box.appendChild(u);
+        (n[ru ? 'ru' : 'en'] || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; u.appendChild(li); });
+      });
+      if (game) game.hold(true);
+      el('news').classList.add('on');
+    },
+    hide: function () { el('news').classList.remove('on'); if (window.NOIDMATH) NOIDMATH.hold(false); },
+    get: function () { if (window.NOIDMATH) NOIDMATH.keepRun(); put('noid_math_got', NEWS.v); anew('v=' + NEWS.v + '-' + Date.now()); }
+  };
   function news() {
-    if (!web || !window.fetch || Date.now() - seen < 60000) return;
+    if (!web || !window.fetch || document.hidden || Date.now() - seen < 40000) return;
     seen = Date.now();
-    fetch(location.pathname + '?t=' + seen, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      var v = (/name="version" content="([^"]+)"/.exec(t) || [])[1], g = window.NOIDMATH && NOIDMATH.S;
-      if (!v || v == ver || get('noid_math_got') == v || g && (g.moves || g.bet != null || g.naming)) return;      // not in the middle of a task or of a name
-      if (put('noid_math_got', v)) anew('v=' + v);
+    fetch('notes.json?t=' + seen, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : []; }).then(function (all) {
+      var list = all.filter(function (n) { return newer(n.v, ver); });
+      if (!list.length || list[0].v == NEWS.v) return;
+      NEWS.list = list; NEWS.v = list[0].v; NEWS.due = get('noid_math_got') != NEWS.v;      // asked for already and still the old page: the server is late, the mark in the corner is enough
+      el('ver').textContent = 'v' + ver + ' → ' + NEWS.v; el('ver').classList.add('new');
+      if (NEWS.due && (!window.NOIDMATH || NOIDMATH.calm())) NEWS.show();
     }).catch(function () { });
   }
   if (vv) { vv.addEventListener('resize', look); vv.addEventListener('scroll', place); }
@@ -51,9 +78,11 @@
   document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('ver').textContent = 'v' + ver;
     document.getElementById('unzoom').addEventListener('click', function () { anew('z=' + Date.now()); });
-    look();
+    el('ver').addEventListener('click', NEWS.show);
+    el('nget').addEventListener('click', NEWS.get);
+    el('nlater').addEventListener('click', NEWS.hide);
+    look(); news(); setInterval(news, 60000);
   });
-  news();
 })();
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 8c0-5 5-6 8-3' fill='none' stroke='%23a8875a' stroke-width='2'/%3E%3Ccircle cx='25' cy='5' r='3' fill='%23ff9b1a'/%3E%3Ccircle cx='16' cy='19' r='11' fill='%2322252d'/%3E%3C/svg%3E">
@@ -66,7 +95,24 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #unzoom{position:fixed;left:0;top:0;width:128px;height:128px;border:4px solid #fff;border-radius:50%;background:#22a550;color:#fff;display:none;place-items:center;padding:0;transform-origin:0 0;box-shadow:0 6px 24px rgba(0,0,0,.6)}
 .zoomed #unzoom{display:grid}
 #unzoom svg{width:70px;height:70px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-#ver{position:fixed;left:calc(env(safe-area-inset-left) + 8px);bottom:calc(env(safe-area-inset-bottom) + 5px);font-size:11px;font-weight:700;color:#ffe8c2;opacity:.55;pointer-events:none}
+#ver{position:fixed;left:calc(env(safe-area-inset-left) + 8px);bottom:calc(env(safe-area-inset-bottom) + 5px);font:inherit;font-size:11px;font-weight:700;color:#ffe8c2;opacity:.55;pointer-events:none;border:0;background:none;padding:0}
+#ver.new{pointer-events:auto;opacity:1;font-size:13px;height:32px;padding:0 12px;border-radius:16px;background:#22a550;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}
+/* the card about a newer version: it comes down from the top */
+#news{position:fixed;inset:0;display:none;background:rgba(20,8,0,.55);padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px)}
+#news.on{display:block}
+#news section{max-width:480px;max-height:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;border-radius:18px;background:var(--paper);color:var(--ink);box-shadow:0 12px 34px rgba(0,0,0,.6);animation:down .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes down{from{transform:translateY(-110%)}}
+#news header{flex:none;display:flex;align-items:center;justify-content:space-between}
+#news h2{margin:0;font-size:22px;font-weight:800}
+#news .ic{border:0;padding:0;cursor:pointer;color:inherit;margin:-6px -8px -6px 0;opacity:.6}
+#news .ic svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#nlist{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font-size:16px;line-height:1.35;font-weight:600}
+#nlist *{touch-action:pan-y}
+#nlist h3{margin:10px 0 4px;font-size:14px;opacity:.6}
+#nlist h3:first-child{margin-top:0}
+#nlist ul{margin:0;padding-left:20px}
+#nlist li{margin:0 0 6px}
+#nget{flex:none;height:54px;border:0;border-radius:14px;background:#22a550;color:#fff;font:inherit;font-weight:800;font-size:20px;cursor:pointer;box-shadow:0 4px 0 #13702f}
 #wood{position:fixed;inset:0;width:100%;height:100%}
 #app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 
@@ -435,7 +481,12 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
   <div id="list"></div>
   <button id="more" aria-label="new save"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
-<div id="ver"></div>
+<button id="ver" aria-label="version"></button>
+<div id="news"><section>
+  <header><h2 id="nv"></h2><button id="nlater" class="ic" aria-label="later"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="nlist" class="scroll"></div>
+  <button id="nget"></button>
+</section></div>
 <canvas id="gl"></canvas>
 <button id="unzoom" aria-label="zoom out"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5L21 21M7 10h6"/></svg></button>
 <script src="model.js"></script>

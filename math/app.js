@@ -29,7 +29,23 @@
   const save = open(all.cur);
   const keepAll = () => write(KEY + '_saves', all);
   const round = () => Math.floor(save.s);
-  const keep = () => { save.rd[round()].p = save.s % 1; write(keyOf(all.cur), save); };
+  const keep = () => { save.rd[round()].p = save.s % 1; if (S.phase == 'play' && S.task) save.run = runOf(); write(keyOf(all.cur), save); };
+  // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
+  // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
+  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, full: S.full, pot: S.pot, bet: S.bet, screen: S.screen || '', at: Date.now() });
+  const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
+  function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
+    const r = save.run;
+    try {
+      if (!r || r.lv != round() || !(r.t > 0) || !(r.T >= r.t)) return false;
+      const c = M.cfg(r.lv), layers = r.L.map(([k, v]) => ({ k, v })), task = { layers, x: r.x, rhs: M.value(layers, r.x), par: M.par(layers, c) }, hist = [];
+      let st = { layers: M.clone(layers), rhs: task.rhs };
+      for (const op of r.ops) { hist.push({ html: eqHtml(st.layers, st.rhs, true), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
+      if (!st.layers.length || !Number.isInteger(st.rhs)) return false;
+      deal(true, { task, more: { layers: st.layers, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, t: r.t, T: r.T, full: r.full, pot: r.pot } });
+      return true;
+    } catch (e) { return false; }
+  }
 
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
@@ -240,7 +256,7 @@
   };
   dial.addEventListener('pointerup', e => lift(e, true));
   dial.addEventListener('pointercancel', e => lift(e, false));
-  function press(arm, v) { if (S.phase == 'play' && !S.paused) doOp(toOp(arm, v)); }
+  function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) doOp(toOp(arm, v)); }
 
   // ---- the keyboard: a sign half-selects its arm, digits pick the number ----
   // "1" may be 1 or the start of 16: a pause decides. The pause is tuned to the hands at the keys: it is a little
@@ -279,7 +295,7 @@
   const KEYS = { '+': '+', '-': '-', '_': '-', '−': '-', '*': '*', 'x': '*', 'X': '*', 'х': '*', 'Х': '*', '×': '*', '/': '/', ':': '/', '÷': '/', ArrowUp: '+', ArrowDown: '-', ArrowRight: '*', ArrowLeft: '/' };
   const CODES = { NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', Slash: '/', Minus: '-' };
   addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || S.held) return;
     if (S.naming) { if (e.key == 'Escape') nameShow(null); return; }      // a name is being typed
     wake();
     if (S.screen == 'saves' || S.screen == 'map') { if (e.key == 'Escape') pause(false); return; }
@@ -354,11 +370,12 @@
       return;
     }
     const hue = HUE[op.k];
-    S.hist.push({ html: eqHtml(S.layers, S.rhs, true), op });
+    S.hist.push({ html: eqHtml(S.layers, S.rhs, true), op }); if (!auto) S.ops.push(op);
     S.layers = r.layers; S.rhs = r.rhs; S.moves++; S.idle = 0;
     if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par)); }
     const done = !S.layers.length;
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
+    if (!auto) keepRun();
     const from = seg ? mid(seg) : mid(dial), topChip = eq.querySelector('.sh.top>.chip') || eq.querySelector('.bomb'), num = eq.querySelector('.rhs');
     const lt = mid(topChip), topBox = (eq.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), label = M.opText(op);
     let calc = null;
@@ -419,7 +436,7 @@
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
-    keep(); pickOpen(false);
+    save.run = null; keep(); pickOpen(false);
     body.classList.remove('hurry'); body.classList.add('safe');
     const num = eq.querySelector('.rhs'), b = eq.querySelector('.bomb'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
     play([
@@ -604,7 +621,7 @@
   function boom() {
     flush();
     S.phase = 'boom'; S.t = 0; pickOpen(false);
-    progress(M.BLAST, 0); save.lost++; keep();
+    progress(M.BLAST, 0); save.lost++; save.run = null; keep();
     const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash'), coins = stackAt(), lost = stackN;
     fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px'); sheet.style.setProperty('--bx', b.offsetLeft + b.offsetWidth / 2 + 'px'); sheet.style.setProperty('--by', b.offsetTop + b.offsetHeight / 2 + 'px');
     body.classList.remove('hurry'); hud();
@@ -657,28 +674,30 @@
     if (done != null) pause(true, 'map', { done });
     else if (save.lost > 1 && r) { save.lost = 0; keep(); pause(true, 'map', { ease: r - 1 }); }
   }
-  function deal(first) {
+  function deal(first, kept) {      // kept: a bomb from before a reload, see resume()
     flush();
     const level = round(), old = S.cfg, c = M.cfg(level);
-    let task;
-    for (let i = 0; i < 6; i++) { task = M.make(level, null, save.s % 1); if (M.text(task.layers) + task.rhs != lastText) break; }
+    let task = kept && kept.task;
+    for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, save.s % 1); if (M.text(task.layers) + task.rhs != lastText) break; }
     lastText = M.text(task.layers) + task.rhs;
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, due: 0 });
+      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, due: 0 });
       S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true);
+      S.full = S.pot = M.stake(task.par);
+      if (kept) Object.assign(S, kept.more);
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickOpen(false); noteShow();
       if (first || c.level != old.level) {
         const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : []);
         kb.arm = null; kb.buf = ''; buildDial(fresh);
       }
-      hud(); render();
+      $('#hist').dataset.n = -1; hud(); render(); keepRun();
     };
     clearTimeout(dealTimer);
-    if (first) return set();
+    if (first) { sheet.classList.remove('out'); return set(); }
     sheet.classList.add('out');
     dealTimer = setTimeout(() => {
-      set(); after(); sheet.classList.remove('out'); sheet.classList.add('in'); void sheet.offsetWidth; sheet.classList.remove('in');
+      set(); after(); offer(); sheet.classList.remove('out'); sheet.classList.add('in'); void sheet.offsetWidth; sheet.classList.remove('in');
     }, 270);
   }
 
@@ -694,6 +713,7 @@
       const p = mid($('#spark')), hot = sec <= 10; FX.sparks(p, ['#ffd23e', '#ff7a1a', '#fff'], hot ? 26 : 7, hot ? 340 : 190, { life: [.25, .6] });
       if (hot) { const c = mid(eq.querySelector('.bomb')); FX.shock(c[0], c[1], .3, 420, '#ff4a36'); FX.kick(1.5 + (10 - sec) * .3); }
     }
+    if (!force && sec != lastSec) keepRun();
     lastSec = sec;
   }
   const shelf = () => save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
@@ -706,7 +726,7 @@
   let last = 0;
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
-    if (S.phase == 'play' && !S.paused) {
+    if (S.phase == 'play' && !S.paused && !S.held) {
       if (S.started) { S.t -= dt; if (S.t <= 0) boom(); else melt(); }
       S.idle += dt;
       if (!pick.open) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
@@ -791,9 +811,9 @@
   const BIN = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>', GRID = '<svg class="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
   // another player sits down: everything on the table is theirs from here
   function useSave(id) {
-    keep(); all.cur = id; keepAll();
+    keepRun(); all.cur = id; keepAll();
     const o = open(id); for (const k in save) delete save[k]; Object.assign(save, o);
-    S.passed = null; optShow(); $('#hist').dataset.n = -1; deal(true);
+    S.passed = null; optShow(); if (!resume()) deal(true);
   }
   $('#list').addEventListener('click', e => {
     const b = e.target.closest('[data-do]'); if (!b) return;
@@ -834,6 +854,14 @@
     all.list.find(a => a.id == id).name = name; keepAll(); savesShow();
   });
   $('#nbye').addEventListener('click', () => nameShow(null));
+  // ---- a newer version ----
+  // The top of index.html finds it and has the card with its number, its changes and the button. When to show it is
+  // decided here: at once over a screen or a bomb nobody has touched yet, otherwise between two bombs. Until then a
+  // green mark stands in the corner. While the card is open the game is held.
+  const offer = () => { if (window.NEWS && NEWS.due) NEWS.show(); };
+  const calm = () => !S.naming && (S.paused || S.phase == 'play' && !S.moves && S.guess == null && S.used < 3);
+  const hold = on => { S.held = on; if (on) pickOpen(false); };
+
   $('#pause').addEventListener('click', () => pause(true));
   $('#bag').addEventListener('click', () => pause(true, 'vault'));      // the game waits while the player looks at the coins
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
@@ -846,8 +874,9 @@
   });
   optShow();
   $('#snd').addEventListener('click', () => { all.mute = all.mute ? 0 : 1; keepAll(); hud(); wake(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.started && !S.paused) pause(true); });
-  const field = e => !!e.target.closest && !!e.target.closest('input');      // the name field keeps its own touches
+  addEventListener('pagehide', keepRun);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keepRun(); if (document.hidden && S.started && !S.paused) pause(true); });
+  const field = e => !!e.target.closest && !!e.target.closest('input,.scroll');      // the name field and a list that scrolls keep their own touches
   addEventListener('contextmenu', e => { if (!field(e)) e.preventDefault(); });
   // The page never zooms or scrolls. iOS Safari ignores user-scalable=no, and a quick double tap on the joystick would
   // zoom into it, so the browser's own gestures are stopped at the first touch. Pointer events still come, so every tap
@@ -875,14 +904,14 @@
   const hooks = { tier: null };
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
-    S, save, model: M, hooks, screen: what => pause(!!what, what),
+    S, save, model: M, hooks, calm, hold, keepRun, screen: what => pause(!!what, what),
     guess(n) { pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started) {
       flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
       const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
-      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, due: 0 });
+      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true); $('#stars').innerHTML = ''; pickOpen(false); noteShow(); render();
     },
@@ -890,7 +919,13 @@
     flush, text: () => M.text(S.layers) + ' = ' + S.rhs,
   };
 
-  // who plays is asked when there is more than one save; a player who has been here before starts from the map
-  paintWood(); deal(true); requestAnimationFrame(frame);
-  if (all.list.length > 1) pause(true, 'saves'); else if (save.n) pause(true, 'map');
+  // A reload comes back to where the player was: to the screen that was open, or to the bomb under the pause. After a
+  // longer break who plays is asked first, when there is more than one save; a lone player starts from the map.
+  paintWood();
+  const back = save.run && Date.now() - save.run.at < 2 * 3600e3 ? save.run.screen : null, kept = resume();
+  if (!kept) deal(true);
+  requestAnimationFrame(frame);
+  if (kept && back != null) pause(true, back == 'map' || back == 'saves' ? back : 'veil');
+  else if (all.list.length > 1) pause(true, 'saves'); else if (save.n) pause(true, 'map');
+  if (calm()) offer();
 })();

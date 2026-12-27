@@ -6,7 +6,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { open, root } from './harness.mjs';
+import { open as launch, root } from './harness.mjs';
+
+// at most five browsers at a time: with more of them the machine is too busy for the checks that look at the clock
+let free = 5; const line = [];
+async function open(...a) {
+  if (free) free--; else await new Promise(r => line.push(r));
+  const g = await launch(...a), close = g.browser.close.bind(g.browser);
+  g.browser.close = async () => { await close(); const next = line.shift(); next ? next() : free++; };
+  return g;
+}
 
 const out = process.argv[2] || path.join(root, 'shots');
 fs.mkdirSync(out, { recursive: true });
@@ -100,6 +109,8 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
   eq([M.pot(14, 1, 1), M.pot(14, .5, 1), M.pot(14, 1, .5), M.pot(14, .5, .5), M.pot(14, 0, 1), M.pot(14, 1, 0)], [14, 7, 7, 4, 1, 1], 'it melts with time and with steps, but for the last coin');
   eq([M.prize(14, 0), M.prize(14, 4), M.prize(14, 8)], [14, 70, 126], 'every tier counts the stake once more');
 }
+{ const notes = JSON.parse(fs.readFileSync(path.join(root, 'math/notes.json'), 'utf8')), v = /name="version" content="([^"]+)"/.exec(fs.readFileSync(path.join(root, 'math/index.html'), 'utf8'))[1];
+  eq(notes[0].v, v, 'the version of the page heads the list of changes'); ok(notes.every(n => n.ru.length && n.ru.length == n.en.length), 'every version says what has changed, in both languages'); }
 console.log(fails ? `model: ${fails} failed` : 'model: ok');
 
 // ---------- the page: parts that do not depend on each other, each in a browser of its own ----------
@@ -170,11 +181,7 @@ ok(await page.evaluate(() => document.querySelector('.arm[data-arm="/"]').classL
 await shot('math-5-keyboard-arm');
 await page.keyboard.press('3');
 eq(await text(), 'x + 17 = 21', '/ 3 divides at once: no other prime begins with 3');
-await page.keyboard.press('-'); await page.keyboard.press('1');
-await sleep(60);
-eq(await text(), 'x + 17 = 21', 'after "− 1" nothing yet: it may be 16');
-ok(await page.evaluate(() => [...document.querySelectorAll('.arm[data-arm="-"] .seg.cand')].map(e => e.dataset.v).join()) == '1,16', '1 and 16 are lit as candidates');
-await page.keyboard.press('Backspace');
+eq(await page.evaluate(() => { for (const key of ['-', '1']) dispatchEvent(new KeyboardEvent('keydown', { key })); const got = [NOIDMATH.text(), [...document.querySelectorAll('.arm[data-arm="-"] .seg.cand')].map(e => e.dataset.v).join()]; dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' })); return got; }), ['x + 17 = 21', '1,16'], 'after "− 1" nothing yet: it may be 16, and both are lit');
 await page.evaluate(() => { for (const key of ['1', '6']) dispatchEvent(new KeyboardEvent('keydown', { key })); });      // no slower than fingers, however busy the machine is
 eq(await text(), 'x + 1 = 5', '"1" then "6" quickly is −16');
 await shot('math-6-keyboard-digit');
@@ -307,11 +314,11 @@ await shot('math-10-landscape');
   const srv = http.createServer((q, a) => {
     const u = new URL(q.url, 'http://x'), f = path.join(root, 'math', u.pathname == '/' ? 'index.html' : path.basename(u.pathname));
     if (!fs.existsSync(f)) { a.writeHead(404); return a.end(); }
-    let t = fs.readFileSync(f, 'utf8'); if (ver && (u.searchParams.has('t') || u.searchParams.has('v'))) t = t.replace(/name="version" content="[^"]+"/, `name="version" content="${ver}"`);
+    let t = fs.readFileSync(f, 'utf8'); if (ver && f.endsWith('notes.json')) t = JSON.stringify([{ v: ver, en: ['third'] }, { v: '98.0', en: ['first', 'second'] }].concat(JSON.parse(t))); if (ver && u.searchParams.has('v')) t = t.replace(/name="version" content="[^"]+"/, `name="version" content="${ver}"`);
     a.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' }); a.end(t);
   }).listen(0);
   await new Promise(r => srv.once('listening', r));
-  const url = `http://localhost:${srv.address().port}/`, g = await open(url, { w: 390, h: 844, dsf: 1 }), { page, sleep } = g;
+  const url = `http://localhost:${srv.address().port}/`, g = await open(url, { w: 390, h: 844, dsf: 1 }), { page, sleep } = g, shot = name => page.screenshot({ path: path.join(out, name + '.png') });
   const zoom = z => page.evaluate(z => { Object.defineProperty(visualViewport, 'scale', { configurable: true, get: () => z }); visualViewport.dispatchEvent(new Event('resize')); }, z);
   const where = () => page.evaluate(() => location.search.replace(/\d{6,}/, 'N'));
   try {
@@ -320,7 +327,31 @@ await shot('math-10-landscape');
     await zoom(2); await sleep(900);
     eq(await page.evaluate(() => { const b = document.querySelector('#unzoom').getBoundingClientRect(), e = new Event('touchstart', { cancelable: true, bubbles: true }); e.touches = [1]; document.querySelector('#dial').dispatchEvent(e); return [getComputedStyle(document.querySelector('#unzoom')).display, Math.round(b.width), getComputedStyle(document.querySelector('#dial')).touchAction, e.defaultPrevented]; }), ['grid', 64, 'auto', false], 'zoomed again at once: no endless reloads, but a button, and the fingers are free to pinch');
     await zoom(1); await sleep(60); eq(await page.evaluate(() => [getComputedStyle(document.querySelector('#unzoom')).display, getComputedStyle(document.querySelector('#dial')).touchAction]), ['none', 'none'], 'back at the plain scale the gestures are stopped again');
-    ver = '99.1'; await page.goto(url); await sleep(900); eq([await where(), await page.evaluate(() => document.querySelector('#ver').textContent)], ['?v=99.1', 'v99.1'], 'an old copy moves to the version that is out');
+
+    // a reload in the middle of a bomb: everything on the table comes back, and the clock waits
+    const table = () => page.evaluate(() => { const { S } = NOIDMATH; return [NOIDMATH.text(), S.task.x, S.moves, S.guess, S.bet, S.full, Math.round(S.t), S.T, S.hist.length, S.left.toFixed(3), document.querySelector('#noteN').textContent, document.querySelectorAll('#stack i').length]; });
+    await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(4.4); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(4); NOIDMATH.op('/', 2); NOIDMATH.S.t = 41.4; }); await sleep(150);
+    const was = await table(); await page.reload(); await sleep(500);
+    eq([await table(), await page.evaluate(() => [NOIDMATH.S.paused, NOIDMATH.S.screen, +NOIDMATH.save.s.toFixed(1), document.querySelectorAll('#hist div').length])], [was, [true, 'veil', 4.4, 1]], 'a reload puts the bomb back: moves, time, guess, stake');
+    await sleep(700); eq((await table())[6], was[6], 'the clock stands until the player taps');
+    await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); }); eq(await page.evaluate(() => NOIDMATH.S.phase), 'won', 'and it can be opened from there');
+    await sleep(1500); const c0 = await page.evaluate(() => [NOIDMATH.save.n, NOIDMATH.save.coins]); await page.reload(); await sleep(400);
+    eq([await page.evaluate(() => [NOIDMATH.save.n, NOIDMATH.save.coins]), await page.evaluate(() => [NOIDMATH.S.moves, NOIDMATH.S.phase])], [c0, [0, 'play']], 'a reload in the middle of the reward: the reward is kept and counted once');
+    await page.evaluate(() => { NOIDMATH.save.run.ops = [{ k: 'a', v: 1e6 }]; const j = JSON.stringify(NOIDMATH.save); NOIDMATH.S.phase = 'won'; localStorage.setItem('noid_math', j); }); await page.reload(); await sleep(400);
+    eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.moves]), ['play', 0], 'a kept bomb that does not add up is dropped for a new one');
+
+    // a newer version: nothing moves by itself, a bomb in play is not interrupted, the card comes between two bombs
+    const card = () => page.evaluate(() => [document.querySelector('#news').classList.contains('on'), !!NOIDMATH.S.held]);
+    await page.waitForNetworkIdle({ idleTime: 250 });      // this page has asked about versions already and has its answer
+    ver = '99.1'; await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.op('/', 2); }); await page.reload(); await sleep(600);
+    eq([await card(), await page.evaluate(() => [document.querySelector('#nv').textContent, [...document.querySelectorAll('#nlist h3')].slice(0, 2).map(e => e.textContent), [...document.querySelectorAll('#nlist li')].slice(0, 3).map(e => e.textContent), document.querySelectorAll('#nlist h3').length])], [[true, true], ['New version 99.1', ['99.1', '98.0'], ['third', 'first', 'second'], 2]], 'the card: number and the changes of every version missed, none of the old ones');
+    await shot('math-14-news');
+    await page.click('#nlater'); eq([await card(), await page.evaluate(() => [document.querySelector('#ver').textContent.includes('→ 99.1'), NOIDMATH.S.moves])], [[false, false], [true, 1]], 'later: the game goes on, a mark stays in the corner');
+    await page.evaluate(() => { NOIDMATH.screen(''); NEWS.due = true; }); eq([await page.evaluate(() => NOIDMATH.calm()), (await card())[0]], [false, false], 'a bomb in play is not interrupted');
+    await page.evaluate(() => { NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); }); await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 8000 }); await sleep(100); eq(await card(), [true, true], 'between two bombs the card comes');
+    await page.click('#nlater'); await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(2); NOIDMATH.op('/', 2); NOIDMATH.S.t = 40.45; }); const mid = await table();
+    await page.click('#ver'); await page.click('#nget'); await sleep(900);
+    eq([(await where()).replace(/-N/, ''), await page.evaluate(() => document.querySelector('#ver').textContent), await table(), await card()], ['?v=99.1', 'v99.1', mid, [false, false]], 'Update: the new version, and the same bomb on the table');
   } catch (e) { ok(false, 'the web part broke off: ' + e.stack); }
   ok(!g.errors.filter(e => !/404/.test(e)).length, 'page errors:\n' + g.errors.join('\n'));
   await g.browser.close(); srv.close();
@@ -367,11 +398,11 @@ await shot('math-10-landscape');
 }), (async () => {
   // a visit after the update: the progress from before the saves is the first save, and two saves ask who plays
   const old = { s: 4.6, n: 30, mute: 1, frac: 1, pace: 6, coins: 512, caps: [3, 1, 0, 0, 0, 0, 0, 0, 0] };
-  await Promise.all([[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], false]]].map(async ([seed, want], i) => {
+  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], false]]].entries()) {
     const g = await open('math/index.html', { w: 390, h: 844, dsf: 1, seed }); await g.sleep(300);
     eq(await g.page.evaluate(() => { const on = document.querySelector('.over.on').id; NOIDMATH.screen('saves'); return [on, Math.floor(NOIDMATH.save.s), NOIDMATH.save.coins, NOIDMATH.save.frac, document.querySelectorAll('.sv').length, NOIDMATH.save.rd.map(d => d.best), document.querySelector('#snd').classList.contains('off')]; }), want, 'an old save, visit ' + i);
     ok(!g.errors.length, 'page errors:\n' + g.errors.join('\n')); await g.browser.close();
-  }));
+  }
 })()]);
 console.log(fails ? `${fails} FAILED` : 'math: all ok');
 process.exit(fails ? 1 : 0);

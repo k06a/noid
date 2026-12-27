@@ -146,8 +146,13 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Up to six saves with names of their own (the name on the map or on the pause screen). A save is a whole player:
   rounds and stars, pace, coins, capsules, the way division is written. With more than one the game asks who plays.
   Kept in the browser: the first under `noid_math`, others under `noid_math_<id>`, the list under `noid_math_saves`.
-- The page shows its version in the corner (`<meta name="version">`, raise it with every change): an open page asks
-  the server for a newer one and moves to it, and a page that finds itself zoomed in Safari gets out by itself.
+- A reload loses nothing: the bomb on the table is written down with every move and every second (the task and the
+  moves; the rest is worked out again) and comes back under the pause.
+- Updates: the page shows its version in the corner and asks the server for `math/notes.json` every minute. A newer
+  version is announced by a card with its number, what has changed since the version at hand and an **Update** button;
+  it waits for the end of the bomb in play. With every change raise `<meta name="version">` and add an entry on top of
+  `notes.json` (Russian and English); the test checks that they agree.
+- A page that finds itself zoomed in Safari gets out by itself.
 - The guess: a yellow note on the sheet says what the code is before the bomb is open (a calculator with an eraser
   takes the place of the dial; `=` on the keyboard). The moves still have to be made, and then the note is checked.
 - The stake: a stack of coins on the sheet, in columns of ten. It melts with time and with every step done until the
