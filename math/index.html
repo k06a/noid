@@ -8,7 +8,7 @@
 <title>NOID Math</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 8c0-5 5-6 8-3' fill='none' stroke='%23a8875a' stroke-width='2'/%3E%3Ccircle cx='25' cy='5' r='3' fill='%23ff9b1a'/%3E%3Ccircle cx='16' cy='19' r='11' fill='%2322252d'/%3E%3C/svg%3E">
 <style>
-:root{--add:#2f7fe0;--mul:#f0861f;--ink:#1c2747;--paper:#f8f4e7;--D:min(92vw,44vh,400px)}
+:root{--add:#2f7fe0;--mul:#f0861f;--neg:#8a4fe0;--ink:#1c2747;--paper:#f8f4e7;--D:min(92vw,44vh,400px)}
 @supports (height:1dvh){:root{--D:min(92vw,44dvh,400px)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#5d3b20;color:#fff;font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
@@ -62,15 +62,18 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .sh{display:inline-flex;align-items:center;gap:.16em;padding:.13em .2em;border-radius:.36em;border:.04em solid}
 .sh.a{background:#dce9fb;border-color:#a9c8f0}
 .sh.m,.sh.d{background:#fde6c9;border-color:#f3c088}
+.sh.n{background:#eadffb;border-color:#c5a8f0}
 .sh.top{box-shadow:0 .05em .16em rgba(20,8,0,.28)}
 .sh.top.a{border-color:#2f7fe0;border-width:.06em}
 .sh.top.m,.sh.top.d{border-color:#ee7f12;border-width:.06em}
+.sh.top.n{border-color:#8a4fe0;border-width:.06em}
 #hist .sh{border-color:transparent;background:none;padding:0 .1em}
 .sh.born{animation:born .32s}
 .sh.nudge>.chip{animation:nudge .9s ease-in-out infinite}
 .chip{display:inline-flex;align-items:center;gap:.12em}
 .chip i{font-style:normal}
 .sh.a>.chip{color:#1b56ab}
+.sh.n>.chip{color:#6a2fc4}
 .sh.m>.chip,.sh.d>.chip,.sh.d>.bar{color:#b35705}
 .sh.d{flex-direction:column;gap:.09em;padding:.13em .26em}
 .sh.d>.num{display:inline-flex;align-items:center}
@@ -152,6 +155,13 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #dial .hub text{font-size:9px;fill:#aeb4c4}
 #dial .hub text.on{fill:#fff}
 #dial .hub text.off{opacity:.25}
+#dial .hub.flip{--c:#8a4fe0;transition:opacity .15s}
+#dial .hub.flip circle{fill:var(--c);stroke:rgba(255,255,255,.3)}
+#dial .hub.flip text{font-size:21px;fill:#fff}
+#dial .hub.flip.dim{opacity:.4}
+#dial .hub.flip.hot circle{fill:#fff}
+#dial .hub.flip.hot text{fill:var(--c)}
+#dial .hub.flip.hint circle,#dial .hub.flip.new circle{animation:glow .9s ease-in-out infinite}
 #dial .knob{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.7);stroke-width:1;pointer-events:none;transition:transform .16s,opacity .16s;opacity:0}
 #dial.drag .knob{opacity:1;transition:none}
 .demo-on #dial{pointer-events:none}

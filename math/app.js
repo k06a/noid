@@ -101,18 +101,21 @@
     let h = bomb(mini);
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
-      if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b></span></span>`;
+      if (l.k == 'a' && l.v > 0 && i && L[i - 1].k == 'n') h = `<span class="sh a${t}"><span class="chip"><b>${l.v}</b></span>${h}</span>`;      // 5 − x
+      else if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b></span></span>`;
+      else if (l.k == 'n') h = `<span class="sh n${t}"><span class="chip"><b>−</b></span>${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}</span>`;
       else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}</span>`;
       else if (save.frac) h = `<span class="sh d${t}"><span class="num">${h}</span><span class="bar"></span><span class="chip"><b>${l.v}</b></span></span>`;
       else h = `<span class="sh d row${t}">${i && L[i - 1].k == 'a' ? `<span class="par">${h}</span>` : h}<span class="chip"><i>÷</i><b>${l.v}</b></span></span>`;
     });
     return `<span class="lhs">${h}</span>`;
   }
+  const colOf = op => op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
   const eqHtml = (L, n, mini) => lhsHtml(L, mini) + `<span class="eqs">=</span><span class="rhs">${fmt(n)}</span>`;
 
   function render() {
     eq.innerHTML = eqHtml(S.layers, S.shown);
-    const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${h.op.k == 'a' ? 'var(--add)' : 'var(--mul)'}">${M.opText(h.op)}</em></div>`).join('');
+    const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${M.opText(h.op)}</em></div>`).join('');
     if ($('#hist').dataset.n != S.hist.length) { $('#hist').innerHTML = hl; $('#hist').dataset.n = S.hist.length; }
     fit(); clockText(true); dims();
   }
@@ -132,9 +135,9 @@
   const ARMS = [['+', -90, 'add'], ['-', 90, 'add'], ['*', 0, 'mul'], ['/', 180, 'mul']];
   const D = { R0: 21, t: 30, n: 2, R: 81 };
   const nums = arm => arm == '+' || arm == '-' ? S.cfg.segs : S.cfg.primes;
-  const toOp = (arm, v) => arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
-  const armOf = op => op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
-  const segEl = (arm, v) => dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
+  const toOp = (arm, v) => arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
+  const armOf = op => op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
+  const segEl = (arm, v) => arm == 'n' ? dial.querySelector('.hub.flip') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
   const pt = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
   function sector(deg, r0, r1) {
     const a0 = (deg - 45) * Math.PI / 180, a1 = (deg + 45) * Math.PI / 180, g = 1.1, i0 = Math.asin(g / r0), i1 = Math.asin(g / r1);
@@ -158,7 +161,9 @@
       });
       h += '</g>';
     }
-    h += `<g class="hub"><circle r="${D.R0 - 1.5}"/>` + ARMS.map(([arm, deg]) => `<text data-arm="${arm}" class="${nums(arm).length ? '' : 'off'}" x="${(11.5 * Math.cos(deg * Math.PI / 180)).toFixed(1)}" y="${(11.5 * Math.sin(deg * Math.PI / 180)).toFixed(1)}">${SIGN[arm]}</text>`).join('') + '</g><circle class="knob" r="9"/>';
+    // the hub shows the four signs; once the tasks subtract the bomb it is a button of its own: ±, both sides times −1
+    h += c.flip ? `<g class="hub flip${fresh && fresh.includes('n') ? ' new' : ''}"><circle r="${D.R0 - 1.5}"/><text y=".5">±</text></g><circle class="knob" r="9"/>`
+      : `<g class="hub"><circle r="${D.R0 - 1.5}"/>` + ARMS.map(([arm, deg]) => `<text data-arm="${arm}" class="${nums(arm).length ? '' : 'off'}" x="${(11.5 * Math.cos(deg * Math.PI / 180)).toFixed(1)}" y="${(11.5 * Math.sin(deg * Math.PI / 180)).toFixed(1)}">${SIGN[arm]}</text>`).join('') + '</g><circle class="knob" r="9"/>';
     dial.setAttribute('viewBox', `${-R - 5} ${-R - 5} ${2 * R + 10} ${2 * R + 10}`);
     dial.innerHTML = h;
     kbShow();
@@ -170,6 +175,7 @@
       const el = segEl(arm, v);
       if (el) el.classList.toggle('dim', live && !M.apply(S, toOp(arm, v), S.cfg).ok);
     }
+    const hub = segEl('n'); if (hub) hub.classList.toggle('dim', live && !M.apply(S, toOp('n'), S.cfg).ok);
   }
   // which number is under the finger: [arm, value], 'hub', or null
   function segAt(e) {
@@ -180,18 +186,19 @@
     if (j >= list.length) j = d <= D.R0 + D.t * list.length + 12 ? list.length - 1 : -1;      // a finger just past the rim still means the last ring
     return j < 0 ? [null, x, y] : [arm, x, y, list[j]];
   }
-  let hot = null;
+  let hot = null, inHub = false;
   function setHot(el) { if (hot != el) { hot && hot.classList.remove('hot'); hot = el; hot && hot.classList.add('hot'); } }
   function track(e) {
     const [arm, x, y, v] = segAt(e), k = Math.min(1, (D.R - 6) / (Math.hypot(x, y) || 1));
     dial.querySelector('.knob').style.transform = `translate(${(x * k).toFixed(1)}px,${(y * k).toFixed(1)}px)`;
-    setHot(v ? segEl(arm, v) : null);
-    return v ? [arm, v] : null;
+    if (arm != 'hub') inHub = false;      // a finger that has left the hub is choosing a number: coming back means "none"
+    setHot(v ? segEl(arm, v) : inHub ? segEl('n') : null);
+    return v ? [arm, v] : inHub && S.cfg.flip ? ['n', 1] : null;
   }
   dial.addEventListener('pointerdown', e => {
     wake(); e.preventDefault();
     try { dial.setPointerCapture(e.pointerId); } catch (x) { }
-    dial.classList.add('drag'); kbArm(null); track(e);
+    dial.classList.add('drag'); kbArm(null); inHub = true; track(e);
   });
   dial.addEventListener('pointermove', e => { if (dial.classList.contains('drag')) track(e); });
   const lift = (e, go) => {
@@ -249,6 +256,7 @@
     if (e.key == '=' || e.key == '?' || e.key == 'g' || e.key == 'G' || e.key == 'п' || e.key == 'П') { e.preventDefault(); return pickOpen(true); }
     const arm = KEYS[e.key] || CODES[e.code];
     if (arm) { e.preventDefault(); if (kb.buf && M.typed(kb.buf, nums(kb.arm)).hit) kbCommit(); return kbArm(arm); }
+    if (S.cfg.flip && /^([±~nNтТ]|F9)$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('n', 1); }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); return kbDigit(e.key); }
     if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); if (kb.buf) kbCommit(); }
     else if (e.key == 'Backspace') { clearTimeout(kb.timer); kb.buf = ''; kbShow(); }
@@ -304,13 +312,13 @@
   function doOp(op, auto) {
     flush();
     if (S.phase != (auto ? 'demo' : 'play')) return;
-    const arm = armOf(op), seg = segEl(arm, op.v), col = op.k == 'a' ? 'var(--add)' : 'var(--mul)', r = M.apply(S, op, S.cfg);
+    const arm = armOf(op), seg = segEl(arm, op.v), col = colOf(op), r = M.apply(S, op, S.cfg);
     for (const el of dial.querySelectorAll('.hint,.new')) el.classList.remove('hint', 'new');
     if (!r.ok) {      // the move cannot be made: say where it breaks
       nope(seg); buzz(30);
       const n = eq.querySelector(r.why == 'deep' ? '.lhs' : '.rhs'); n.classList.remove('no'); void n.offsetWidth; n.classList.add('no');
       if (r.why != 'deep') {      // what the right side would have become, in red: 5 ÷ 2 is not whole, 3 − 8 is below zero
-        const v = op.k == 'a' ? S.rhs + op.v : op.k == 'm' ? S.rhs * op.v : S.rhs / op.v, bad = card(col, M.opText(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
+        const v = op.k == 'a' ? S.rhs + op.v : op.k == 'n' ? -S.rhs : op.k == 'm' ? S.rhs * op.v : S.rhs / op.v, bad = card(col, M.opText(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
         setTimeout(() => bad.remove(), 800);
       }
       return;
@@ -457,7 +465,7 @@
   function pickShow() {
     $('#lcdN').textContent = (pick.neg ? '−' : '') + pick.s;
     lcd.classList.toggle('full', pick.s.length > 1);
-    calc.classList.toggle('pos', !S.cfg.neg); calc.querySelector('[data-k=neg]').classList.toggle('on', pick.neg);
+    calc.classList.toggle('pos', !S.cfg.minus); calc.querySelector('[data-k=neg]').classList.toggle('on', pick.neg);
   }
   function pickOpen(on) {
     if (on && (S.phase != 'play' || S.paused)) return;
@@ -473,7 +481,7 @@
   function pickDo(k) {      // one key of the calculator
     if (k == 'ok') return pickOk();
     if (k == 'bye') return pickOpen(false);
-    if (k == 'neg') { if (!S.cfg.neg) return; pick.neg = !pick.neg; }
+    if (k == 'neg') { if (!S.cfg.minus) return; pick.neg = !pick.neg; }
     else if (k == 'del') { if (pick.s) pick.s = pick.s.slice(0, -1); else pick.neg = false; }
     else {
       if (pick.fresh && pick.s) { pick.s = ''; pick.neg = false; }      // the first digit writes over the old guess
@@ -532,7 +540,7 @@
   sheet.addEventListener('pointerdown', () => { wake(); skipDemo(); });
 
   // ---- the next bomb ----
-  let lastText = '';
+  let lastText = '', dealTimer = 0;
   function deal(first) {
     flush();
     const level = Math.floor(save.s), old = S.cfg, c = M.cfg(level);
@@ -545,14 +553,15 @@
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle', 'shake'); sheet.classList.remove('demo');
       $('#stars').innerHTML = ''; pickOpen(false); noteShow();
       if (first || c.level != old.level) {
-        const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]));
+        const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : []);
         kb.arm = null; kb.buf = ''; buildDial(fresh);
       }
       hud(); render();
     };
+    clearTimeout(dealTimer);
     if (first) return set();
     sheet.classList.add('out');
-    setTimeout(() => {
+    dealTimer = setTimeout(() => {
       set(); sheet.classList.remove('out'); sheet.classList.add('in'); void sheet.offsetWidth; sheet.classList.remove('in');
     }, 270);
   }
@@ -646,7 +655,7 @@
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started) {
-      flush();
+      flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
       const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
       Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false });
       S.T = S.t = M.fuse(S.task.par, save.pace);

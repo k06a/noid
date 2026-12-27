@@ -24,15 +24,15 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its leve
     const t = M.make(lv, rnd), name = `level ${lv}: ${M.text(t.layers)} = ${t.rhs}`;
     ok(M.value(t.layers, t.x) == t.rhs, name + ' is not true for x = ' + t.x);
     ok(t.layers.length >= c.d[0] && t.layers.length <= c.d[1], name + ' has the wrong depth');
-    ok(Math.abs(t.rhs) <= c.cap && (c.neg || t.rhs > 0 && t.x > 0), name + ' leaves the range');
-    ok(t.layers.every(l => l.k == 'a' || c.primes.includes(l.v)), name + ' has a factor that is not on the joystick');
+    ok(Math.abs(t.rhs) <= c.cap && (c.minus || t.rhs > 0 && t.x > 0), name + ' leaves the range');
+    ok(t.layers.every(l => l.k == 'a' || l.k == 'n' && c.flip || c.primes.includes(l.v)), name + ' has a factor that is not on the joystick');
     let st = { layers: t.layers, rhs: t.rhs }, n = 0;
     for (const op of M.solve(t.layers, c)) { const r = M.apply(st, op, c); if (!r.ok) { ok(false, name + ' refuses ' + M.opText(op) + ' (' + r.why + ')'); break; } st = r; n++; }
     ok(!st.layers.length && st.rhs == t.x && n == t.par, name + ' does not open in par');
   }
 }
 {
-  const c = M.cfg(6), st = (a, x) => ({ layers: L(a), rhs: M.value(L(a), x) });
+  const c = M.cfg(5), z = M.cfg(8), st = (a, x) => ({ layers: L(a), rhs: M.value(L(a), x) });
   let r = M.apply(st([['a', 3], ['m', 2]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['cancel', 'a3', 5], '2·(x + 3) ÷ 2');
   r = M.apply(st([['a', 3]], 2), { k: 'a', v: -1 }, c); eq([r.fx, flat(r), r.rhs], ['merge', 'a2', 4], 'x + 3 − 1');
   r = M.apply(st([['a', 3]], 2), { k: 'a', v: -4 }, c); eq([r.fx, flat(r), r.rhs], ['merge', 'a-1', 1], 'x + 3 − 4');
@@ -48,6 +48,18 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its leve
   r = M.apply(st([['m', 3], ['a', 4]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['wrap', 'm3 a4 d2', 5], '(3·x + 4) ÷ 2 has no common factor');
   r = M.apply(st([['m', 3]], 4), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['wrap', 'm3 d2', 6], '3·x ÷ 2');
   r = M.apply(st([['d', 3]], 6), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['merge', 'd6', 1], 'x / 3 ÷ 2');
+  const NEG = { k: 'n', v: -1 };
+  eq([M.text(L([['n', -1], ['a', 5]])), M.text(L([['m', 2], ['n', -1], ['a', -5]])), M.text(L([['a', 3], ['n', -1]])), M.value(L([['n', -1], ['a', 5]]), 3)], ['5 − x', '−2·x − 5', '−(x + 3)', 2], 'the sign as it is written');
+  r = M.apply(st([['n', -1]], 3), NEG, z); eq([r.fx, flat(r), r.rhs], ['cancel', '', 3], '−x = −3, times −1');
+  r = M.apply(st([['n', -1], ['a', 5]], 3), NEG, z); eq([r.fx, flat(r), r.rhs], ['share', 'a-5', -2], '5 − x = 2, times −1');
+  r = M.apply(st([['a', 3]], 2), NEG, z); eq([r.fx, flat(r), r.rhs], ['wrap', 'a3 n-1', -5], 'x + 3 = 5, times −1');
+  r = M.apply(st([['m', 2], ['n', -1]], 3), { k: 'd', v: 2 }, z); eq([r.fx, flat(r), r.rhs], ['cancel', 'n-1', -3], '−2·x ÷ 2');
+  r = M.apply(st([['m', 2], ['n', -1], ['a', 4]], 3), { k: 'd', v: 2 }, z); eq([r.fx, flat(r), r.rhs], ['share', 'n-1 a2', -1], '(4 − 2·x) ÷ 2');
+  r = M.apply(st([['a', 3]], 2), NEG, c); eq([r.ok, r.why], [false, 'neg'], 'no sign change before the right side may go below zero');
+  { let bad = 0; const ops = [NEG, { k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'm', v: 3 }, { k: 'd', v: 2 }, { k: 'd', v: 3 }];      // any legal moves keep the equation true
+    for (let i = 0; i < 4000; i++) { const t = M.make(6 + i % 5, rnd); let q = { layers: t.layers, rhs: t.rhs }; for (let j = 0; j < 8; j++) { const w = M.apply(q, ops[Math.floor(rnd() * ops.length)], M.cfg(10)); if (w.ok) q = w; } if (Math.abs(M.value(q.layers, t.x) - q.rhs) > 1e-9) bad++; }
+    eq(bad, 0, 'random moves that broke an equation'); }
+  { let n = 0; for (let i = 0; i < 1000; i++) if (M.make(6, rnd).layers.some(l => l.k == 'n')) n++; ok(n > 200 && n < 700, 'tasks that subtract the bomb on level 7: ' + n + ' of 1000'); }
   eq(M.solve(L([['d', 6]]), c).map(M.opText), ['×2', '×3'], 'x / 6 opens with two primes');
   eq(M.addPath(7, [1, 2, 4, 8]), [8, -1], '7 is 8 − 1');
   eq(M.addPath(-3, [1, 2, 4]), [-1, -2], '−3 is −2 −1');
@@ -204,6 +216,19 @@ await page.click('#bag'); await sleep(100);
 eq(await page.evaluate(() => [NOIDMATH.S.paused, document.querySelectorAll('#shelf span').length, document.querySelectorAll('#shelf span:not(.none)').length]), [true, 9, 1], 'the bag opens the pause screen with nine tiers, one of them filled');
 await shot('math-14-pause-shelf');
 await page.keyboard.press('Escape');
+
+// every number on the dial wears its sign on every level; from level 7 the hub is ±, a tap on it is times −1
+for (let l = 0; l <= M.MAXL; l++) {
+  const t = await page.evaluate(l => { NOIDMATH.level(l + .2); return [...document.querySelectorAll('#dial .seg')].map(s => s.closest('.arm').dataset.arm + s.dataset.v + '|' + s.textContent); }, l);
+  ok(t.every(v => { const [k, w] = v.split('|'); return w == ({ '+': '+', '-': '−', '*': '×', '/': '÷' })[k[0]] + k.slice(1); }), `level ${l + 1}: a number without its sign: ${t}`);
+}
+await page.evaluate(() => { NOIDMATH.level(5.2); }); eq(await page.evaluate(() => !!document.querySelector('.hub.flip')), false, 'no ± before level 7');
+await page.evaluate(() => { NOIDMATH.level(6.2); NOIDMATH.set([['n', -1], ['a', 5]], 3); });
+eq(await page.evaluate(() => document.querySelector('#eq .lhs').textContent.replace(/[\d]+:\d\d/, 'x')), '5−x', '5 − x on the sheet');
+await tapSeg('-', 4); await tapSeg('-', 1); await sleep(60); await shot('math-15-minus-bomb');
+await tapAt('#dial .hub'); await sleep(60);
+eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs, NOIDMATH.S.moves]), ['won', 3, 3], 'the hub changes the sign of both sides');
+await page.evaluate(() => { NOIDMATH.set([['n', -1]], 3); }); await page.keyboard.press('n'); eq(await page.evaluate(() => NOIDMATH.S.rhs), 3, 'n on the keyboard does the same');
 
 // the page never zooms or scrolls: the browser's gestures are stopped, taps and buttons still work
 await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 6]], 5); window.leak = []; for (const k of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'wheel']) addEventListener(k, e => { if (!e.defaultPrevented) leak.push(k); }); });

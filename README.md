@@ -130,6 +130,8 @@ new number flies into place. When the bomb stands alone, the number on the right
 
 - The joystick is a dial: sums up and down in powers of two (1, 2, 4, 8, 16), products right and left in primes
   (2, 3, 5, 7, 11, 13). Tap a number, or drag from the hub and let go. It grows with the level.
+  From level 7 tasks may subtract the bomb (`5 − x = 2`), and the hub becomes `±`: both sides times −1 (`n` on the
+  keyboard).
 - Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
   the pause between the keys decides, and it is tuned to the hands at the keys.
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
