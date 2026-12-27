@@ -34,6 +34,20 @@
     { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], cost: 2, nest: 2, cap: 600, neg: true, flip: true, minus: true },
     { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], cost: 3, nest: 3, cap: 999, neg: true, flip: true, minus: true },
   ];
+  // The picture of each level on the map of rounds: one example a player should expect there once the round is warm.
+  const SHOW = [
+    [[['a', 2]], 3],
+    [[['a', -6]], 9],
+    [[['m', 3]], 4],
+    [[['m', 2], ['a', 3]], 5],
+    [[['a', 3], ['m', 2]], 4],
+    [[['a', 6], ['m', 5], ['a', -9]], 4],
+    [[['n', -1], ['a', 12], ['m', 3], ['a', 7]], 5],
+    [[['a', 5], ['m', 7], ['a', -15], ['d', 3]], 4],
+    [[['a', 2], ['m', 3], ['a', 5], ['d', 2]], -9],
+    [[['n', -1], ['a', 14], ['m', 11], ['a', -15], ['d', 7], ['a', -20]], 5],
+    [[['a', 20], ['m', 13], ['a', 11], ['d', 5], ['a', -21], ['m', 3]], -7],
+  ].map(([L, x]) => { const layers = L.map(([k, v]) => ({ k, v })); return { layers, x, rhs: value(layers, x) }; });
   const MAXL = LEVELS.length - 1;
   const KMAX = 99;      // no layer carries a number larger than this
 
@@ -169,12 +183,14 @@
   const par = (L, c) => solve(L, c).length;
 
   // ---- a new task ----
-  // rnd: a function like Math.random. Returns { layers, x, rhs, par }.
-  function make(level, rnd) {
-    const c = cfg(level), R = rnd || Math.random;
+  // rnd: a function like Math.random. p: how far the player is into the round, 0 .. 1: the shape of the tasks is the
+  // round's own, but at its start the numbers are small and the shorter of its lengths is used. Returns { layers, x, rhs, par }.
+  function make(level, rnd, p) {
+    const c = cfg(level), R = rnd || Math.random, q = p == null ? 1 : Math.max(0, Math.min(1, p));
+    if (q < 1) { const w = .55 + .45 * q; c.x = [c.x[0] < 0 ? -Math.ceil(-c.x[0] * w) : c.x[0], Math.ceil(c.x[1] * w)]; c.cap = Math.ceil(c.cap * w); if (q < .5) c.d = [c.d[0], c.d[0]]; }
     const ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
     const sums = [];      // sizes a sum may have at this level
-    for (let n = 1; n <= 2 * c.segs[c.segs.length - 1]; n++) if (addCost(n, c.segs) <= c.cost) sums.push(n);
+    for (let n = 1; n <= 2 * c.segs[c.segs.length - 1]; n++) if (addCost(n, c.segs) <= c.cost && n <= Math.max(2, Math.ceil(2 * c.segs[c.segs.length - 1] * (.5 + .5 * q)))) sums.push(n);
     for (let tries = 0; tries < 400; tries++) {
       const depth = ri(c.d[0], c.d[1]), L = [];
       let x = ri(c.x[0], c.x[1]), v = x, ok = x != 0;
@@ -218,10 +234,12 @@
   function paceOf(old, spm) { spm = Math.max(1.5, Math.min(40, spm)); return old ? old + (spm - old) * (spm < old ? .3 : .08) : spm; }
 
   // ---- how the level moves ----
-  // skill is a number 0 .. MAXL + .99; its whole part is the level. The level climbs for as long as the answers keep
+  // skill is a number 0 .. MAXL + .99; its whole part is the level (a round on the map), the rest is how far the
+  // player is through it. The round is what the player chose, so a slow answer or a blast never moves them out of it:
+  // they only bring its numbers back down (step, below). It climbs for as long as the answers keep
   // coming at the player's usual pace (spm: seconds per move of this answer) and by the short way. When the answers
   // start to take longer the climb slows, at about twice the usual time it stops and a little is taken back. A blast
-  // takes half a level: the next bomb is simpler.
+  // takes half a round: the numbers of the next bomb are smaller.
   function grade(par, moves, spm, pace, hinted) {
     const eco = Math.min(1, par / Math.max(1, moves)), usual = Math.max(5, (pace || 10) * 1.3);
     const slow = Math.max(0, Math.min(1, (spm - usual) / (usual * 1.2)));
@@ -229,6 +247,15 @@
     return { stars, slow, gain: hinted ? .05 : .34 * eco * (1 - slow) - .1 * slow };
   }
   const BLAST = -.5;
+  // One answer in a round. rd: { p, sum, n, best }, p being how far through it the player is. Returns true when that
+  // finishes the round: its stars are the average over all its bombs (a blast counts as none), the best try is kept.
+  function step(rd, gain, stars) {
+    rd.p = Math.max(0, rd.p + gain); rd.sum += stars; rd.n++;
+    if (rd.p < 1 - 1e-9) return false;
+    rd.best = Math.max(rd.best, Math.max(1, Math.min(3, Math.round(rd.sum / rd.n))));
+    rd.p = rd.sum = rd.n = 0;
+    return true;
+  }
 
   // ---- the stake ----
   // Every bomb comes with a stack of coins, taller for a longer task. Until the player says what the code is, the
@@ -257,7 +284,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, MAXL, BLAST, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, stake, pot, prize, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, stake, pot, prize, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);

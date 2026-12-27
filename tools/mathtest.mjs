@@ -32,6 +32,20 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its leve
     ok(!st.layers.length && st.rhs == t.x && n == t.par, name + ' does not open in par');
   }
 }
+for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own shape, smaller numbers, and still enough different tasks
+  const c = M.cfg(lv), seen = new Set(); let a = 0, b = 0;
+  for (let i = 0; i < 1500; i++) {
+    const t = M.make(lv, rnd, 0), u = M.make(lv, rnd, 1); a += Math.abs(t.rhs); b += Math.abs(u.rhs); seen.add(M.text(t.layers) + t.rhs);
+    ok(M.value(t.layers, t.x) == t.rhs && t.layers.length == c.d[0] && M.nest(t.layers) >= Math.min(c.nest, c.d[0] - 1), `round ${lv + 1}, first task: ${M.text(t.layers)} = ${t.rhs}`);
+  }
+  ok(a < b, `round ${lv + 1} starts with smaller numbers (${a} and ${b})`); ok(seen.size > 6, `round ${lv + 1}: only ${seen.size} different first tasks`);
+  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v); whole = whole && Number.isInteger(v); }      // its picture is a task the round could give
+  ok(whole && v == e.rhs && L0.length >= c.d[0] && L0.length <= c.d[1] && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'n' ? c.flip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.cost : c.primes.includes(l.v)), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
+}
+{
+  const r = { p: 0, sum: 0, n: 0, best: 0 };
+  eq([M.step(r, .4, 3), M.step(r, M.BLAST, 0), r.p, M.step(r, .6, 3), M.step(r, .5, 3), r], [false, false, 0, false, true, { p: 0, sum: 0, n: 0, best: 2 }], 'a round: a blast takes it back to its start, not out of it, and costs a star');
+}
 {
   const c = M.cfg(5), z = M.cfg(8), st = (a, x) => ({ layers: L(a), rhs: M.value(L(a), x) });
   let r = M.apply(st([['a', 3], ['m', 2]], 2), { k: 'd', v: 2 }, c); eq([r.fx, flat(r), r.rhs], ['cancel', 'a3', 5], '2·(x + 3) ÷ 2');
@@ -88,7 +102,7 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
 }
 console.log(fails ? `model: ${fails} failed` : 'model: ok');
 
-// ---------- the page: four parts that do not depend on each other, each in a browser of its own ----------
+// ---------- the page: parts that do not depend on each other, each in a browser of its own ----------
 async function part(run) {
   const g = await open('math/index.html', { w: 390, h: 844, dsf: 2 }), { page, sleep } = g;
   const shot = name => page.screenshot({ path: path.join(out, name + '.png') });
@@ -177,13 +191,13 @@ await page.keyboard.press('Escape');
 // the fuse runs out: a blast, the level steps back, the same task opens by itself, then an easier bomb
 await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['m', 3], ['a', 4]], 2, true); NOIDMATH.S.t = .25; });
 await sleep(500);
-eq(await page.evaluate(() => [NOIDMATH.S.phase, +NOIDMATH.save.s.toFixed(2)]), ['boom', 3.7], 'the blast takes half a level');
+eq(await page.evaluate(() => [NOIDMATH.S.phase, +NOIDMATH.save.s.toFixed(2)]), ['boom', 4], 'the blast takes the round back to its start, and not out of it');
 await shot('math-7-blast');
 await sleep(2300);
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'demo', 'the answer is being shown');
 await shot('math-8-answer-shown');
 await sleep(6500);
-eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play', 3], 'then a bomb one level simpler');
+eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play', 4], 'then a bomb of the same round');
 }), part(async ({ page, sleep, shot, tapAt, tapSeg }) => {
 // the guess: a note on the sheet, a calculator, then the moves check it and a right guess drops a capsule
 await page.evaluate(() => { localStorage.removeItem('noid_math'); NOIDMATH.save.caps.fill(0); NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.hooks.tier = 3; });
@@ -215,7 +229,7 @@ await sleep(2000);
 eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b), NOIDMATH.save.coins]), [true, 1, 37], 'a wrong guess: crossed out, no capsule, nothing taken, one coin for the moves');
 await sleep(1500);
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'and the next bomb comes at once');
-await page.evaluate(() => { NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
+await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
 await page.keyboard.press('='); await page.keyboard.press('1'); await page.keyboard.press('-'); await page.keyboard.press('7');
 eq(await page.evaluate(() => [document.body.classList.contains('picking'), getComputedStyle(document.querySelector('[data-k=neg]')).display != 'none', document.querySelector('#lcdN').textContent]), [true, true, '−17'], '"=" opens the guess from the keyboard, the sign is there from level 9');
 await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('7'); await page.keyboard.press('Enter');
@@ -310,6 +324,54 @@ await shot('math-10-landscape');
   } catch (e) { ok(false, 'the web part broke off: ' + e.stack); }
   ok(!g.errors.filter(e => !/404/.test(e)).length, 'page errors:\n' + g.errors.join('\n'));
   await g.browser.close(); srv.close();
+})(), part(async ({ page, sleep, shot, tapAt }) => {
+  // the map of rounds: opened from the bar, every example fits its sheet, a tap on a sheet starts that round
+  const on = () => page.evaluate(() => [...document.querySelectorAll('.over.on')].map(e => e.id).join()), sv = () => page.evaluate(() => [Math.floor(NOIDMATH.save.s), NOIDMATH.S.cfg.level, NOIDMATH.S.paused, NOIDMATH.S.phase]);
+  const store = k => page.evaluate(k => JSON.parse(localStorage.getItem(k)), k);
+  eq(await on(), '', 'a new player starts with a bomb, not with a menu');
+  await tapAt('#lvl'); await sleep(150);
+  const cut = () => page.evaluate(() => [...document.querySelectorAll('#rounds .pv')].filter(b => { const e = b.firstChild.getBoundingClientRect(), r = b.getBoundingClientRect(); return e.width > r.width + .5 || e.height > r.height + .5 || e.width < 40; }).length);
+  eq([await on(), await page.evaluate(() => [...document.querySelectorAll('.rc .top>b')].map(b => b.textContent).join()), await cut()], ['map', '1,2,3,4,5,6,7,8,9,10,11', 0], 'eleven numbered rounds, every example whole');
+  await shot('math-11-map');
+  await page.setViewport({ width: 375, height: 548, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'every example is whole on a small phone');
+  await page.setViewport({ width: 844, height: 340, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'and on a phone on its side');
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(250);
+  await tapAt('.rc[data-r="4"]'); await sleep(450); eq([await on(), await sv()], ['', [4, 4, false, 'play']], 'a tap on sheet 5 starts round 5');
+
+  // three clean bombs finish a round: the map opens with its stars, the next round is set
+  const solve = () => page.evaluate(() => { const { S, model: M } = NOIDMATH; for (const o of M.solve(S.layers, S.cfg)) NOIDMATH.op({ a: o.v < 0 ? '-' : '+', m: '*', d: '/', n: 'n' }[o.k], o.k == 'a' ? Math.abs(o.v) : o.v); NOIDMATH.flush(); }), dealt = async () => { await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 8000 }); await sleep(60); };
+  for (let i = 0; i < 3; i++) { await solve(); await dealt(); }
+  await sleep(700);
+  eq([await on(), await sv(), await page.evaluate(() => [NOIDMATH.save.rd[4].best, document.querySelectorAll('.rc.just .st .on').length, document.querySelector('.rc.cur').dataset.r])], ['map', [5, 5, true, 'play'], [3, 3, '5']], 'three clean bombs: three stars on round 5, round 6 is next');
+  await shot('math-12-round-done');
+  await tapAt('.rc.cur'); await sleep(100); eq([await on(), await sv()], ['', [5, 5, false, 'play']], 'a tap on the lit sheet goes on');
+  await page.evaluate(() => { NOIDMATH.save.lost = 2; NOIDMATH.save.s = 5; NOIDMATH.S.phase = 'demo'; }); await tapAt('#sheet'); await sleep(500);
+  eq([await on(), await page.evaluate(() => (document.querySelector('.rc.ease') || { dataset: {} }).dataset.r), (await sv())[0]], ['map', '4', 5], 'after two blasts in a row the round before is offered, the round stays');
+
+  // the saves: a second player, a name, a start of their own, and the first one untouched
+  await tapAt('#mwho'); await sleep(100); eq([await on(), await page.evaluate(() => [document.querySelectorAll('.sv').length, document.querySelectorAll('[data-do=ask]').length])], ['saves', [1, 0]], 'the only save cannot be deleted');
+  await tapAt('#more'); await sleep(100);
+  eq(await page.evaluate(() => [document.activeElement.id, getComputedStyle(document.activeElement).userSelect, parseFloat(getComputedStyle(document.activeElement).fontSize) >= 16]), ['nm', 'text', true], 'the name field has the keyboard, and its letters are large enough for Safari not to zoom');
+  await page.keyboard.type('=1<b>'); eq(await page.evaluate(() => [document.querySelector('#nm').value, document.body.classList.contains('picking')]), ['=1<b>', false], 'what is typed goes into the name, not into the game');
+  await page.evaluate(() => { document.querySelector('#nm').value = ''; }); await page.keyboard.type('Ann'); await tapAt('#namer .yes'); await sleep(150);
+  eq([await on(), await sv(), await page.evaluate(() => [NOIDMATH.save.coins, document.querySelector('#mwho b').textContent])], ['map', [0, 0, true, 'play'], [0, 'Ann']], 'a new player begins at round 1 with nothing');
+  eq([(await store('noid_math')).rd[4].best, (await store('noid_math_1')).n, (await store('noid_math_saves')).list.map(a => a.id)], [3, 0, [0, 1]], 'the first save lies where it lay');
+  await tapAt('.rc[data-r="2"]'); await sleep(450); await solve(); await dealt(); await tapAt('#lvl'); await sleep(100); await tapAt('#mwho'); await sleep(100);
+  await shot('math-13-saves');
+  await tapAt('.sv[data-id="0"] [data-do=pen]'); await sleep(80); await page.keyboard.type('Bob'); await page.keyboard.press('Enter'); await sleep(80);
+  await tapAt('.sv[data-id="0"] .main'); await sleep(150);
+  eq([await on(), (await sv())[0], await page.evaluate(() => [NOIDMATH.save.rd[4].best, NOIDMATH.save.coins, document.querySelector('#mwho b').textContent])], ['map', 5, [3, 3, 'Bob']], 'back to the first player: their round, stars, coins and new name');
+  eq(await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('noid_math_1')); return [Math.floor(o.s), o.n]; }), [2, 1], 'the second one kept their own');
+  await tapAt('#mwho'); await sleep(100); await tapAt('.sv[data-id="1"] [data-do=ask]'); await sleep(60); await tapAt('[data-do=no]'); await sleep(60); eq(await page.evaluate(() => document.querySelectorAll('.sv').length), 2, 'deleting asks first');
+  await tapAt('.sv[data-id="1"] [data-do=ask]'); await sleep(60); await tapAt('[data-do=kill]'); await sleep(80); eq([await page.evaluate(() => document.querySelectorAll('.sv').length), await store('noid_math_1')], [1, null], 'the second tap deletes');
+}), (async () => {
+  // a visit after the update: the progress from before the saves is the first save, and two saves ask who plays
+  const old = { s: 4.6, n: 30, mute: 1, frac: 1, pace: 6, coins: 512, caps: [3, 1, 0, 0, 0, 0, 0, 0, 0] };
+  await Promise.all([[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], false]]].map(async ([seed, want], i) => {
+    const g = await open('math/index.html', { w: 390, h: 844, dsf: 1, seed }); await g.sleep(300);
+    eq(await g.page.evaluate(() => { const on = document.querySelector('.over.on').id; NOIDMATH.screen('saves'); return [on, Math.floor(NOIDMATH.save.s), NOIDMATH.save.coins, NOIDMATH.save.frac, document.querySelectorAll('.sv').length, NOIDMATH.save.rd.map(d => d.best), document.querySelector('#snd').classList.contains('off')]; }), want, 'an old save, visit ' + i);
+    ok(!g.errors.length, 'page errors:\n' + g.errors.join('\n')); await g.browser.close();
+  }));
 })()]);
 console.log(fails ? `${fails} FAILED` : 'math: all ok');
 process.exit(fails ? 1 : 0);

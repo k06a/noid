@@ -137,9 +137,17 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
 - The bomb's clock shows minutes and seconds and ticks. The fuse is generous and fitted to the player: about three
   times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
-- Eleven levels, from `x + 2 = 5` to six layers. The level climbs while the answers keep coming at the player's usual
-  pace and by the short way, and stops climbing when they start to take longer. A blast lowers it and the same task
-  is then opened move by move as a worked answer.
+- Eleven numbered rounds, from `x + 2 = 5` to six layers. The map (the badge with the round's number in the top bar)
+  shows each as a sheet with an example of its own difficulty, the joystick numbers that are new in it, its stars and
+  how far through it the player is. None is locked. Within a round the game follows the player: it starts with small
+  numbers and they grow while the answers keep coming at the player's usual pace and by the short way. A blast brings
+  them back down, and the same task is opened move by move as a worked answer; it never throws the player out of the
+  round, but after two blasts in a row the map offers the round before.
+- Up to six saves with names of their own (the name on the map or on the pause screen). A save is a whole player:
+  rounds and stars, pace, coins, capsules, the way division is written. With more than one the game asks who plays.
+  Kept in the browser: the first under `noid_math`, others under `noid_math_<id>`, the list under `noid_math_saves`.
+- The page shows its version in the corner (`<meta name="version">`, raise it with every change): an open page asks
+  the server for a newer one and moves to it, and a page that finds itself zoomed in Safari gets out by itself.
 - The guess: a yellow note on the sheet says what the code is before the bomb is open (a calculator with an eraser
   takes the place of the dial; `=` on the keyboard). The moves still have to be made, and then the note is checked.
 - The stake: a stack of coins on the sheet, in columns of ten. It melts with time and with every step done until the
