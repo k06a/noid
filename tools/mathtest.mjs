@@ -373,6 +373,16 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   await page.setViewport({ width: 390, height: 664, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 9000 }); await sleep(300);
   await page.evaluate(() => { NOIDMATH.level(14.2); NOIDMATH.set([['m', 3], ['y', 1], ['a', -8]], 4, true, 0, [[['a', 12]], 14, 3]); }); await sleep(300);
   { const m = await page.evaluate(() => [parseFloat(document.querySelector('#eq').style.fontSize), Math.min(...[...document.querySelectorAll('#eq .ln')].map(e => e.getBoundingClientRect().height))]); ok(m[0] >= 17 && m[1] >= 34, 'two lines on a small phone: ' + m); } await shot('math-23-system-small');
+
+  // how much it is: under every number as many dots as it says, a multiplier is a pile of as many cards; ÷3 lays the right side out in three rows and two leave
+  await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.level(5.2); NOIDMATH.set([['a', 13], ['m', 3], ['a', -7]], 1); });
+  const much = () => page.evaluate(() => [[...document.querySelectorAll('#eq .dots')].map(d => 10 * d.querySelectorAll('.ten').length + d.querySelectorAll('circle').length + (d.querySelector('.less') ? '-' : '')).join(' '), document.querySelectorAll('#eq .pc').length, document.querySelectorAll('#hist .dots').length]);
+  eq(await much(), ['13 7- 35', 2, 0], 'dots for 13, 7 taken away and 35, and a pile of three'); await shot('math-24-quantity');
+  await page.evaluate(() => { NOIDMATH.set([['a', 2], ['m', 3]], 4); NOIDMATH.op('/', 3); }); await page.waitForFunction(() => document.querySelector('.arr'), { timeout: 5000, polling: 20 });
+  eq(await page.evaluate(() => { const a = document.querySelector('.arr'), i = [...a.children]; return [i.length, i.filter(e => e.className == 'go').length, new Set(i.map(e => e.offsetTop)).size]; }), [18, 12, 3], '18 ÷ 3 in rows');
+  await sleep(1200); eq([await much(), await page.evaluate(() => document.querySelectorAll('.arr,.pc.gone').length)], [['2 6', 0, 0], 0], 'what is left of it');
+  await page.evaluate(() => { NOIDMATH.level(7.2); NOIDMATH.set([['a', 13], ['m', 3]], 2); }); eq(await much(), ['', 0, 0], 'not in the high rounds'); await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); });
+  await tapAt('#pause'); await sleep(120); await tapAt('#opt [data-dots]'); await sleep(80); eq([await much(), await page.evaluate(() => NOIDMATH.save.plain)], [['', 0, 0], 1], 'and it can be switched off'); await tapAt('#opt [data-dots]'); eq((await much())[0], '3 10', 'and on again');
 }), part(async ({ page, sleep, shot, at, tapAt, tapSeg }) => {
 // the light show: it draws, it stops by itself, and the copy of the page that the waves bend looks like the page
 await page.evaluate(() => { NOIDMATH.level(5.3); NOIDMATH.set([['a', 3], ['m', 2], ['a', -4]], 4); });
