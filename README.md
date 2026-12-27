@@ -122,7 +122,7 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
 
 ## NOID Math: the bomb in an expression
 
-A second, separate game lives in [`Math/`](Math/) and is served at [k06a.github.io/noid/Math/](https://k06a.github.io/noid/Math/).
+A second, separate game lives in [`Math/`](Math/) and is served at [k06a.github.io/noid/math/](https://k06a.github.io/noid/math/).
 A bomb with a timer lies on a sheet of squared paper on a wooden table. It stands where x stands in an equation such as
 `2·(x + 3) = 10`, wrapped in the layers of the expression. Every move is one operation done to both sides: it flies to the
 left side, where it takes a layer off, changes it or adds one more, and to the right side, where the sum is shown and the
@@ -132,6 +132,7 @@ new number flies into place. When the bomb stands alone, the number on the right
   (2, 3, 5, 7, 11, 13). Tap a number, or drag from the hub and let go. It grows with the level.
 - Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
   the pause between the keys decides, and it is tuned to the hands at the keys.
+- Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
 - Eleven levels, from `x + 2 = 5` to six layers. A clean fast answer raises the level, a blast lowers it and the same
   task is then opened move by move as a worked answer.
 
