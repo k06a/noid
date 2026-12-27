@@ -152,16 +152,7 @@ function ballStep(b, dt) {
     sparks(b.x, py - 3, 4, 'fbea9', 45, .25);
     return;
   }
-  if (b.y > lossY()) {
-    if (P.shield > 0) {
-      P.shield--; b.y = lossY(); b.vy = -abs(b.vy); b.idle = 0;
-      sfx('shield'); ringFx(b.x, b.y, 2, 70, .3, K.b); glowFx(b.x, b.y, 14, K.b, .3);
-    } else {
-      b.dead = true;
-      sparks(b.x, H - 26, 10, b.fire > 0 ? 'onmlk' : 'fbea98', 60, .5);
-      return;
-    }
-  }
+  if (b.y + b.r > lossY()) barrierBounce(b);
   if (!b.orb) for (let i = 0; i < bodies.length; i++) {
     const h = bodies[i];
     if (h.kind != 'hole' || h.gk <= .2) continue;
@@ -196,6 +187,42 @@ function ballStep(b, dt) {
       sparks(b.x - nx * b.r, b.y - ny * b.r, 5, s.kind == 'star' ? '7onml' : 'vfuts', 55, .3);
     } else if (s.inv) sfx('wall', .7);
     break;
+  }
+}
+
+// ---- the force barrier: a field right across the bottom of the screen. No ball ever gets past it, so keeping the
+// ball in play is not a job any more: the ship is free to aim, to dodge and to do the sums, and a catch is a choice
+// (it still steers the ball, and a smash still boosts it). A charge (the BARRIER power-up) makes the field kick: the
+// next ball that touches it leaves boosted, faster and hitting harder.
+const barFx = [];      // ripples where a ball struck: [x, when, charged]
+function barrierBounce(b) {
+  const ly = lossY();
+  b.y = ly - b.r;
+  if (b.vy > 0) b.vy = -b.vy;
+  if (b.orb) releaseBall(b, 1);
+  const ch = P.shield > 0;
+  if (ch) {
+    P.shield--; b.boost = max(b.boost, 1.6); b.idle = 0;
+    sfx('shield'); ringFx(b.x, ly, 2, 70, .3, K.b); glowFx(b.x, ly, 14, K.b, .3);
+  } else { sfx('wall', .8); glowFx(b.x, ly, 8, K.a, .2); }
+  sparks(b.x, ly, ch ? 8 : 4, b.fire > 0 ? 'onmlk' : 'fbea9', 45, .25);
+  if (barFx.length < 12) barFx.push([b.x, timeNow, ch]);
+}
+function drawBarrier() {
+  const ly = lossY(), ch = P.shield > 0, ph = floor(timeNow * (ch ? 10 : 3));      // the last row above the console
+  // a quiet dashed line with a pulse running along it; charged, it burns bright
+  for (let i = 0; i < W; i += 4) { g.fillStyle = K[(i / 4 + ph) % (ch ? 3 : 8) ? (ch ? 'b' : 'a') : (ch ? '7' : 'b')]; g.fillRect(i, ly, 3, 1); }
+  if (P.shield > 1) { g.fillStyle = K['9']; for (let i = 2; i < W; i += 4) g.fillRect(i, ly - 2, 2, 1); }
+  glowRect(0, ly, W, 1, K.a, ch ? .7 : .35);
+  // a hit runs out both ways along the field
+  for (let i = barFx.length; i--;) {
+    const f = barFx[i], u = (timeNow - f[1]) / .35;
+    if (u >= 1 || u < 0) { barFx.splice(i, 1); continue; }
+    const d = round(u * 26), w = max(1, round(5 * (1 - u)));
+    g.fillStyle = K[u < .4 ? '7' : f[2] ? 'f' : 'b'];
+    g.fillRect(round(f[0]) - d - w, ly, w, 1); g.fillRect(round(f[0]) + d, ly, w, 1);
+    if (u < .3) g.fillRect(round(f[0]) - 2, ly - 1, 5, 1);
+    glowRect(round(f[0]) - d - w, ly - 1, 2 * (d + w), 3, f[2] ? K.f : K.b, .5 * (1 - u));
   }
 }
 
@@ -242,13 +269,6 @@ function drawBalls() {
 
 function drawPaddle() {
   const y = padY(), x = round(P.x);
-  // energy barrier under the ship
-  if (P.shield > 0) {
-    const ly = lossY() + 1;
-    for (let i = 0; i < W; i += 4) { g.fillStyle = K[(i / 4 + floor(timeNow * 10)) % 3 ? 'a' : 'f']; g.fillRect(i, ly, 3, 1); }
-    if (P.shield > 1) { g.fillStyle = K['9']; for (let i = 2; i < W; i += 4) g.fillRect(i, ly + 2, 2, 1); }
-    glowRect(0, ly, W, 1, K.a, .6);
-  }
   if (P.dead) return;
   if (P.inv > 0 && floor(timeNow * 30) % 2) return;
   if (P.ghost > 0) { if (P.ghost < 1 && floor(timeNow * 8) % 2) return; g.globalAlpha = .45; }      // phased out: enemy fire goes straight through
@@ -304,11 +324,9 @@ function killPlayer() {
   if (typeof musicMode == 'function') musicMode('over');
   later(1.1, () => { slowMo = 1; setScreen('over'); });
 }
+// The barrier keeps every ball in, so the field is never left without one; should that ever happen all the same
+// (a ball removed by something else), a new one is simply served: no hit, nothing taken away.
 function allBallsLost() {
   P.serving = true;
-  sfx('lost');
-  hurtPlayer(25);
-  P.inv = 1.4;
-  if (P.barrels > 1 && !godMode) { P.barrels--; popup(P.x, padY() - 22, T('lostBarrel'), K.i); }      // losing the ball costs a barrel
-  if (!P.dead) later(.9, serveBall);
+  later(.4, serveBall);
 }

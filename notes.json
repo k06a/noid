@@ -1,4 +1,7 @@
 [
+  { "v": "0.47.0",
+    "en": ["The ball no longer falls out of the field. A force barrier now runs right across the bottom of the screen and every ball bounces off it, so catching the ball is not a must any more: no hull is lost and no barrel is taken for a missed ball. The ship still steers the ball and smashes it on the way up, but its hands are free to dodge and to do the sums. The BARRIER bonus now charges the field: the next ball that touches it flies off faster and hits harder"],
+    "ru": ["Шарик больше не улетает вниз. Через весь низ экрана теперь проходит силовой барьер, и каждый шарик от него отскакивает, так что ловить его больше не обязательно: за пропущенный шарик не теряется ни корпус, ни ствол. Корабль по-прежнему направляет шарик и разгоняет его ударом на взлёте, но теперь можно спокойно уворачиваться и решать примеры. Бонус БАРЬЕР теперь заряжает поле: следующий шарик, который его коснётся, улетает быстрее и бьёт сильнее"] },
   { "v": "0.46.2",
     "en": ["A black hole under a menu or a window no longer cuts a black disc out of it. It still bends the window, but softly, so a rescue puzzle is always shown whole, and what you tap is still what is drawn under your finger"],
     "ru": ["Чёрная дыра под меню или окном больше не вырезает в нём чёрный диск. Она по-прежнему изгибает окно, но мягко, так что задача на спасение всегда видна целиком, а нажимается по-прежнему то, что нарисовано под пальцем"] },
