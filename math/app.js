@@ -156,6 +156,7 @@
     clink(k) { tone(2100 + k * 120 + Math.random() * 180, .07, 'triangle', .045); tone(3300 + Math.random() * 300, .11, 'sine', .03, 0, .012); },
     lock() { tone(660, .09, 'triangle', .14); tone(990, .2, 'triangle', .14, 0, .08); tone(180, .12, 'sine', .2, 90); },
     suck() { hiss(.3, .16, 300, 3200); tone(90, .3, 'sine', .2, 420); },
+    blade() { hiss(.3, .13, 700, 5200); tone(2600, .3, 'triangle', .035, 3400, .2); tone(3900, .22, 'sine', .02, 0, .22); },
     key() { tone(900, .03, 'square', .03); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'triangle', .13, 0, i * .08)); },
     boom() { noise(1.3, .9); tone(130, 1.1, 'sine', .5, 28); tone(70, .5, 'sawtooth', .12, 30); hiss(.5, .2, 2400, 200); },
@@ -226,12 +227,12 @@
   }
   // the equation takes as much of the sheet as it can
   const BASE = 54;
-  function fit() {
-    const box = $('#box'), w = box.clientWidth - 22, h = box.clientHeight - 20;
+  function fit(smooth) {      // smooth: the letters grow or shrink to their new size instead of jumping
+    const box = $('#box'), w = box.clientWidth - 22, h = box.clientHeight - 20, was = eq.style.fontSize;
     eq.style.transition = 'none'; eq.style.fontSize = BASE + 'px';
-    const k = Math.min(1, w / eq.offsetWidth, h / eq.offsetHeight);
-    eq.style.fontSize = Math.max(11, BASE * k).toFixed(1) + 'px';
-    void eq.offsetWidth; eq.style.transition = '';
+    const k = Math.min(1, w / eq.offsetWidth, h / eq.offsetHeight), size = Math.max(11, BASE * k).toFixed(1) + 'px';
+    eq.style.fontSize = smooth ? was : size;
+    void eq.offsetWidth; eq.style.transition = ''; eq.style.fontSize = size;
   }
 
   // ---- the joystick ----
@@ -403,6 +404,12 @@
     el.style.left = clamp(n.right - el.offsetWidth + 8, 6, innerWidth - el.offsetWidth - 6) + 'px'; el.style.top = n.bottom + 4 + 'px';
     return el;
   }
+  // the same sum in the line itself, when the right side is a number alone: 10, then 10 ÷2, then 10 ÷2 = 5
+  function runIn(col, label, value) {
+    const el = document.createElement('span'); el.className = 'run'; el.style.setProperty('--c', col);
+    el.innerHTML = `<u>${label}</u><span class="res"><i>=</i><b>${value}</b></span>`; eq.appendChild(el); fit(true);
+    return el;
+  }
   const clearFx = () => { for (const t of fxTimers) clearTimeout(t); fxTimers = []; for (const el of [...fx.children]) if (el.id != 'flash') el.remove(); };
 
   // A move plays as a few steps in time. A new move does not wait for them: the steps still due are run at once
@@ -416,7 +423,7 @@
     stepTimer = setTimeout(() => { steps.shift(); fn(false); next(); }, ms);
   }
   function flush() {
-    clearTimeout(stepTimer);
+    clearTimeout(stepTimer); cutAt = 0;
     const due = steps; steps = [];
     for (const [, fn] of due) fn(true);
     clearFx();
@@ -440,13 +447,13 @@
     const hue = HUE[op.k];
     S.hist.push({ html: eqHtml(S.layers, S.rhs, true, S.rx), op }); if (!auto) S.ops.push(op);
     S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.moves++; S.idle = 0;
-    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) S.pot = M.pot(depth(S.task), S.left); }
+    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) S.pot = M.pot(depth(S.task), S.left); if (depth(S) && S.bet == null && S.pot < stackN) sword(); }
     const done = !depth(S);
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
     const from = seg ? mid(seg) : mid(dial), topChip = eq.querySelector('.sh.top>.chip') || eq.querySelector('.bomb'), num = eq.querySelector('.rhs');
     const lt = mid(topChip), topBox = (eq.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), label = opHtml(op), own = op.k == 'x';      // own: a move with bombs, the number stays as it is
-    let calc = null;
+    let calc = null, run = null;
     play([
       [0, fast => {
         if (fast) return;
@@ -469,19 +476,27 @@
           FX.shards(c, [hue, '#ffffff', hue], 18 + k * 16, 420 + k * 260, { r: wide }); FX.sparks(lt, [hue, '#fff', '#ffe9b0'], 34 + k * 40, 520 + k * 320);
           FX.glow(lt, hue, 52 + k * 34, .3); FX.shock(lt[0], lt[1], .75 + k * .5, 640, hue); FX.kick(4 + k * 6); FX.punch(lt, .015 + k * .025);
         }
-        if (!own) calc = card(col, label, fmt(r.rhs));
+        if (own) return;
+        if (r.rx) calc = card(col, label, fmt(r.rhs)); else run = runIn(col, label, fmt(r.rhs));
       }],
-      [own ? 200 : 460, fast => {      // "= 13" flies into the number
-        if (fast || !calc) return;
+      [own ? 0 : 200, fast => { if (!fast && run) { run.classList.add('done'); SND.key(); } }],      // "= 5" is written after it
+      [own ? 200 : 330, fast => {      // "= 13" flies into the number and takes its place
+        if (fast) return;
+        if (run) {
+          const b = run.querySelector('b'), n = eq.querySelector('.rhs'), p = mid(b), q = mid(n);
+          b.animate([{ transform: 'none' }, { transform: `translate(${(p[0] + q[0]) / 2 - p[0]}px,${q[1] - p[1] - b.offsetHeight * .7}px) scale(1.15)` }, { transform: `translate(${q[0] - p[0]}px,${q[1] - p[1]}px)` }], { duration: 230, easing: 'ease-in-out', fill: 'forwards' });
+          for (const el of [n, run.querySelector('u'), run.querySelector('i')]) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, fill: 'forwards' });
+        }
+        if (!calc) return;
         const b = calc.querySelector('b'), p = mid(b), q = mid(eq.querySelector('.rhs'));
         b.animate([{ transform: 'none' }, { transform: `translate(${q[0] - p[0]}px,${q[1] - p[1]}px) scale(1.5)` }], { duration: 190, easing: 'ease-in', fill: 'forwards' });
         calc.animate([{ background: getComputedStyle(calc).backgroundColor, boxShadow: '0 3px 10px rgba(20,8,0,.35)' }, { background: 'rgba(255,255,255,0)', boxShadow: '0 0 0 rgba(0,0,0,0)' }], { duration: 190, fill: 'forwards' });
         for (const el of calc.querySelectorAll('u,span')) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
       }],
-      [190, fast => {
+      [230, fast => {
         S.shown = S.rhs;
         if (calc) calc.remove();
-        if (fast || own) render(); else { if (S.rx) render(); const n = eq.querySelector('.rhs'); if (!S.rx) n.textContent = fmt(S.rhs); n.classList.add('bump'); fit(); const p = mid(n); FX.sparks(p, [hue, '#fff'], 14, 240); FX.glow(p, hue, 40, .3); }
+        if (fast || own) render(); else { render(); const n = eq.querySelector('.rhs'); n.classList.add('bump'); const p = mid(n); FX.sparks(p, [hue, '#fff'], 14, 240); FX.glow(p, hue, 40, .3); }
         if (done) auto ? endDemo() : win();
         else if (auto) demoTimer = setTimeout(demoNext, 520);
       }],
@@ -606,19 +621,41 @@
     el.classList.toggle('set', S.bet != null); el.classList.toggle('gone', !n);
     if (n == stackN) return;
     const c = el.querySelector('.cols');
-    if (!quiet && n < stackN) {      // the coins on top fall off the table
-      const from = stackAt(); SND.clink(-6);
-      FX.sparks(from, ['#ffd23f', '#fff'], 8, 150, { life: [.2, .45] }); FX.coins(from, [from[0] - 30, innerHeight + 30], Math.min(24, stackN - n), { life: .75, wide: 70, up: 50, s: 11 });
-    }
+    if (!quiet && n < stackN) cutOff([...el.querySelectorAll('i')].slice(n));      // what is cut off flies away, coin by coin
     let h = '';
     const [k, per] = n <= 30 ? [1, 10] : n <= 64 ? [.68, 16] : [.52, 22];      // many coins are smaller, and in taller columns
     for (let i = 0; i < n; i += per) h += `<span>${'<i></i>'.repeat(Math.min(per, n - i))}</span>`;
     el.style.setProperty('--k', k); c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
   }
+  // A layer less is half the coins less, and it is seen: a hand reaches in from the side with a huge sword and cuts the
+  // stack in two. The stack keeps its old height until the blade is there (cutAt). It holds nothing up: a new move
+  // comes at once and the coins are simply gone. Once the guess is written down there is nothing to cut.
+  let cutAt = 0;
+  const SWORD = '<svg viewBox="0 0 420 130"><path d="M4 64L46 38H262V88H46Z" fill="#dfe8f2" stroke="#27384d" stroke-width="5" stroke-linejoin="round"/><path d="M12 64L48 43H260V62H12Z" fill="#fff"/><path d="M58 64H258" stroke="#9fb2c8" stroke-width="5" stroke-linecap="round"/>'
+    + '<rect x="256" y="14" width="22" height="100" rx="11" fill="#ffc42e" stroke="#7a4a00" stroke-width="5"/><rect x="276" y="50" width="70" height="28" fill="#8a4a1d" stroke="#4a230a" stroke-width="5"/>'
+    + '<path d="M352 28h70v74h-70z" fill="#3f93ff" stroke="#173c78" stroke-width="5"/><rect x="342" y="22" width="24" height="86" rx="10" fill="#fff" stroke="#173c78" stroke-width="5"/>'
+    + '<rect x="288" y="30" width="60" height="70" rx="26" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="5"/><path d="M290 53h34M290 68h36M292 83h32" stroke="#8a4a1d" stroke-width="4.5" stroke-linecap="round"/><path d="M302 36q24-16 36 6" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="5" stroke-linecap="round"/></svg>';
+  function sword() {
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const k = $('#stack .cols').getBoundingClientRect(), w = Math.min(560, Math.max(280, innerWidth - k.left + 90)), y = k.top + k.height * .55, el = document.createElement('div');
+    el.className = 'sword'; el.style.width = w + 'px'; el.style.left = innerWidth - w + 26 + 'px'; el.style.top = y - w * .155 + 'px'; el.innerHTML = SWORD; fx.appendChild(el);
+    el.animate([{ transform: 'translateX(105%) rotate(58deg)', easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: 'translateX(4%) rotate(46deg)', offset: .3, easing: 'cubic-bezier(.7,0,.9,.6)' }, { transform: 'translateX(0) rotate(0deg)', offset: .46, easing: 'linear' }, { transform: 'translateX(0) rotate(-15deg)', offset: .56, easing: 'ease-out' }, { transform: 'translateX(2%) rotate(-17deg)', offset: .72, easing: 'ease-in' }, { transform: 'translateX(108%) rotate(-4deg)' }], { duration: 620, delay: 190, fill: 'both' }).onfinish = () => el.remove();      // the layer breaks first, then the stack
+    cutAt = performance.now() + 190 + 620 * .46; later(190, () => SND.blade());
+  }
+  function cutOff(coins) {
+    const at = coins.map(c => c.getBoundingClientRect()), a = stackAt();
+    coins.forEach((c, i) => {
+      const r = at[i], el = document.createElement('i'), s = getComputedStyle(c); el.className = 'chop';
+      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: s.backgroundImage }); fx.appendChild(el);
+      const dx = -30 - Math.random() * innerWidth * .45, up = 14 + Math.random() * 70, spin = (Math.random() - .5) * 700;      // pushed aside by the blade, then down off the table
+      el.animate([{ transform: 'none', easing: 'cubic-bezier(.1,.7,.5,1)' }, { transform: `translate(${dx * .45}px,${-up}px) rotate(${spin * .4}deg)`, offset: .34, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${dx}px,${innerHeight - r.top + 40}px) rotate(${spin}deg)` }], { duration: 640 + Math.random() * 260, fill: 'forwards' }).onfinish = () => el.remove();
+    });
+    SND.clink(-6); SND.crack(0); FX.sparks(a, ['#ffd23f', '#fff', '#cfe2ff'], 26, 380, { life: [.2, .5] }); FX.kick(3);
+  }
   function melt() {
     if (S.phase != 'play') return;
     S.pot = M.pot(depth(S.task), S.left);
-    if (S.bet == null) stackShow();
+    if (S.bet == null && performance.now() >= cutAt) stackShow();
   }
 
   // ---- the vault: all the coins there are ----

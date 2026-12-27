@@ -1,4 +1,7 @@
 [
+  { "v": "1.19", "date": "2026-12-27",
+    "en": ["The sum at the right is done in the line: 10, then 10 ÷2, then 10 ÷2 = 5, and the 5 takes the place of the 10", "When the reward gets smaller, a huge sword cuts the stack of coins in two"],
+    "ru": ["Вычисление справа идёт прямо в строке: 10, потом 10 ÷2, потом 10 ÷2 = 5, и пятёрка встаёт на место десятки", "Когда награда уменьшается, огромный меч рассекает стопку монет надвое"] },
   { "v": "1.18", "date": "2026-12-27",
     "en": ["You win exactly as many coins as stood on the sheet when you fixed the guess: the capsule no longer multiplies them", "No right guess, no coins: the stack falls off the table"],
     "ru": ["Выигрываешь ровно столько монет, сколько стояло на листе, когда догадка была зафиксирована: капсула их больше не умножает", "Нет верной догадки, нет и монет: стопка падает со стола"] },
