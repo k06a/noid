@@ -256,7 +256,7 @@
   };
   dial.addEventListener('pointerup', e => lift(e, true));
   dial.addEventListener('pointercancel', e => lift(e, false));
-  function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) doOp(toOp(arm, v)); }
+  function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) { pickMove(); doOp(toOp(arm, v)); } }
 
   // ---- the keyboard: a sign half-selects its arm, digits pick the number ----
   // "1" may be 1 or the start of 16: a pause decides. The pause is tuned to the hands at the keys: it is a little
@@ -301,8 +301,8 @@
     if (S.screen == 'saves' || S.screen == 'map') { if (e.key == 'Escape') pause(false); return; }
     if (S.paused) { if (e.key == ' ' || e.key == 'Enter' || e.key == 'Escape') pause(false); return; }
     if (S.phase == 'demo') { if (e.key == ' ' || e.key == 'Enter' || e.key == 'Escape') skipDemo(); return; }
-    if (pick.open) { e.preventDefault(); return pickKey(e.key); }
-    if (e.key == '=' || e.key == '?' || e.key == 'g' || e.key == 'G' || e.key == 'п' || e.key == 'П') { e.preventDefault(); return pickOpen(true); }
+    if (pick.keys) { e.preventDefault(); return pickKey(e.key); }
+    if (e.key == '=' || e.key == '?' || e.key == 'g' || e.key == 'G' || e.key == 'п' || e.key == 'П') { e.preventDefault(); return pickKeys(true); }
     const arm = KEYS[e.key] || CODES[e.code];
     if (arm) { e.preventDefault(); if (kb.buf && M.typed(kb.buf, nums(kb.arm)).hit) kbCommit(); return kbArm(arm); }
     if (S.cfg.flip && /^([±~nNтТ]|F9)$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('n', 1); }
@@ -436,7 +436,7 @@
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
-    save.run = null; keep(); pickOpen(false);
+    save.run = null; keep(); pickEnd();
     body.classList.remove('hurry'); body.classList.add('safe');
     const num = eq.querySelector('.rhs'), b = eq.querySelector('.bomb'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
     play([
@@ -564,63 +564,69 @@
   $('#vault').addEventListener('pointerdown', () => { wake(); if (S.phase == 'play') pause(false); else flush(); });
 
   // ---- the guess: what is the code? ----
-  // A yellow note on the sheet. A tap opens a calculator in place of the dial: digits, an eraser and a tick (and a
-  // minus, once the level has numbers below zero); from the keyboard "=" opens it and the digits are typed. The guess
-  // opens nothing: the answer is still found by the moves, and only then the note is checked.
-  const pick = { open: false, neg: false, s: '', fresh: false }, note = $('#note'), calc = $('#calc'), lcd = $('#lcd');
+  // A yellow note on the sheet and, right under it, its own yellow keys: ten digits, an eraser and a tick (and a minus,
+  // once the round has numbers below zero). They are always there and always live, next to the dial. What is typed
+  // stands on the note as a draft; the tick writes it down and stops the stack, and so does the next move, so a guess
+  // is never forgotten. At a real keyboard the digits are moves, so there "=" turns them to the note until Enter.
+  // The guess opens nothing: the answer is still found by the moves, and only then the note is checked.
+  const pick = { keys: false, draft: false, neg: false, s: '', fresh: false, at: 0 }, note = $('#note'), keysEl = $('#keys');
   function noteShow() {
-    $('#noteN').textContent = S.guess == null ? '?' : fmt(S.guess);
-    note.classList.toggle('set', S.guess != null); note.classList.remove('ok', 'bad');
+    const d = pick.draft;
+    $('#noteN').textContent = d ? (pick.neg ? '−' : '') + pick.s || '?' : S.guess == null ? '?' : fmt(S.guess);
+    note.classList.toggle('set', d || S.guess != null); note.classList.toggle('draft', d); note.classList.remove('ok', 'bad');
+    keysEl.classList.toggle('pos', !S.cfg.minus); keysEl.classList.toggle('draft', d);
+    keysEl.querySelector('[data-k=neg]').classList.toggle('on', d && pick.neg);
   }
-  function pickShow() {
-    $('#lcdN').textContent = (pick.neg ? '−' : '') + pick.s;
-    lcd.classList.toggle('full', pick.s.length > 1);
-    calc.classList.toggle('pos', !S.cfg.minus); calc.querySelector('[data-k=neg]').classList.toggle('on', pick.neg);
-  }
-  function pickOpen(on) {
-    if (on && (S.phase != 'play' || S.paused)) return;
-    if (on) { pick.neg = S.guess < 0; pick.s = S.guess == null ? '' : '' + Math.abs(S.guess); pick.fresh = true; kbArm(null); pickShow(); }
-    pick.open = on; body.classList.toggle('picking', on);
-  }
-  function pickOk() {      // a tick on an empty display wipes the note
+  function pickEnd() { pick.draft = false; pickKeys(false); }      // what was typed is dropped
+  function pickKeys(on) { on = on && S.phase == 'play'; pick.keys = on; if (on) kbArm(null); body.classList.toggle('picking', on); }
+  function pickOk() {      // a tick on an empty note wipes the guess
+    if (!pick.draft) return pickKeys(false);
     const old = S.guess;
     S.guess = pick.s == '' ? null : pick.neg && +pick.s ? -pick.s : +pick.s;
-    pickOpen(false); noteShow(); SND.merge();
+    pickEnd(); noteShow(); SND.merge(); S.idle = 0;
     note.classList.remove('up'); void note.offsetWidth; note.classList.add('up');
     if (S.guess === old) return;
     // the stake is what the stack is worth at this moment; a guess that is changed later is priced anew
     S.ahead = S.guess == null ? 0 : S.left; S.pot = Math.min(S.pot, M.pot(S.full, S.t / S.T, S.left)); S.bet = S.guess == null ? null : S.pot;
-    stackShow(true);
+    stackShow(true); keepRun();
     if (S.bet == null) return;
     const p = stackAt(), n = mid(note); SND.lock(); buzz(20);
     FX.gather(p, ['#ffd23f', '#fff'], 26, 90, .3); FX.shock(p[0], p[1], .55, 520, '#ffd23f'); FX.sparks(n, ['#ffe36b', '#fff'], 22, 320); FX.glow(p, '#ffd23f', 70, .45); FX.kick(3);
   }
-  function pickDo(k) {      // one key of the calculator
+  function pickMove() {      // a move is made while something is typed: it counts, at the price before the move
+    if (!pick.draft) return;
+    if (pick.s) pickOk(); else { pickEnd(); noteShow(); }
+  }
+  function pickDo(k) {      // one key of the note
+    if (S.phase != 'play' || S.paused || S.held) return;
+    const b = keysEl.querySelector(`[data-k="${k}"]`); if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110); }
     if (k == 'ok') return pickOk();
-    if (k == 'bye') return pickOpen(false);
-    if (k == 'neg') { if (!S.cfg.minus) return; pick.neg = !pick.neg; }
-    else if (k == 'del') { if (pick.s) pick.s = pick.s.slice(0, -1); else pick.neg = false; }
+    if (k == 'bye') { pickEnd(); return noteShow(); }
+    if (k == 'neg' && !S.cfg.minus) return;
+    if (!pick.draft) { pick.draft = pick.fresh = true; pick.neg = S.guess < 0; pick.s = S.guess == null ? '' : '' + Math.abs(S.guess); }
+    pick.at = performance.now(); S.idle = 0;
+    if (k == 'neg') pick.neg = !pick.neg;
+    else if (k == 'del') { if (pick.s) pick.s = pick.s.slice(0, -1); else pick.neg = false; pick.fresh = false; }
     else {
       if (pick.fresh && pick.s) { pick.s = ''; pick.neg = false; }      // the first digit writes over the old guess
       if (pick.s == '0') pick.s = '';
-      if (pick.s.length > 1) { lcd.classList.remove('no'); void lcd.offsetWidth; lcd.classList.add('no'); return SND.no(); }
-      pick.s += k;
+      if (pick.s.length > 1) { note.classList.remove('no'); void note.offsetWidth; note.classList.add('no'); return SND.no(); }
+      pick.s += k; pick.fresh = false;
     }
-    pick.fresh = false; pickShow(); SND.key();
+    noteShow(); SND.key();
   }
   function pickKey(key) {
     const k = /^[0-9]$/.test(key) ? key : { Enter: 'ok', '=': 'ok', Escape: 'bye', Backspace: 'del', Delete: 'del', '-': 'neg', '−': 'neg' }[key];
-    if (!k) return;
-    const b = calc.querySelector(`[data-k="${k}"]`); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110);
-    pickDo(k);
+    if (k) pickDo(k);
   }
-  calc.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); wake(); pickDo(b.dataset.k); });
-  note.addEventListener('pointerdown', e => { wake(); e.stopPropagation(); pickOpen(!pick.open); });
+  keysEl.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); wake(); pickDo(b.dataset.k); });
+  // a tap on the note itself shows where its keys are
+  note.addEventListener('pointerdown', e => { wake(); e.stopPropagation(); keysEl.classList.remove('look'); void keysEl.offsetWidth; keysEl.classList.add('look'); });
 
   // ---- the fuse ran out ----
   function boom() {
     flush();
-    S.phase = 'boom'; S.t = 0; pickOpen(false);
+    S.phase = 'boom'; S.t = 0; pickEnd(); noteShow();
     progress(M.BLAST, 0); save.lost++; save.run = null; keep();
     const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash'), coins = stackAt(), lost = stackN;
     fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px'); sheet.style.setProperty('--bx', b.offsetLeft + b.offsetWidth / 2 + 'px'); sheet.style.setProperty('--by', b.offsetTop + b.offsetHeight / 2 + 'px');
@@ -686,7 +692,7 @@
       S.full = S.pot = M.stake(task.par);
       if (kept) Object.assign(S, kept.more);
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
-      $('#stars').innerHTML = ''; pickOpen(false); noteShow();
+      $('#stars').innerHTML = ''; pickEnd(); noteShow();
       if (first || c.level != old.level) {
         const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : []);
         kb.arm = null; kb.buf = ''; buildDial(fresh);
@@ -729,7 +735,7 @@
     if (S.phase == 'play' && !S.paused && !S.held) {
       if (S.started) { S.t -= dt; if (S.t <= 0) boom(); else melt(); }
       S.idle += dt;
-      if (!pick.open) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
+      if (!pick.draft || now - pick.at > 4000) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
       const fresh = save.n < 2, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
       if (S.phase == 'play' && S.idle > a) { const top = eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
@@ -748,7 +754,7 @@
   // The game stands still while one of its screens is over it: 'veil' (the pause), 'vault', 'map' (the rounds), 'saves'.
   function pause(on, what, how) {
     if (on && S.phase != 'play') return;
-    if (on) pickOpen(false);
+    if (on) pickKeys(false);
     const w = S.screen = on ? what || 'veil' : '';
     S.paused = on; last = performance.now(); nameShow(null);
     for (const id of ['veil', 'map', 'saves']) $('#' + id).classList.toggle('on', w == id);
@@ -859,8 +865,8 @@
   // decided here: at once over a screen or a bomb nobody has touched yet, otherwise between two bombs. Until then a
   // green mark stands in the corner. While the card is open the game is held.
   const offer = () => { if (window.NEWS && NEWS.due) NEWS.show(); };
-  const calm = () => !S.naming && (S.paused || S.phase == 'play' && !S.moves && S.guess == null && S.used < 3);
-  const hold = on => { S.held = on; if (on) pickOpen(false); };
+  const calm = () => !S.naming && (S.paused || S.phase == 'play' && !S.moves && S.guess == null && !pick.draft && S.used < 3);
+  const hold = on => { S.held = on; if (on) pickKeys(false); };
 
   $('#pause').addEventListener('click', () => pause(true));
   $('#bag').addEventListener('click', () => pause(true, 'vault'));      // the game waits while the player looks at the coins
@@ -905,7 +911,7 @@
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
     S, save, model: M, hooks, calm, hold, keepRun, screen: what => pause(!!what, what),
-    guess(n) { pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
+    guess(n) { pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started) {
@@ -913,7 +919,7 @@
       const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
       Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true); $('#stars').innerHTML = ''; pickOpen(false); noteShow(); render();
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.text(S.layers) + ' = ' + S.rhs,
