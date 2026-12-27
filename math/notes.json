@@ -1,4 +1,7 @@
 [
+  { "v": "1.17", "date": "2026-12-27",
+    "en": ["Rounds 12 and 13: the same bomb stands in the expression several times, then on both sides", "Tap the bombs: a bunch becomes one, and bombs at the right are taken from both sides"],
+    "ru": ["Раунды 12 и 13: одна и та же бомба встречается несколько раз, а потом и с обеих сторон", "Нажми на бомбы: одинаковые сложатся вместе, а те, что справа, уйдут сразу с обеих сторон"] },
   { "v": "1.16", "date": "2026-12-27",
     "en": ["Every layer doubles the reward, up to 128 coins before the capsule: a guess with the whole expression still on pays the most", "Time takes no coins any more, only layers taken off do. The price is fixed when the guess was last changed", "The vault: your coins stand in stacks, and a prize is thrown in by the handful", "Statistics in the vault (tap the coins at the top): coins for a bomb, right guesses, how early you guess"],
     "ru": ["Каждый слой удваивает награду, до 128 монет ещё до капсулы: выгоднее всего угадать, пока не снят ни один", "Время больше не отнимает монеты, только снятые слои. Цена фиксируется, когда догадку меняли в последний раз", "Хранилище: монеты стоят стопками, а выигрыш бросают в них горстью", "Статистика в хранилище (нажми на монеты сверху): монет за бомбу, верные догадки, насколько рано угадываешь"] },
