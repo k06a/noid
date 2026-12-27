@@ -122,7 +122,7 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
 
 ## NOID Math: the bomb in an expression
 
-A second, separate game lives in [`Math/`](Math/) and is served at [k06a.github.io/noid/Math/](https://k06a.github.io/noid/Math/).
+A second, separate game lives in [`math/`](math/) and is served at [k06a.github.io/noid/math/](https://k06a.github.io/noid/math/).
 A bomb with a timer lies on a sheet of squared paper on a wooden table. It stands where x stands in an equation such as
 `2·(x + 3) = 10`, wrapped in the layers of the expression. Every move is one operation done to both sides: it flies to the
 left side, where it takes a layer off, changes it or adds one more, and to the right side, where the sum is shown and the
@@ -135,7 +135,7 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Eleven levels, from `x + 2 = 5` to six layers. A clean fast answer raises the level, a blast lowers it and the same
   task is then opened move by move as a worked answer.
 
-Rules in `Math/model.js`, the screen in `Math/app.js`, no build step. `node tools/mathtest.mjs` checks both.
+Rules in `math/model.js`, the screen in `math/app.js`, no build step. `node tools/mathtest.mjs` checks both.
 
 ## The game
 
@@ -300,7 +300,7 @@ node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
 node tools/screens.mjs     # regenerate the screenshots above
 node tools/mathshots.mjs   # regenerate the step-by-step maths strips (needs npm run dev and Pillow)
-node tools/mathtest.mjs    # NOID Math (Math/): every level's tasks open with its own joystick; taps, drags, keys, blast and worked answer
+node tools/mathtest.mjs    # NOID Math (math/): every level's tasks open with its own joystick; taps, drags, keys, blast and worked answer
 ```
 
 Releases are git tags (`vX.Y.Z`), set by CI from the `package.json` version; every push to `main` is built and deployed to GitHub Pages by
