@@ -205,6 +205,15 @@ eq(await page.evaluate(() => [NOIDMATH.S.paused, document.querySelectorAll('#she
 await shot('math-14-pause-shelf');
 await page.keyboard.press('Escape');
 
+// the page never zooms or scrolls: the browser's gestures are stopped, taps and buttons still work
+await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 6]], 5); window.leak = []; for (const k of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'wheel']) addEventListener(k, e => { if (!e.defaultPrevented) leak.push(k); }); });
+{ const p = await at('#dial .arm[data-arm="-"] .seg[data-v="1"]'); for (let i = 0; i < 4; i++) await page.touchscreen.tap(p[0], p[1]); }
+eq(await page.evaluate(() => [NOIDMATH.S.moves, NOIDMATH.S.rhs, visualViewport.scale]), [4, 7, 1], 'four quick taps on one number are four moves and no zoom');
+await page.touchscreen.touchStart(200, 300); await page.touchscreen.touchMove(200, 120); await page.touchscreen.touchEnd();
+eq(await page.evaluate(() => [scrollY, document.documentElement.scrollTop, leak]), [0, 0, []], 'a drag scrolls nothing, no gesture is left to the browser');
+await tapAt('#pause'); await sleep(80); eq(await page.evaluate(() => NOIDMATH.S.paused), true, 'a finger still presses the pause button');
+await tapAt('#veil>svg'); await sleep(80); eq(await page.evaluate(() => NOIDMATH.S.paused), false, 'and goes back to the game');
+
 // division is written in the line; the pause screen switches to a fraction bar and back
 await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['d', 2]], 5, true); });
 eq(await page.evaluate(() => [document.querySelector('#eq .lhs').textContent.replace(/^[\d:]+/, ''), !!document.querySelector('#eq .sh.d.row>.par'), !!document.querySelector('#eq .bar')]), ['+3÷2', true, false], '(x + 3) ÷ 2 in the line, with brackets');

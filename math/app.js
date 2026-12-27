@@ -616,6 +616,24 @@
   $('#snd').addEventListener('click', () => { save.mute = save.mute ? 0 : 1; keep(); hud(); wake(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.started) pause(true); });
   addEventListener('contextmenu', e => e.preventDefault());
+  // The page never zooms or scrolls. iOS Safari ignores user-scalable=no, and a quick double tap on the joystick would
+  // zoom into it, so the browser's own gestures are stopped at the first touch. Pointer events still come, so every tap
+  // of a quick series counts; the clicks that go missing with the touch are made here by hand. If the page is zoomed
+  // all the same (say, by the phone's own zoom), two fingers are let through to get out.
+  const hard = { passive: false }, stop = e => { if (e.cancelable) e.preventDefault(); };
+  const zoomed = () => window.visualViewport && visualViewport.scale > 1.02;
+  let down = null;
+  document.addEventListener('touchstart', e => { down = e.touches.length == 1 ? e.target.closest('a,button') : null; if (!(zoomed() && e.touches.length > 1)) stop(e); }, hard);
+  document.addEventListener('touchmove', e => { if (!(zoomed() && e.touches.length > 1)) stop(e); }, hard);
+  document.addEventListener('touchend', e => {
+    stop(e);
+    const t = e.changedTouches[0], el = down; down = null;
+    if (el && t && el.contains(document.elementFromPoint(t.clientX, t.clientY))) el.click();
+  }, hard);
+  document.addEventListener('touchcancel', () => { down = null; });
+  for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, e => { if (!zoomed()) stop(e); }, hard);
+  document.addEventListener('dblclick', stop, hard);
+  document.addEventListener('wheel', stop, hard);      // a trackpad pinch comes as a wheel with ctrl
   addEventListener('pointerup', wake, { passive: true });
   let rz = 0;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); }, 120); });
