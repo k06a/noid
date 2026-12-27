@@ -258,11 +258,12 @@
   }
 
   // ---- the stake ----
-  // Every bomb comes with a stack of coins, taller for a longer task. Until the player says what the code is, the
-  // stack melts: with the time gone and with every step done, because both make the guess easier. Writing the guess
-  // stops it. The last coin never melts: it is the pay for opening the bomb by the moves alone.
-  const stake = par => Math.min(30, 6 + 2 * par);
-  const pot = (full, time, left) => Math.max(1, Math.ceil(full * Math.max(0, Math.min(1, time)) * Math.max(0, Math.min(1, left)) - 1e-9));
+  // Every layer of the expression doubles the stack of coins that comes with the bomb: 4, 8, 16 … 128. What counts is how
+  // many layers are still on when the guess is written: each one taken off halves the stack, so seeing through the whole
+  // expression at once pays the most. Time costs nothing: thinking is what the coins are for. A layer the player wraps
+  // round it adds nothing. left: the smallest part of the layers there has been.
+  const stake = layers => 2 * Math.pow(2, Math.max(1, Math.min(6, layers)));
+  const pot = (layers, left) => left > 0 ? stake(Math.ceil(layers * Math.min(1, left) - 1e-9)) : 1;
   // A right guess drops a capsule of one of nine tiers, as in NOID itself, every tier rarer than the one below. The
   // stake is paid once for every tier the capsule climbs: a common one gives it back once, a singular one nine times.
   // The higher the level, the more the odds lean upwards.

@@ -105,8 +105,8 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
   const [c0, m0] = share(0), [c1, m1] = share(1);
   ok(Math.abs(c0 - .5) < .02 && c1 < .35 && m1 > m0 * 1.8, `a high level leans the odds upwards (common ${c0} and ${c1}, mean tier ${m0} and ${m1})`);
   eq([M.luck(0), M.luck(M.MAXL)], [.4, 1], 'luck from the level');
-  eq([M.stake(1), M.stake(4), M.stake(40)], [8, 14, 30], 'the stack is taller for a longer task');
-  eq([M.pot(14, 1, 1), M.pot(14, .5, 1), M.pot(14, 1, .5), M.pot(14, .5, .5), M.pot(14, 0, 1), M.pot(14, 1, 0)], [14, 7, 7, 4, 1, 1], 'it melts with time and with steps, but for the last coin');
+  eq([1, 2, 3, 4, 5, 6, 9].map(M.stake), [4, 8, 16, 32, 64, 128, 128], 'every layer doubles the stack');
+  eq([M.pot(3, 1), M.pot(3, 2 / 3), M.pot(3, 1 / 3), M.pot(3, 0)], [16, 8, 4, 1], 'a layer taken off halves it, but for the last coin');
   eq([M.prize(14, 0), M.prize(14, 4), M.prize(14, 8)], [14, 70, 126], 'every tier counts the stake once more');
 }
 { const notes = JSON.parse(fs.readFileSync(path.join(root, 'math/notes.json'), 'utf8')), v = /name="version" content="([^"]+)"/.exec(fs.readFileSync(path.join(root, 'math/index.html'), 'utf8'))[1];
@@ -216,29 +216,34 @@ eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.moves, document.query
 await shot('math-11-guess-keys');
 await key('del'); eq(await lcd(), '1', 'the eraser takes the last digit');
 await key('del'); await key('del'); await key(0); await key(2); eq(await lcd(), '2', 'no zero in front');
-eq(await page.evaluate(() => [NOIDMATH.S.full, document.querySelectorAll('#stack i').length]), [12, 12], 'a stack of twelve coins stands on the sheet');
+eq(await page.evaluate(() => [NOIDMATH.S.full, document.querySelectorAll('#stack i').length]), [8, 8], 'two layers: a stack of eight coins stands on the sheet');
 eq(await page.evaluate(() => { const e = [...document.querySelector('#bet').children], x = e.map(a => a.getBoundingClientRect().left); return [e.map(a => a.id || a.textContent), x.every((v, i) => !i || v > x[i - 1])]; }), [['guess', 'note', 'to win', 'stack'], true], 'the note and the stack read as one phrase');
-await page.evaluate(() => { NOIDMATH.S.t = 90; }); await sleep(120); eq(await page.evaluate(() => document.querySelectorAll('#stack i').length), 9, 'a quarter of the time gone: a quarter of the coins too');
+await page.evaluate(() => { NOIDMATH.S.t = 90; }); await sleep(120); eq(await page.evaluate(() => document.querySelectorAll('#stack i').length), 8, 'time takes nothing away');
 await key('ok'); await page.evaluate(() => { NOIDMATH.S.t = 60; }); await sleep(120);
-eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#noteN').textContent, document.body.classList.contains('picking'), document.querySelector('#stack').classList.contains('set')]), [2, 9, '2', false, true], 'the guess is on the note and stops the stack where it was');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#noteN').textContent, document.body.classList.contains('picking'), document.querySelector('#stack').classList.contains('set')]), [2, 8, '2', false, true], 'the guess is on the note and stops the stack where it was');
 await tapSeg('/', 2); await sleep(50); await tapSeg('-', 2); await sleep(50); await tapSeg('-', 1);
 await sleep(2000);
-eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('ok'), NOIDMATH.save.caps[3], NOIDMATH.save.coins, document.querySelector('#bagn').textContent]), [true, 1, 36, '0'], 'a right guess: the note is ticked, a legendary capsule counts the stake four times, and the coins are still on their way');
+eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('ok'), NOIDMATH.save.caps[3], NOIDMATH.save.coins, document.querySelector('#bagn').textContent]), [true, 1, 32, '0'], 'a right guess: the note is ticked, a legendary capsule counts the stake four times, and the coins are still on their way');
 await sleep(1800); await shot('math-12-capsule-climbs');
 ok(await page.evaluate(() => !!document.querySelector('#fx .cap')), 'the capsule is on the table');
 await sleep(2600); await shot('math-13-capsule-opens');
-eq(await page.evaluate(() => document.querySelector('.sum').textContent), '9×4= 36', 'the sum is written under it');
-await page.waitForFunction(() => VAULT.open && VAULT.baked == 36, { timeout: 9000 }); await shot('math-14-vault');
+eq(await page.evaluate(() => document.querySelector('.sum').textContent), '8×4= 32', 'the sum is written under it');
+await page.waitForFunction(() => VAULT.open && VAULT.baked == 32, { timeout: 9000 }); await shot('math-14-vault');
 await page.waitForFunction(() => !VAULT.open && NOIDMATH.S.phase == 'play', { timeout: 6000 }); await sleep(350);
-eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#bagn').textContent, document.querySelector('#noteN').textContent, !!document.querySelector('#fx .cap'), document.querySelectorAll('#stack i').length == NOIDMATH.S.full, FX.load < 400]), [null, null, '36', '?', false, true, true], 'the coins are in the vault, the next bomb has a blank note and a full stack');
-for (const width of [320, 375, 390]) {      // the longest phrase there is: a guess of two digits below zero and thirty coins
+eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, document.querySelector('#bagn').textContent, document.querySelector('#noteN').textContent, !!document.querySelector('#fx .cap'), document.querySelectorAll('#stack i').length == NOIDMATH.S.full, FX.load < 400]), [null, null, '32', '?', false, true, true], 'the coins are in the vault, the next bomb has a blank note and a full stack');
+for (const width of [320, 375, 390]) {      // the longest phrase there is: a guess of two digits below zero and the tallest stacks
   await page.setViewport({ width, height: 700, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  ok(await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.S.full = NOIDMATH.S.pot = 30; NOIDMATH.guess(-17); const k = document.querySelector('#stack'), b = document.querySelector('#bet'); return document.querySelectorAll('#stack i').length == 30 && k.offsetLeft + k.offsetWidth <= b.clientWidth; }), 'the longest phrase fits a sheet on a screen ' + width + ' wide');
+  for (const n of [30, 64, 128]) ok(await page.evaluate(n => { NOIDMATH.set(Array.from({ length: 6 }, (_, i) => ['a', i + 1]), 2); NOIDMATH.S.pot = n; NOIDMATH.guess(-17); const k = document.querySelector('#stack'), b = document.querySelector('#bet'); return document.querySelectorAll('#stack i').length == n && k.offsetLeft + k.offsetWidth <= b.clientWidth && k.offsetHeight < 70; }, n), `the longest phrase with ${n} coins fits a sheet on a screen ${width} wide`);
 }
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
-await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(5); NOIDMATH.op('/', 2); NOIDMATH.guess(2); }); eq(await page.evaluate(() => NOIDMATH.S.bet), 8, 'a guess changed after a step is priced anew');
+await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(5); NOIDMATH.op('/', 2); NOIDMATH.guess(2); }); eq(await page.evaluate(() => NOIDMATH.S.bet), 4, 'a guess changed after a step is priced anew: a layer less is half the coins');
+eq(await page.evaluate(() => {
+  const { S, guess, set, op } = NOIDMATH, res = [], wipe = () => { document.querySelector('#keys [data-k=del]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.querySelector('#keys [data-k=ok]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
+  set([['a', 3], ['m', 2]], 2); guess(5); op('/', 2); guess(5); res.push(S.bet); wipe(); res.push(S.guess, S.bet, S.pot); guess(5); res.push(S.bet); guess(7); res.push(S.bet); guess(5); res.push(S.bet);
+  set([['a', 3], ['m', 2]], 2); op('/', 2); op('*', 2); op('+', 1); res.push(S.pot); return res;
+}), [8, null, null, 4, 8, 4, 4, 4], 'the same number keeps its price, wiped and written again too; another one is priced anew, and a layer wrapped round adds nothing');
 await page.evaluate(() => NOIDMATH.set([['a', 3], ['m', 2]], 2)); await key(7); await tapSeg('/', 2); await sleep(700);
-eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, NOIDMATH.text(), document.querySelector('#note').classList.contains('draft')]), [7, 12, 'x + 3 = 5', false], 'a move writes the typed guess down first, at the price before the move');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, NOIDMATH.text(), document.querySelector('#note').classList.contains('draft')]), [7, 8, 'x + 3 = 5', false], 'a move writes the typed guess down first, at the price before the move');
 for (const [w, h] of [[320, 568], [375, 548], [390, 660], [844, 340]]) {      // small screens: keys for a finger, nothing over anything, six layers still legible
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250);
   const m = await page.evaluate(() => {
@@ -269,7 +274,7 @@ eq(await page.evaluate(() => {
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
 await page.evaluate(() => { NOIDMATH.set([['a', 3]], 2); NOIDMATH.guess(9); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); });
 await sleep(2000);
-eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b), NOIDMATH.save.coins]), [true, 1, 37], 'a wrong guess: crossed out, no capsule, nothing taken, one coin for the moves');
+eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b), NOIDMATH.save.coins]), [true, 1, 33], 'a wrong guess: crossed out, no capsule, nothing taken, one coin for the moves');
 await sleep(1500);
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'and the next bomb comes at once');
 await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
@@ -281,9 +286,15 @@ await page.keyboard.press('='); await page.keyboard.press('4'); eq(await lcd(), 
 await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
 eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [null, '?'], 'an erased guess leaves the note blank');
 await page.click('#bag'); await sleep(450);
-eq(await page.evaluate(() => [NOIDMATH.S.paused, VAULT.open, VAULT.baked, document.querySelector('#vn').textContent, document.querySelectorAll('#shelf span:not(.none)').length]), [true, true, 37, '37', 1], 'the coins in the bar open the vault, the game waits');
+eq(await page.evaluate(() => [NOIDMATH.S.paused, VAULT.open, VAULT.baked, document.querySelector('#vn').textContent, document.querySelectorAll('#shelf span:not(.none)').length]), [true, true, 33, '33', 1], 'the coins in the bar open the vault, the game waits');
 await tapAt('#vtop'); await sleep(80); eq(await page.evaluate(() => [NOIDMATH.S.paused, VAULT.open]), [false, false], 'a tap closes it');
-eq(await page.evaluate(() => [1, 10, 500, 20000].map(n => { const h = VAULT.grow(n, 390, 700); return [h.X.length, h.X.every(x => x >= 0 && x <= 390), Math.max(...h.Y) < 700, h.r >= 5].join(); })), ['1,true,true,true', '10,true,true,true', '500,true,true,true', '20000,true,true,true'], 'every coin has its own place inside the room, one or twenty thousand');
+eq(await page.evaluate(() => [...document.querySelectorAll('#stat b')].map(b => b.textContent)), ['16.5', '50%', '2'], 'the vault tells coins for a bomb, right guesses and the layers still on');
+eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 1000], [100000, 300]].filter(([n, f]) => {      // [all, just won]
+  const h = VAULT.plan(n, f, 390, 520), Y = [...h.Y], old = n - f;
+  const fits = h.X.length == n && h.X.every(x => x >= h.r * .9 && x <= 391 - h.r * .9) && Math.max(...Y.slice(-1000), ...h.tops.map(i => Y[i])) + h.r <= 521;
+  const stacked = Y.slice(0, old).every((y, i) => i % h.cap == 0 || y > Y[i - 1]), before = !old || !f || h.front > 2 * h.r;      // the handful lies on the floor before the stacks
+  return !(fits && stacked && before);
+})), [], 'every coin has its place in the room: the old ones in stacks, the handful before them');
 }), part(async ({ page, sleep, shot, at, tapAt, tapSeg }) => {
 // the light show: it draws, it stops by itself, and the copy of the page that the waves bend looks like the page
 await page.evaluate(() => { NOIDMATH.level(5.3); NOIDMATH.set([['a', 3], ['m', 2], ['a', -4]], 4); });

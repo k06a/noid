@@ -160,11 +160,15 @@ new number flies into place. When the bomb stands alone, the number on the right
   a tick, a minus once numbers go below zero) are always in sight between the sheet and the dial. The tick writes the
   guess down, and so does the next move. At a real keyboard digits are moves, so `=` turns them to the note until
   Enter. The moves still have to be made, and then the note is checked.
-- The stake: a stack of coins on the sheet, in columns of ten; with the note it reads as one phrase, *guess … to win …*. It melts with time and with every step done until the
-  guess is written, then it stands still. A right guess drops a sealed capsule on it. The capsule climbs through nine
-  tiers, as in NOID itself, and with every tier the stake counts once more: `14 × 5 = 70`. A wrong guess takes nothing
-  away; the last coin of the stack is the pay for the moves alone.
-- The vault (tap the coins in the top bar): one heap in which every coin is drawn as a coin of its own (`vault.js`).
+- The stake: a stack of coins on the sheet; with the note it reads as one phrase, *guess … to win …*. Every layer of the
+  expression doubles it (4, 8, 16 … 128), and every layer taken off halves it; time costs nothing, and a layer the
+  player adds pays nothing. The price is fixed when the guess is last changed; the same number written again is no
+  change. A right guess drops a sealed capsule. The capsule climbs through nine tiers, as in NOID itself, and with
+  every tier the stake counts once more: `16 × 5 = 80`. A wrong guess takes nothing away; one coin is the pay for the
+  moves alone.
+- The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
+  in stacks, a prize is thrown in by the handful and lies before them until the next visit; all coins are of one size.
+  Above them each player's statistics: coins for a bomb, the last twenty prizes, right guesses, layers still on.
 - The light show (`fx.js`): a WebGL layer over the page with sparks, shards, smoke, rays and shock waves that bend a
   live copy of the page. It runs only while something is alive, gives way on a slow phone and stays quiet when the
   system asks for reduced motion.

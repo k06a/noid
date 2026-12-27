@@ -1,4 +1,7 @@
 [
+  { "v": "1.16", "date": "2026-12-27",
+    "en": ["Every layer doubles the reward, up to 128 coins before the capsule: a guess with the whole expression still on pays the most", "Time takes no coins any more, only layers taken off do. The price is fixed when the guess was last changed", "The vault: your coins stand in stacks, and a prize is thrown in by the handful", "Statistics in the vault (tap the coins at the top): coins for a bomb, right guesses, how early you guess"],
+    "ru": ["Каждый слой удваивает награду, до 128 монет ещё до капсулы: выгоднее всего угадать, пока не снят ни один", "Время больше не отнимает монеты, только снятые слои. Цена фиксируется, когда догадку меняли в последний раз", "Хранилище: монеты стоят стопками, а выигрыш бросают в них горстью", "Статистика в хранилище (нажми на монеты сверху): монет за бомбу, верные догадки, насколько рано угадываешь"] },
   { "v": "1.15", "date": "2026-12-27",
     "en": ["Bigger buttons: the joystick takes more of the screen and never has more than three rings, so every number is as large as a fingertip"],
     "ru": ["Крупные кнопки: джойстик занимает больше экрана, колец в нём не больше трёх, и в каждое число удобно попасть пальцем"] },
