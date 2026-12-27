@@ -110,7 +110,7 @@ const STR = {
   snova: ['SUPERNOVA', 'СВЕРХНОВАЯ'], shatter: ['SHATTERED', 'РАЗРУШЕНА'], devoured: ['DEVOURED', 'ПОГЛОЩЕНА'], merger: ['MERGER', 'СЛИЯНИЕ'],
   // weapons
   w_pulse: ['PULSE', 'ИМПУЛЬС'], w_arrow: ['ARROWS', 'СТРЕЛЫ'], w_rocket: ['ROCKETS', 'РАКЕТЫ'], w_swarm: ['SWARM', 'РОЙ РАКЕТ'], w_cluster: ['CLUSTER', 'КАССЕТА'], w_rico: ['RICOCHET', 'РИКОШЕТ'], w_laser: ['LASER', 'ЛАЗЕР'],
-  g_bx: ['BARRELS ×', 'СТВОЛЫ ×'], g_bp: ['BARRELS +', 'СТВОЛЫ +'], g_rx: ['FIRE RATE ×', 'ТЕМП ×'], lostBarrel: ['-1 BARREL', '-1 СТВОЛ'],
+  g_bx: ['BARRELS ×', 'СТВОЛЫ ×'], g_bp: ['BARRELS +', 'СТВОЛЫ +'], g_rx: ['FIRE RATE ×', 'ТЕМП ×'],
   w_plasma: ['PLASMA', 'ПЛАЗМА'], w_arc: ['ARC', 'МОЛНИЯ'], w_rail: ['RAILGUN', 'РЕЛЬСА'], w_nova: ['SINGULARITY', 'СИНГУЛЯРНОСТЬ'],
   // bonuses
   b_multi: ['MULTIBALL', 'МУЛЬТИШАР'], b_wide: ['WIDE', 'ШИРЕ'], b_magnet: ['MAGNET', 'МАГНИТ'], b_fire: ['FIREBALL', 'ОГНЕШАР'], b_shield: ['BARRIER', 'БАРЬЕР'],

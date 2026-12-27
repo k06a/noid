@@ -139,8 +139,9 @@ Rules in `Math/model.js`, the screen in `Math/app.js`, no build step. `node tool
 
 ## The game
 
-- **Fly and deflect.** Swipe anywhere to fly the ship — sideways and up and down inside the lower band. Keep the
-  ball in play; hit it on the way up to smash it. Fire is always automatic.
+- **Fly and deflect.** Swipe anywhere to fly the ship — sideways and up and down inside the lower band. The ball
+  never leaves the field: a force barrier right across the bottom sends it back, so a catch is a choice, not a duty.
+  Catch it to aim it; hit it on the way up to smash it. Fire is always automatic.
 - **Gravity for everything.** Planets, stars and black holes pull the ball, bullets and falling bonuses. Bullets
   lean along their path and circle black holes; a ball that grazes one swings round and peels away, a dead-centre
   hit tunnels straight through and comes out faster. A black hole pulls far harder than its size suggests once you
@@ -292,6 +293,7 @@ npm test                   # headless-Chrome smoke test of the packed build (tou
 npm run test:3d            # the 3D cockpit on a phone and a desktop viewport: enter, fly, shoot, go back
 node tools/slottest.mjs     # save slots: an old save is the first pilot; new game, rename, switch and delete never touch another one (needs npm run dev)
 node tools/updtest.mjs      # the update is downloaded before it is offered and then works offline (builds its own two releases)
+node tools/barriertest.mjs  # the force barrier: no ball is ever lost, nothing is taken for a missed catch (needs npm run dev)
 node tools/runtest.mjs      # progress across updates: an old save loses nothing, a run in flight comes back after a reload (needs npm run dev)
 node tools/stress.mjs      # every wave type, modifier, boss and bonus with a bot at the controls
 node tools/perf.mjs        # JS cost per frame in a worst-case scene

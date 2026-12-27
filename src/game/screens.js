@@ -30,7 +30,7 @@ function drawWorld() {
   drawLinks();
   for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (!s.body && !s.dead) s.T.draw(s); }
   if (boss) boss.draw();
-  drawDrops(); drawShots(); drawMath(); drawEshots(); drawBeam(); drawBalls(); drawPaddle();
+  drawDrops(); drawShots(); drawMath(); drawEshots(); drawBeam(); drawBarrier(); drawBalls(); drawPaddle();
   fxDraw();
   drawFog();
   g.restore(); gg.restore();
