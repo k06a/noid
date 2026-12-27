@@ -168,7 +168,9 @@ new number flies into place. When the bomb stands alone, the number on the right
   live copy of the page. It runs only while something is alive, gives way on a slow phone and stays quiet when the
   system asks for reduced motion.
 
-Rules in `math/model.js`, the screen in `math/app.js`, no build step. `node tools/mathtest.mjs` checks both.
+Rules in `math/model.js`, the screen in `math/app.js`, no build step. `node tools/mathtest.mjs` checks both. An update never
+loses progress: a save is joined with what other tabs wrote (`blend()` in `app.js`), and `node tools/mathupdate.mjs`
+updates every version ever released to the working copy. The deploy runs it before publishing.
 
 ## The game
 
@@ -333,6 +335,7 @@ node tools/perf.mjs        # JS cost per frame in a worst-case scene
 node tools/assets.mjs      # regenerate favicon, icons and the link preview from the game itself
 node tools/screens.mjs     # regenerate the screenshots above
 node tools/mathshots.mjs   # regenerate the step-by-step maths strips (needs npm run dev and Pillow)
+node tools/mathupdate.mjs  # NOID Math: every released version updated to this one, nothing lost
 node tools/mathtest.mjs    # NOID Math (math/): every level's tasks open with its own joystick; taps, drags, keys, blast and worked answer
 ```
 

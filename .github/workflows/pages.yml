@@ -43,6 +43,8 @@ jobs:
           git tag "$tag" "$sha"
           if git push -q origin "refs/tags/$tag"; then echo "tagged $tag at ${sha::7}"
           else git tag -d "$tag"; echo "::warning::Could not push tag $tag"; fi
+      # NOID Math: an update from any released version must keep the player's progress, or nothing goes out.
+      - run: node tools/mathupdate.mjs || node tools/mathupdate.mjs
       - run: npm run build
       # Keep a copy of the packed game in the repo root, so index.html is always there and current.
       # Pushes made with GITHUB_TOKEN start no workflows, so this cannot loop.
