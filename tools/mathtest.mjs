@@ -1,8 +1,8 @@
-// NOID Math (the bomb in an expression, Math/): the model in node, then the page in headless Chrome.
+// NOID Math (the bomb in an expression, math/): the model in node, then the page in headless Chrome.
 //
 //   node tools/mathtest.mjs [shots dir]
 //
-// No build is needed: Math/ is served as it lies in the repository.
+// No build is needed: math/ is served as it lies in the repository.
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, root } from './harness.mjs';
@@ -14,7 +14,7 @@ const ok = (c, msg) => { if (!c) { fails++; console.log('  FAIL ' + msg); } };
 const eq = (a, b, msg) => ok(JSON.stringify(a) == JSON.stringify(b), `${msg}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 
 // ---------- the model ----------
-const host = {}; new Function('self', fs.readFileSync(path.join(root, 'Math/model.js'), 'utf8'))(host);
+const host = {}; new Function('self', fs.readFileSync(path.join(root, 'math/model.js'), 'utf8'))(host);
 const M = host.NoidMath, L = a => a.map(([k, v]) => ({ k, v })), flat = r => r.layers.map(l => l.k + l.v).join(' ');
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 
@@ -63,7 +63,7 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
 console.log(fails ? `model: ${fails} failed` : 'model: ok');
 
 // ---------- the page ----------
-const g = await open('Math/index.html', { w: 390, h: 844, dsf: 2 });
+const g = await open('math/index.html', { w: 390, h: 844, dsf: 2 });
 const { page, sleep } = g;
 const shot = name => page.screenshot({ path: path.join(out, name + '.png') });
 const text = () => page.evaluate(() => NOIDMATH.text());
