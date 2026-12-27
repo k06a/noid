@@ -1,0 +1,11 @@
+[
+  { "v": "1.10", "date": "2026-12-27",
+    "en": ["A new version tells about itself: its number, what has changed and an Update button", "Nothing is lost on a reload: the bomb, the moves made, the time, the guess and the stack of coins come back"],
+    "ru": ["О новой версии игра сообщает сама: номер, список изменений и кнопка «Обновить»", "Перезагрузка ничего не сбивает: бомба, сделанные ходы, время, догадка и стопка монет возвращаются"] },
+  { "v": "1.9", "date": "2026-12-27",
+    "en": ["Eleven numbered rounds with an example on each", "Several saves with names", "Numbers grow within a round, a blast no longer throws you out of it"],
+    "ru": ["11 пронумерованных раундов с примером на каждом", "Несколько сохранений с именами", "Числа растут внутри раунда, а взрыв из него не выбрасывает"] },
+  { "v": "1.8", "date": "2026-12-27",
+    "en": ["A zoomed page gets back to its size by itself"],
+    "ru": ["Увеличенная страница сама возвращается к обычному размеру"] }
+]
