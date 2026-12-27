@@ -13,7 +13,7 @@
   const KEY = 'noid_math', MANY = 6;
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
-  const keyOf = id => id ? KEY + '_' + id : KEY, PLAYER = /^(ru|uk|be)/.test(navigator.language || '') ? 'Игрок ' : 'Player ';
+  const keyOf = id => id ? KEY + '_' + id : KEY, RU = /^(ru|uk|be)/.test(navigator.language || ''), PLAYER = RU ? 'Игрок ' : 'Player ';
   // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; lost: blasts
   // in a row; caps: capsules opened, by tier; rd: the rounds, see step() in model.js (p of the round in play is in s)
   // rev: how many times it was written. Every write goes to two places, and what is read is the two together, see blend()
@@ -21,6 +21,12 @@
   function open(id) {
     const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0, rev: 0 }, blend(read(keyOf(id)), read(spare(id)))), had = Array.isArray(o.rd) ? o.rd : null;
     if (!Array.isArray(o.caps) || o.caps.length != 9) o.caps = Array(9).fill(0);
+    // won: coins earned ever, whatever becomes of them; last: the prizes of the last bombs; g, gok: guesses written and
+    // right ones; deep: the layers that were still on at the right ones, added up. From before they were counted: coins
+    // had nowhere to go, so all that is there was earned
+    if (o.won == null) o.won = o.coins;
+    if (!Array.isArray(o.last)) o.last = [];
+    for (const k of ['g', 'gok', 'deep']) o[k] = +o[k] || 0;
     o.s = clamp(+o.s || 0, 0, M.MAXL + .99);
     o.rd = M.LEVELS.map((_, k) => Object.assign({ p: 0, sum: 0, n: 0, best: !had && k < Math.floor(o.s) ? 1 : 0 }, had && had[k]));      // from before the map: what lies below is passed
     return o;
@@ -33,7 +39,7 @@
   function blend(a, b) {
     if (!a || !b) return a || b || null;
     const [hi, lo] = ahead(a, b) >= 0 ? [a, b] : [b, a], o = Object.assign({}, lo, hi), most = (x, y) => Math.max(+x || 0, +y || 0);
-    o.coins = most(a.coins, b.coins); o.rev = most(a.rev, b.rev);
+    o.coins = most(a.coins, b.coins); if (a.won != null || b.won != null) o.won = most(most(a.won, b.won), o.coins); o.rev = most(a.rev, b.rev);
     if (Array.isArray(a.caps) && Array.isArray(b.caps)) o.caps = hi.caps.map((v, i) => most(v, lo.caps[i]));
     if (Array.isArray(a.rd) && Array.isArray(b.rd)) o.rd = hi.rd.map((q, i) => Object.assign({}, q, { best: most(q.best, lo.rd[i] && lo.rd[i].best) }));
     return o;
@@ -76,7 +82,7 @@
   }
   // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, full: S.full, pot: S.pot, bet: S.bet, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), x: S.task.x, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
     const r = save.run;
@@ -86,7 +92,7 @@
       let st = { layers: M.clone(layers), rhs: task.rhs };
       for (const op of r.ops) { hist.push({ html: eqHtml(st.layers, st.rhs, true), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
       if (!st.layers.length || !Number.isInteger(st.rhs)) return false;
-      deal(true, { task, more: { layers: st.layers, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, t: r.t, T: r.T, full: r.full, pot: r.pot } });
+      deal(true, { task, more: { layers: st.layers, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, was: r.was || null, t: r.t, T: r.T } });
       if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
       return true;
     } catch (e) { return false; }
@@ -94,7 +100,7 @@
 
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
-  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, left: 1, bet: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
+  const S = { phase: 'play', layers: [], rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, left: 1, bet: null, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
 
   // ---- sound: a few synthesised blips ----
@@ -423,7 +429,7 @@
     const hue = HUE[op.k];
     S.hist.push({ html: eqHtml(S.layers, S.rhs, true), op }); if (!auto) S.ops.push(op);
     S.layers = r.layers; S.rhs = r.rhs; S.moves++; S.idle = 0;
-    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par)); }
+    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, S.layers.length / S.task.layers.length); if (S.layers.length) S.pot = M.pot(S.task.layers.length, S.left); }
     const done = !S.layers.length;
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
@@ -486,6 +492,7 @@
     S.passed = progress(g.gain + (right ? .12 * S.ahead : 0), g.stars) ? at0 : null; save.n++; save.lost = 0;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
+    save.won += gain; save.last = [...save.last, gain].slice(-20); if (said) { save.g++; if (right) { save.gok++; save.deep += Math.round(S.ahead * S.task.layers.length); } }
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
     save.run = null; keep(); pickEnd();
     body.classList.remove('hurry'); body.classList.add('safe');
@@ -583,7 +590,7 @@
   addEventListener('pointerdown', () => { if (S.phase == 'won' && steps.length > 1 && fx.querySelector('.cap') && !VAULT.open) { clearTimeout(stepTimer); steps[0][0] = 0; next(); } });
 
   // ---- the stack of coins on the sheet: what a right guess is worth now ----
-  // Columns of ten, so the number can be read at a glance. It melts coin by coin until the guess is written down.
+  // Columns of ten while there are few. It gets lower with every layer that comes off, until the guess is written down.
   let stackN = -1;
   const stackAt = () => { const l = $('#stack').querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid($('#stack')); };
   function stackShow(quiet) {
@@ -593,22 +600,23 @@
     const c = el.querySelector('.cols');
     if (!quiet && n < stackN) {      // the coins on top fall off the table
       const from = stackAt(); SND.clink(-6);
-      FX.sparks(from, ['#ffd23f', '#fff'], 8, 150, { life: [.2, .45] }); FX.coins(from, [from[0] - 30, innerHeight + 30], Math.min(8, stackN - n), { life: .75, wide: 70, up: 50, s: 11 });
+      FX.sparks(from, ['#ffd23f', '#fff'], 8, 150, { life: [.2, .45] }); FX.coins(from, [from[0] - 30, innerHeight + 30], Math.min(24, stackN - n), { life: .75, wide: 70, up: 50, s: 11 });
     }
     let h = '';
-    for (let i = 0; i < n; i += 10) h += `<span>${'<i></i>'.repeat(Math.min(10, n - i))}</span>`;
-    c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
+    const [k, per] = n <= 30 ? [1, 10] : n <= 64 ? [.68, 16] : [.52, 22];      // many coins are smaller, and in taller columns
+    for (let i = 0; i < n; i += per) h += `<span>${'<i></i>'.repeat(Math.min(per, n - i))}</span>`;
+    el.style.setProperty('--k', k); c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
   }
   function melt() {
     if (S.phase != 'play') return;
-    S.pot = Math.min(S.pot, M.pot(S.full, S.t / S.T, S.left));
+    S.pot = M.pot(S.task.layers.length, S.left);
     if (S.bet == null) stackShow();
   }
 
   // ---- the vault: all the coins there are ----
   const fxPour = gain => 1500 + Math.min(1500, 250 + gain * 60);
   function vaultShow(auto) {      // auto: the prize is pouring in; otherwise the player came to look
-    $('#shelf').innerHTML = shelf(); let last = 0;
+    $('#shelf').innerHTML = shelf(); $('#stat').innerHTML = auto ? '' : stat(); let last = 0;
     VAULT.show(save.coins, auto ? S.due : 0, { land(k) { $('#vn').textContent = k.toLocaleString('ru'); const now = performance.now(); if (auto && k && now - last > 45) { last = now; SND.clink(k % 7); } }, done: () => { if (auto) { FX.kick(4); SND.merge(); } } });
   }
   function vaultHide() { if (VAULT.open) VAULT.hide(); }
@@ -637,8 +645,12 @@
     pickEnd(); noteShow(); SND.merge(); S.idle = 0;
     note.classList.remove('up'); void note.offsetWidth; note.classList.add('up');
     if (S.guess === old) return;
-    // the stake is what the stack is worth at this moment; a guess that is changed later is priced anew
-    S.ahead = S.guess == null ? 0 : S.left; S.pot = Math.min(S.pot, M.pot(S.full, S.t / S.T, S.left)); S.bet = S.guess == null ? null : S.pot;
+    // the stake is what the stack is worth at this moment; a guess that is changed later is priced anew. The same number
+    // written again is no change, not even when it was wiped in between: it keeps its price
+    if (S.guess == null) S.was = [old, S.ahead, S.bet];
+    const same = S.was && S.guess === S.was[0];
+    S.ahead = S.guess == null ? 0 : same ? S.was[1] : S.left; S.bet = S.guess == null ? null : same ? S.was[2] : S.pot;
+    if (S.guess != null) S.was = null;
     stackShow(true); keepRun();
     if (S.bet == null) return;
     const p = stackAt(), n = mid(note); SND.lock(); buzz(20);
@@ -738,10 +750,10 @@
     for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, save.s % 1); if (M.text(task.layers) + task.rhs != lastText) break; }
     lastText = M.text(task.layers) + task.rhs;
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, due: 0 });
+      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, was: null, due: 0 });
       S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
-      S.full = S.pot = M.stake(task.par);
-      if (kept) Object.assign(S, kept.more);
+      S.full = S.pot = M.stake(task.layers.length);
+      if (kept) { Object.assign(S, kept.more); S.pot = M.pot(task.layers.length, S.left); }
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickEnd(); noteShow();
       if (first || c.level != old.level) {
@@ -772,6 +784,17 @@
     }
     if (!force && sec != lastSec) keepRun();
     lastSec = sec;
+  }
+  const one = v => v >= 100 ? Math.round(v).toLocaleString('ru') : (Math.round(v * 10) / 10).toLocaleString(RU ? 'ru' : 'en');
+  const avg = o => o.n ? o.won / o.n : 0;      // coins for a bomb, on average
+  function stat() {
+    if (!save.n) return '';
+    const L = save.last, top = Math.max(...L, 1), c = '<i class="coin"></i>', t = (a, b) => RU ? a : b;
+    const box = (v, name) => `<div><b>${v}</b><small>${name}</small></div>`;
+    return box(one(avg(save)) + c, t('за бомбу в среднем', 'for a bomb, on average'))
+      + (L.length > 1 ? `<div><span class="bars">${L.map(v => `<i style="height:${Math.max(6, 100 * v / top)}%"></i>`).join('')}</span><small>${t('последние ' + L.length + ': ', 'last ' + L.length + ': ')}${one(L.reduce((a, b) => a + b) / L.length)}</small></div>` : '')
+      + (save.g ? box(Math.round(100 * save.gok / save.g) + '%', t(`верно: ${save.gok} из ${save.g}`, `guesses right: ${save.gok} of ${save.g}`)) : '')
+      + (save.gok ? box(one(save.deep / save.gok), t('слоёв при догадке', 'layers still on at a guess')) : '');
   }
   const shelf = () => save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
   function hud() {
@@ -860,7 +883,7 @@
     $('#list').innerHTML = all.list.map(({ id, name }) => {
       const o = id == all.cur ? save : open(id), st = o.rd.reduce((a, d) => a + d.best, 0);
       if (id === asked) return `<div class="sv ask" data-id="${id}"><button class="kill" data-do="kill" aria-label="delete">${BIN}<b>${esc(name)}</b></button><button class="ic" data-do="no" aria-label="keep"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${Math.floor(o.s) + 1}<i class="s">★</i>${st}<i class="coin"></i>${o.coins.toLocaleString('ru')}</small></span></button>`
+      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${Math.floor(o.s) + 1}<i class="s">★</i>${st}<i class="coin"></i>${o.coins.toLocaleString('ru')}${o.n ? `<em>⌀ ${one(avg(o))}</em>` : ''}</small></span></button>`
         + `<button class="ic" data-do="pen" aria-label="rename"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/></svg></button>` + (all.list.length > 1 ? `<button class="ic" data-do="ask" aria-label="delete">${BIN}</button>` : '') + '</div>';
     }).join('');
     $('#more').style.display = all.list.length < MANY ? '' : 'none';
@@ -977,9 +1000,9 @@
     set(layers, x, started) {
       flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
       const L = layers.map(([k, v]) => ({ k, v })), rhs = M.value(L, x);
-      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, due: 0 });
+      Object.assign(S, { phase: 'play', task: { layers: L, x, rhs, par: M.par(L, S.cfg) }, layers: M.clone(L), rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, was: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.par); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(S.task.layers.length); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.text(S.layers) + ' = ' + S.rhs,

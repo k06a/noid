@@ -49,8 +49,8 @@ async function win(p, times) {      // opens some bombs, and lets the reward be 
   }
 }
 async function half(p) { await play(p); await p.evaluate(() => { const l = NOIDMATH.S.layers.at(-1); NOIDMATH.op(l.k == 'a' ? l.v > 0 ? '+' : '-' : l.k == 'm' ? '*' : '+', l.k == 'm' ? 2 : 1); }); await sleep(900); }      // one move on the bomb that was dealt: it is not opened
-const earned = p => p.evaluate(() => { const s = NOIDMATH.save; return { n: s.n, coins: s.coins, s: +s.s.toFixed(4), pace: s.pace, frac: s.frac, caps: s.caps, best: (s.rd || []).map(r => r.best) }; });
-const table = p => p.evaluate(() => { const S = NOIDMATH.S; return [NOIDMATH.text(), S.moves, S.guess, S.bet, S.pot, Math.ceil(S.T)]; });
+const earned = p => p.evaluate(() => { const s = NOIDMATH.save; return { n: s.n, coins: s.coins, s: +s.s.toFixed(4), pace: s.pace, frac: s.frac, caps: s.caps, won: s.won == null ? s.coins : s.won, best: (s.rd || []).map(r => r.best) }; });
+const table = p => p.evaluate(() => { const S = NOIDMATH.S; return [NOIDMATH.text(), S.moves, S.guess, S.bet, Math.ceil(S.T)]; });
 const update = async (p, v, o) => { o.v = v; await sleep(200); await Promise.all([p.waitForNavigation(), p.evaluate(() => window.NEWS && NEWS.get ? NEWS.get() : location.replace(location.pathname + '?' + Date.now()))]); await ready(p); };
 const start = async (v) => { const o = await site(v), g = await open(o.url, { w: 390, h: 844, dsf: 1 }); await ready(g.page); return { o, g, p: g.page, end: async () => { eq(g.errors.filter(e => !/404/.test(e)), [], 'errors on the page'); await g.browser.close(); o.close(); } }; };
 const RUN = num('1.10');      // from here on the bomb on the table is kept too
