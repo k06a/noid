@@ -128,7 +128,8 @@ A bomb with a timer lies on a sheet of squared paper on a wooden table. It stand
 left side, where it takes a layer off, changes it or adds one more, and to the right side, where the sum is shown and the
 new number flies into place. When the bomb stands alone, the number on the right is its code.
 
-- The joystick is a dial: sums up and down in powers of two (1, 2, 4, 8, 16), products right and left in primes
+- The joystick has at most three rings; the outer ones are cut again (`RINGS` in `app.js`), so every number takes a
+  fingertip. The joystick is a dial: sums up and down in powers of two (1, 2, 4, 8, 16), products right and left in primes
   (2, 3, 5, 7, 11, 13). Tap a number, or drag from the hub and let go. It grows with the level.
   From level 7 tasks may subtract the bomb (`5 − x = 2`), and the hub becomes `±`: both sides times −1 (`n` on the
   keyboard).

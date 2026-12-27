@@ -1,4 +1,7 @@
 [
+  { "v": "1.15", "date": "2026-12-27",
+    "en": ["Bigger buttons: the joystick takes more of the screen and never has more than three rings, so every number is as large as a fingertip"],
+    "ru": ["Крупные кнопки: джойстик занимает больше экрана, колец в нём не больше трёх, и в каждое число удобно попасть пальцем"] },
   { "v": "1.14", "date": "2026-12-27",
     "en": ["An update no longer loses progress: a tab left open from before cannot write its old state over the new one", "A digit of the guess you have begun to type survives an update too"],
     "ru": ["Обновление больше не сбивает прогресс: забытая старая вкладка не может записать своё старое состояние поверх нового", "Начатая догадка тоже переживает обновление"] },
