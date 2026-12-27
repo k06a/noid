@@ -446,60 +446,51 @@
   }
 
   // ---- the guess: what is the code? ----
-  // A yellow note on the sheet. A tap opens two rollers of digits (and a sign, once the level has numbers below
-  // zero) in place of the dial; from the keyboard "=" opens it and the digits are typed. The guess opens nothing:
-  // the answer is still found by the moves, and only then the note is checked.
-  const pick = { open: false, neg: false, d: [0, 0], typed: false }, note = $('#note'), pk = $('#pick');
+  // A yellow note on the sheet. A tap opens a calculator in place of the dial: digits, an eraser and a tick (and a
+  // minus, once the level has numbers below zero); from the keyboard "=" opens it and the digits are typed. The guess
+  // opens nothing: the answer is still found by the moves, and only then the note is checked.
+  const pick = { open: false, neg: false, s: '', fresh: false }, note = $('#note'), calc = $('#calc'), lcd = $('#lcd');
   function noteShow() {
     $('#noteN').textContent = S.guess == null ? '?' : fmt(S.guess);
     note.classList.toggle('set', S.guess != null); note.classList.remove('ok', 'bad');
   }
   function pickShow() {
-    pk.querySelectorAll('.roll').forEach((r, i) => { const v = pick.d[i]; r.children[0].textContent = (v + 9) % 10; r.children[1].textContent = v; r.children[2].textContent = (v + 1) % 10; });
-    $('#pkNeg').classList.toggle('on', pick.neg); $('#pkNeg').style.display = S.cfg.neg ? '' : 'none';
+    $('#lcdN').textContent = (pick.neg ? '−' : '') + pick.s;
+    lcd.classList.toggle('full', pick.s.length > 1);
+    calc.classList.toggle('pos', !S.cfg.neg); calc.querySelector('[data-k=neg]').classList.toggle('on', pick.neg);
   }
   function pickOpen(on) {
     if (on && (S.phase != 'play' || S.paused)) return;
-    if (on) { const g = Math.abs(S.guess || 0); pick.neg = S.guess < 0; pick.d = [Math.floor(g / 10) % 10, g % 10]; pick.typed = false; kbArm(null); pickShow(); }
+    if (on) { pick.neg = S.guess < 0; pick.s = S.guess == null ? '' : '' + Math.abs(S.guess); pick.fresh = true; kbArm(null); pickShow(); }
     pick.open = on; body.classList.toggle('picking', on);
   }
-  function pickOk() {
-    S.guess = (pick.d[0] * 10 + pick.d[1]) * (pick.neg ? -1 : 1);
-    S.ahead = clamp(M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par), 0, 1);      // how much of the task is still to be done
+  function pickOk() {      // a tick on an empty display wipes the note
+    S.guess = pick.s == '' ? null : pick.neg && +pick.s ? -pick.s : +pick.s;
+    S.ahead = S.guess == null ? 0 : clamp(M.solve(S.layers, S.cfg).length / Math.max(1, S.task.par), 0, 1);      // how much of the task is still to be done
     pickOpen(false); noteShow(); SND.merge();
     note.classList.remove('up'); void note.offsetWidth; note.classList.add('up');
   }
-  function rollBy(i, by) { pick.d[i] = (pick.d[i] + by + 10) % 10; pickShow(); SND.key(); }
-  function pickKey(k) {
-    if (/^[0-9]$/.test(k)) { pick.d = pick.typed ? [pick.d[1], +k] : [0, +k]; pick.typed = true; pickShow(); SND.key(); }
-    else if (k == 'Enter' || k == '=') pickOk();
-    else if (k == 'Escape') pickOpen(false);
-    else if (k == 'Backspace') { pick.d = [0, pick.d[0]]; pickShow(); }
-    else if ((k == '-' || k == '−' || k == '+') && S.cfg.neg) { pick.neg = k == '+' ? false : !pick.neg; pickShow(); }
-    else if (k == 'ArrowUp') rollBy(1, 1); else if (k == 'ArrowDown') rollBy(1, -1);
+  function pickDo(k) {      // one key of the calculator
+    if (k == 'ok') return pickOk();
+    if (k == 'bye') return pickOpen(false);
+    if (k == 'neg') { if (!S.cfg.neg) return; pick.neg = !pick.neg; }
+    else if (k == 'del') { if (pick.s) pick.s = pick.s.slice(0, -1); else pick.neg = false; }
+    else {
+      if (pick.fresh && pick.s) { pick.s = ''; pick.neg = false; }      // the first digit writes over the old guess
+      if (pick.s == '0') pick.s = '';
+      if (pick.s.length > 1) { lcd.classList.remove('no'); void lcd.offsetWidth; lcd.classList.add('no'); return SND.no(); }
+      pick.s += k;
+    }
+    pick.fresh = false; pickShow(); SND.key();
   }
-  pk.querySelectorAll('.roll').forEach((r, i) => {
-    let y0 = null, v0 = 0, moved = false;
-    r.addEventListener('pointerdown', e => { wake(); try { r.setPointerCapture(e.pointerId); } catch (x) { } y0 = e.clientY; v0 = pick.d[i]; moved = false; });
-    r.addEventListener('pointermove', e => {      // a drag turns the roller: up is the next digit
-      if (y0 == null) return;
-      const n = Math.round((y0 - e.clientY) / (r.clientHeight / 3)), v = ((v0 + n) % 10 + 10) % 10;
-      if (n) moved = true;
-      if (v != pick.d[i]) { pick.d[i] = v; pickShow(); SND.key(); }
-    });
-    r.addEventListener('pointerup', e => {      // a tap on the digit above or below steps to it
-      if (y0 == null) return;
-      const b = r.getBoundingClientRect(), k = (e.clientY - b.top) / b.height;
-      if (!moved) rollBy(i, k < .5 ? -1 : 1);
-      y0 = null;
-    });
-    r.addEventListener('pointercancel', () => { y0 = null; });
-    r.addEventListener('wheel', e => rollBy(i, e.deltaY > 0 ? 1 : -1), { passive: true });
-  });
+  function pickKey(key) {
+    const k = /^[0-9]$/.test(key) ? key : { Enter: 'ok', '=': 'ok', Escape: 'bye', Backspace: 'del', Delete: 'del', '-': 'neg', '−': 'neg' }[key];
+    if (!k) return;
+    const b = calc.querySelector(`[data-k="${k}"]`); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 110);
+    pickDo(k);
+  }
+  calc.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); wake(); pickDo(b.dataset.k); });
   note.addEventListener('pointerdown', e => { wake(); e.stopPropagation(); pickOpen(!pick.open); });
-  $('#pkNeg').addEventListener('pointerdown', () => { pick.neg = !pick.neg; pickShow(); SND.key(); });
-  $('#pkOk').addEventListener('pointerdown', () => { wake(); pickOk(); });
-  $('#pkNo').addEventListener('pointerdown', () => pickOpen(false));
 
   // ---- the fuse ran out ----
   function boom() {
@@ -633,7 +624,7 @@
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
     S, save, model: M, hooks,
-    guess(n) { const d = Math.abs(n); pick.neg = n < 0; pick.d = [Math.floor(d / 10) % 10, d % 10]; pickOk(); },
+    guess(n) { pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started) {

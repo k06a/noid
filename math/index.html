@@ -106,21 +106,31 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5d3b20;color:#fff;fon
 
 /* ---- the joystick: a dial, sums up and down, products right and left ---- */
 #pad{position:relative;display:flex;justify-content:center;align-items:center;padding:2px 0 10px}
-#pick{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#pick{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding-bottom:8px}
 .picking #pick{display:flex}
 .picking #dial{visibility:hidden}
-#pick .row{display:flex;align-items:center;gap:10px}
-#pick .slip{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:6px 6px 22px 6px;background:#ffe36b;color:var(--ink);box-shadow:0 8px 16px rgba(20,8,0,.45);font-weight:800;font-size:34px}
-#pick .slip .bomb{font-size:26px}
-.roll{width:64px;height:168px;border-radius:12px;background:linear-gradient(#c9b98a,#fffdf2 28%,#fffdf2 72%,#c9b98a);box-shadow:inset 0 0 0 2px rgba(60,40,10,.35),inset 0 8px 10px -6px rgba(0,0,0,.4),inset 0 -8px 10px -6px rgba(0,0,0,.4);display:flex;flex-direction:column;align-items:center;justify-content:space-around;touch-action:none;cursor:ns-resize;overflow:hidden}
-.roll span{font-size:26px;opacity:.35;height:44px;line-height:44px}
-.roll b{font-size:48px;height:60px;line-height:60px}
-#pick button{border:0;font-family:inherit;font-weight:800;cursor:pointer;color:#fff;display:grid;place-items:center;box-shadow:0 4px 8px rgba(20,8,0,.4)}
-#pkNeg{width:46px;height:60px;border-radius:12px;background:#b9ad8a;font-size:34px;line-height:1}
-#pkNeg.on{background:var(--add)}
-#pkNo,#pkOk{width:92px;height:54px;border-radius:27px;font-size:30px;line-height:1}
-#pkNo{background:#8a7a66}
-#pkOk{background:#22a550;width:150px}
+/* the calculator that writes the guess: a display, digits, an eraser, and a big tick */
+#calc{width:calc(var(--D)*.86);height:var(--D);box-sizing:border-box;padding:calc(var(--D)*.035);border-radius:calc(var(--D)*.07);background:linear-gradient(#3d424f,#262932);box-shadow:0 8px 14px rgba(20,8,0,.55),inset 0 2px 0 rgba(255,255,255,.16);display:grid;grid-template:1.05fr repeat(4,1fr)/repeat(4,1fr);gap:calc(var(--D)*.022);font-size:calc(var(--D)*.1);touch-action:none}
+#lcd{grid-column:1/5;display:flex;align-items:center;gap:.25em;padding:0 .4em;border-radius:calc(var(--D)*.035);background:#cfe0b4;color:#1c2747;font-weight:800;font-size:1.2em;line-height:1;box-shadow:inset 0 3px 6px rgba(20,30,0,.4)}
+#lcd .bomb{font-size:.68em}
+#lcd b{margin-left:auto;letter-spacing:.04em}
+#lcd b::after{content:"";display:inline-block;width:.09em;height:.85em;margin-left:.08em;vertical-align:-.08em;background:#1c2747;animation:blink 1s steps(2,jump-none) infinite}
+#lcd.full b::after{visibility:hidden}
+#lcd.no{animation:nope .28s}
+@keyframes nope{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#calc button{border:0;padding:0;min-width:0;min-height:0;font:inherit;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;border-radius:calc(var(--D)*.04);background:#fffaf0;color:var(--ink);box-shadow:0 4px 0 #b9ae96;touch-action:none}
+#calc button:active,#calc button.hit{transform:translateY(3px);box-shadow:0 1px 0 #b9ae96}
+#calc [data-k=del]{grid-area:2/4/4/5;background:#ffe3ea;box-shadow:0 4px 0 #cf9fae}
+#calc [data-k=del] svg{width:78%}
+#calc [data-k=ok]{grid-area:4/4/6/5;background:#22a550;color:#fff;font-size:1.35em;box-shadow:0 4px 0 #13702f}
+#calc [data-k=neg]{background:#cfe3fb;box-shadow:0 4px 0 #8fb0d6}
+#calc [data-k=neg].on{background:var(--add);color:#fff}
+#calc.pos [data-k=neg]{display:none}
+#calc [data-k="0"]{grid-column:2/4}
+#calc.pos [data-k="0"]{grid-column:1/4}
+#calc .bye{width:1.25em;height:1.25em;background:rgba(28,39,71,.16);box-shadow:none;border-radius:50%;font-size:.75em}
+#calc .bye:active{box-shadow:none}
+#calc .bye svg{width:70%;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 #dial{width:var(--D);height:var(--D);display:block;filter:drop-shadow(0 7px 9px rgba(20,8,0,.55));touch-action:none;cursor:pointer}
 #dial .bezel{fill:#2a2d36;stroke:#4a4e5a;stroke-width:1.5}
 #dial .arm.add{--c:#2f7fe0}
@@ -248,11 +258,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#5d3b20;color:#fff;fon
   </main>
   <footer id="pad"><svg id="dial" viewBox="-104 -104 208 208"></svg>
     <div id="pick">
-      <div class="slip"><span class="bomb"><svg viewBox="0 0 100 112"><path d="M50 18C50 5 63 1 73 8" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/></svg></span><span>=</span>
-        <button id="pkNeg" aria-label="minus">−</button>
-        <div class="roll"><span></span><b></b><span></span></div><div class="roll"><span></span><b></b><span></span></div>
+      <div id="calc">
+        <div id="lcd"><button class="bye" data-k="bye" aria-label="close"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button><span class="bomb"><svg viewBox="0 0 100 112"><path d="M50 18C50 5 63 1 73 8" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/></svg></span><span>=</span><b id="lcdN"></b></div>
+        <button data-k="del" aria-label="erase"><svg viewBox="0 0 60 60"><g transform="rotate(-38 30 30)"><rect x="4" y="18" width="52" height="24" rx="5" fill="#ff7f9f"/><path d="M26 18h25a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H26z" fill="#3f86e0"/><rect x="24" y="18" width="5" height="24" fill="#fff"/><path d="M8 22h44" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/></g></svg></button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="neg" aria-label="minus">−</button><button data-k="0">0</button><button data-k="ok" aria-label="ok">✓</button>
       </div>
-      <div class="row"><button id="pkNo" aria-label="cancel">✕</button><button id="pkOk" aria-label="ok">✓</button></div>
     </div>
   </footer>
 </div>
