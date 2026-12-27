@@ -24,6 +24,7 @@
     // won: coins earned ever, whatever becomes of them; last: the prizes of the last bombs; g, gok: guesses written and
     // right ones; deep: the layers that were still on at the right ones, added up. From before they were counted: coins
     // had nowhere to go, so all that is there was earned
+    if (o.heat == null) o.heat = Math.min(2, o.n / 8);      // how hard the bombs are made, see model.js; from before it was kept: a calm start
     if (o.won == null) o.won = o.coins;
     if (!Array.isArray(o.last)) o.last = [];
     for (const k of ['g', 'gok', 'deep']) o[k] = +o[k] || 0;
@@ -537,9 +538,10 @@
   }
 
   // one more answer in the round; when it finishes the round the next one is set (the last one begins again)
-  function progress(gain, stars) {
+  function progress(gain, stars, feel) {
     const r = round(), d = save.rd[r]; d.p = save.s % 1;
     const done = M.step(d, gain, stars), to = done ? Math.min(M.MAXL, r + 1) : r;
+    save.heat = M.heatOf(save.heat, feel, r); if (to > r) save.heat = M.warm(save.heat, feel, to);
     save.s = to + Math.min(.99, save.rd[to].p);
     return done;
   }
@@ -549,8 +551,8 @@
     const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), at0 = round();
     const said = S.guess != null, right = said && S.guess == S.rhs;
     const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = right ? S.bet : 0;      // exactly the stack that stood on the sheet when the guess was fixed, or nothing
-    // a code worked out in the head, early, is mastery too: it moves the level a little by itself
-    S.passed = progress(g.gain + (right ? .12 * S.ahead : 0), g.stars) ? at0 : null; save.n++; save.lost = 0;
+    const feel = M.feel({ layers: depth(S.task), par: S.task.par, moves: S.moves, used: S.used, hinted: S.hinted, said, right, ahead: S.ahead });
+    S.passed = progress(M.gainOf(feel, save.heat, at0), g.stars, feel) ? at0 : null; save.n++; save.lost = 0;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
     save.won += gain; save.last = [...save.last, gain].slice(-20); if (said) { save.g++; if (right) { save.gok++; save.deep += Math.round(S.ahead * depth(S.task)); } }
@@ -768,7 +770,7 @@
   function boom() {
     flush();
     S.phase = 'boom'; S.t = 0; pickEnd(); noteShow();
-    progress(M.BLAST, 0); save.lost++; save.run = null; keep();
+    progress(M.BLAST, 0, M.BANG); save.lost++; save.run = null; keep();
     const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash'), coins = stackAt(), lost = stackN;
     fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px'); sheet.style.setProperty('--bx', b.offsetLeft + b.offsetWidth / 2 + 'px'); sheet.style.setProperty('--by', b.offsetTop + b.offsetHeight / 2 + 'px');
     body.classList.remove('hurry'); hud();
@@ -827,7 +829,7 @@
     flush();
     const level = round(), old = S.cfg, c = M.cfg(level);
     let task = kept && kept.task;
-    for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, save.s % 1); if (M.say(task) != lastText) break; }
+    for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, Math.max(M.least(level), save.heat)); if (M.say(task) != lastText) break; }
     lastText = M.say(task);
     const set = () => {
       Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, was: null, due: 0 });
@@ -946,7 +948,7 @@
   }
   function goRound(k) {
     if (k == round()) return pause(false);
-    keep(); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
+    keep(); save.heat = M.warm(save.heat, 0, k); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
     pause(false); S.phase = 'won'; deal();      // 'won': the old bomb is out of play while its sheet leaves
   }
   $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) { wake(); SND.key(); goRound(+b.dataset.r); } });
