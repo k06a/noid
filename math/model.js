@@ -310,13 +310,12 @@
   // expression at once pays the most. Time costs nothing: thinking is what the coins are for. A layer the player wraps
   // round it adds nothing. left: the smallest part of the layers there has been.
   const stake = layers => 2 * Math.pow(2, Math.max(1, Math.min(6, layers)));
-  const pot = (layers, left) => left > 0 ? stake(Math.ceil(layers * Math.min(1, left) - 1e-9)) : 1;
-  // A right guess drops a capsule of one of nine tiers, as in NOID itself, every tier rarer than the one below. The
-  // stake is paid once for every tier the capsule climbs: a common one gives it back once, a singular one nine times.
-  // The higher the level, the more the odds lean upwards.
+  const pot = (layers, left) => left > 0 ? stake(Math.ceil(layers * Math.min(1, left) - 1e-9)) : 0;
+  // A right guess pays exactly the stack, a wrong one or none pays nothing. It also drops a capsule of one of nine tiers,
+  // as in NOID itself, every tier rarer than the one below. The tier does not change the coins: it is for the
+  // collection. The higher the level, the more the odds lean upwards.
   const ODDS = [50, 26, 12, 6, 3, 1.6, .8, .4, .2];
   const luck = level => .4 + .06 * Math.min(10, level);
-  const prize = (bet, tier) => bet * (tier + 1);
   function roll(lk, rnd) {
     const w = ODDS.map((v, k) => v * Math.pow(1 + .45 * lk, k));
     let r = (rnd || Math.random)() * w.reduce((a, b) => a + b), k = 0;
@@ -332,7 +331,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, nest, depth, total, text, right, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, stake, pot, prize, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, nest, depth, total, text, right, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, stake, pot, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);
