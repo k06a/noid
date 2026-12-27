@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #lvl i b{display:block;height:100%;width:0;background:#ffd45e;transition:width .5s}
 #lvl.up,#bag.up,#note.up{animation:bump .6s}
 #hud #bag{width:auto;height:36px;border-radius:18px;padding:0 10px 0 8px;display:flex;gap:5px;font-weight:800;font-size:15px;color:#f3dcb8}
-#bag i{display:block;width:13px;height:18px;border-radius:7px;background:linear-gradient(#ffd45e 0 44%,#3d2a12 44% 56%,#c98a1a 56%)}
+.coin{display:block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#ffd23f 0 46%,#b8760f 48% 54%,#ffe27a 57% 82%,#c98a1a 92%);box-shadow:inset 1px 1px 1px rgba(255,255,240,.9),0 1px 2px rgba(0,0,0,.5)}
 #fuse{flex:1;position:relative;height:36px;min-width:0}
 #rope{position:absolute;left:4px;right:10px;top:15px;height:6px;border-radius:3px;transform-origin:0 50%;background:repeating-linear-gradient(115deg,#e9d3a6 0 5px,#b9965f 5px 9px);box-shadow:0 1px 2px rgba(0,0,0,.5)}
 #ash{position:absolute;left:4px;right:10px;top:17px;height:2px;border-radius:1px;background:rgba(20,8,0,.35)}
@@ -103,6 +103,14 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #note.bad b{text-decoration:line-through;color:#b3382c}
 .picking #note{box-shadow:0 0 0 3px #f0861f,0 3px 6px rgba(20,8,0,.3)}
 .demo-on #note{display:none}
+#stack{position:absolute;left:14px;bottom:12px;display:flex;align-items:flex-end;gap:7px;transition:opacity .15s}
+#stack.gone{opacity:0}
+#stack .cols{display:flex;gap:3px}
+#stack span{display:flex;flex-direction:column-reverse;width:27px}
+#stack i{display:block;width:27px;height:12px;margin-top:-7.4px;border-radius:50%;background:linear-gradient(115deg,#fff1a6,#ffd23f 40%,#e39a12);box-shadow:0 2.6px 0 #a86a0c,0 3.4px 1px rgba(40,16,0,.45),inset 0 0 0 1.4px rgba(255,248,200,.7),inset 0 0 0 3px rgba(170,105,10,.35)}
+#stack b{font-weight:800;font-size:19px;line-height:1;color:#a06a08}
+#stack.set{filter:drop-shadow(0 0 7px #ffb300)}
+#stack.set b{color:#11863a}
 #stars{position:absolute;left:22px;bottom:8px;font-size:30px;letter-spacing:.12em;color:#f5b400;text-shadow:0 1px 0 #a36a00;pointer-events:none;height:36px}
 #stars b{display:inline-block;animation:star .45s backwards cubic-bezier(.2,1.6,.4,1)}
 #stars b.no{color:rgba(28,39,71,.16);text-shadow:none}
@@ -174,9 +182,6 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .calc.bad b{color:#d5352b;text-decoration:line-through}
 .calc.bad{animation:born .18s,shake .3s .1s}
 .calc b{display:inline-block}
-.dot{position:absolute;left:0;top:0;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--c);will-change:transform}
-.dot.sq{border-radius:1px;width:7px;height:11px}
-.shine{position:absolute;inset:0;mix-blend-mode:screen}
 .cap{position:absolute;width:104px;height:146px;margin:-73px 0 0 -52px;--c:#8d90a0;--t:0}
 .cap svg{position:relative;display:block;width:100%;height:100%;overflow:visible}
 .cap .halo{position:absolute;left:50%;top:50%;width:0;height:0;border-radius:50%;box-shadow:0 0 calc(26px + var(--t)*9px) calc(16px + var(--t)*7px) var(--c);opacity:.75}
@@ -196,6 +201,25 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .gem{display:block;width:46px;height:46px;border-radius:9px;background:linear-gradient(135deg,#fff 0,var(--c) 34%,var(--c) 62%,rgba(0,0,0,.45) 160%);box-shadow:0 0 16px var(--c),inset 0 0 0 2px rgba(255,255,255,.5)}
 .cap .gem{position:absolute;left:50%;top:50%;margin:-23px;transform:rotate(45deg) scale(0)}
 .cap.open .gem{transform:rotate(45deg) scale(1.25);transition:transform .5s cubic-bezier(.2,1.7,.4,1)}
+.sum{position:absolute;transform:translate(-50%,0);display:flex;align-items:center;gap:.22em;font-weight:900;font-size:34px;line-height:1;color:#fff;white-space:nowrap;text-shadow:0 2px 0 rgba(20,8,0,.8),0 0 12px rgba(20,8,0,.9)}
+.sum u{text-decoration:none}
+.sum .coin{width:.95em;height:.95em}
+.sum.up>*{animation:bump .3s}
+#dim{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(circle at var(--x,50%) var(--y,40%),rgba(10,4,0,.12) 0,rgba(10,4,0,.5) 34vmin,rgba(8,3,0,.82) 95vmin)}
+.dark #dim{opacity:1}
+#gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#sheet.burnt::after{content:"";position:absolute;inset:0;border-radius:4px;pointer-events:none;background:radial-gradient(circle at var(--bx,50%) var(--by,50%),rgba(18,8,2,.92) 0,rgba(40,18,6,.75) 46px,rgba(120,70,30,.4) 96px,rgba(160,110,60,0) 170px)}
+#sheet.demo.burnt::after{opacity:.28;transition:opacity .5s}
+.hurry #app::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 24px rgba(255,40,10,.6);animation:alarm 1s ease-in-out infinite}
+@keyframes alarm{50%{opacity:.25}}
+/* ---- the vault: every coin of the player in one heap ---- */
+#vault{position:fixed;inset:0;display:none;cursor:pointer;background:#171c26}
+#vault.on{display:block;animation:vin .32s cubic-bezier(.2,.8,.3,1)}
+@keyframes vin{from{transform:translateY(-100%)}}
+#heap{position:absolute;inset:0;width:100%;height:100%}
+#vtop{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;padding:calc(env(safe-area-inset-top) + 22px) 10px 4px}
+#vsum{display:flex;align-items:center;gap:.25em;font-weight:900;font-size:52px;line-height:1;color:#ffe27a;text-shadow:0 3px 0 rgba(0,0,0,.6),0 0 22px rgba(255,180,40,.55)}
+#vsum .coin{width:.85em;height:.85em}
 #shelf{display:flex;justify-content:center;gap:9px}
 #shelf span{display:flex;flex-direction:column;align-items:center;gap:10px;width:26px;color:#ffe8c2;font-weight:800;font-size:14px}
 #shelf .gem{width:20px;height:20px;border-radius:4px;transform:rotate(45deg)}
@@ -204,7 +228,6 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #shelf b{height:14px}
 #flash{position:absolute;inset:0;background:radial-gradient(circle at var(--x,50%) var(--y,40%),#fff 0,#ffd24a 18%,#ff6a1a 38%,rgba(60,10,0,.9) 70%);opacity:0}
 #flash.on{animation:flash 1s ease-out}
-.shake #app{animation:quake .5s}
 #veil{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:30px;background:rgba(20,8,0,.82);cursor:pointer}
 #veil.on{display:flex}
 #veil>svg{width:96px;height:96px;fill:#ffe8c2;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
@@ -231,7 +254,6 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 @keyframes halo{50%{transform:scale(1.5);opacity:1}}
 @keyframes glint{50%{filter:brightness(1.35) saturate(1.3)}}
 @keyframes flash{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
-@keyframes quake{10%{transform:translate(-9px,6px)}25%{transform:translate(8px,-7px)}40%{transform:translate(-7px,-4px)}55%{transform:translate(6px,5px)}70%{transform:translate(-4px,3px)}85%{transform:translate(3px,-2px)}}
 
 /* a phone on its side: the sheet at the left, the dial at the right */
 @media (orientation:landscape) and (max-height:560px){
@@ -240,7 +262,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
   #hud{grid-column:1/3}
   #pad{padding:0 12px 8px 0}
 }
-@media (prefers-reduced-motion:reduce){.shake #app,.hurry .bomb{animation:none}}
+@media (orientation:landscape) and (max-height:560px){#vtop{flex-direction:row;justify-content:center;gap:34px;padding-top:12px}#vsum{font-size:36px}}
+@media (prefers-reduced-motion:reduce){.hurry .bomb,.hurry #app::after{animation:none}}
 </style>
 </head>
 <body class="idle">
@@ -252,7 +275,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
   <header id="hud">
     <a id="home" href="../" aria-label="NOID"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></a>
     <div id="lvl"><span>★ <b id="lvn">1</b></span><i><b id="lvp"></b></i></div>
-    <button id="bag" aria-label="capsules"><i></i><b id="bagn">0</b></button>
+    <button id="bag" aria-label="coins"><i class="coin"></i><b id="bagn">0</b></button>
     <div id="fuse"><div id="ash"></div><div id="rope"></div><div id="spark"></div></div>
     <button id="snd" aria-label="sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
     <button id="pause" aria-label="pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
@@ -262,6 +285,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
       <div id="eye"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
       <div id="hist"></div>
       <div id="box"><div id="eq"></div></div>
+      <div id="stack"><div class="cols"></div><b></b></div>
       <div id="stars"></div>
       <button id="note" aria-label="guess"><span class="bomb"><svg viewBox="0 0 100 112"><path d="M50 18C50 5 63 1 73 8" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/></svg></span><span class="q">=</span><b id="noteN">?</b></button>
     </section>
@@ -277,12 +301,16 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
     </div>
   </footer>
 </div>
+<div id="dim"></div>
 <div id="fx"><div id="flash"></div></div>
 <div id="veil"><svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg>
   <div id="opt"><button data-frac="0" aria-label="division in a line"><i></i><em>÷ 2</em></button><button data-frac="1" aria-label="division as a fraction"><span class="fr"><i></i><u></u><em>2</em></span></button></div>
-  <div id="shelf"></div>
 </div>
+<div id="vault"><canvas id="heap"></canvas><div id="vtop"><div id="vsum"><i class="coin"></i><b id="vn">0</b></div><div id="shelf"></div></div></div>
+<canvas id="gl"></canvas>
 <script src="model.js"></script>
+<script src="fx.js"></script>
+<script src="vault.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

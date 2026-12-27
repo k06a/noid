@@ -141,10 +141,15 @@ new number flies into place. When the bomb stands alone, the number on the right
   pace and by the short way, and stops climbing when they start to take longer. A blast lowers it and the same task
   is then opened move by move as a worked answer.
 - The guess: a yellow note on the sheet says what the code is before the bomb is open (a calculator with an eraser
-  takes the place of the dial; `=` on the keyboard). The moves still have to be made, and then the note is checked. A right guess drops a sealed capsule
-  that climbs through nine tiers, as in NOID itself, each in its own colour, and opens with confetti and, from the
-  fourth tier up, fireworks. The earlier the guess and the higher the level, the better the odds. A wrong guess
-  costs nothing.
+  takes the place of the dial; `=` on the keyboard). The moves still have to be made, and then the note is checked.
+- The stake: a stack of coins on the sheet, in columns of ten. It melts with time and with every step done until the
+  guess is written, then it stands still. A right guess drops a sealed capsule on it. The capsule climbs through nine
+  tiers, as in NOID itself, and with every tier the stake counts once more: `14 × 5 = 70`. A wrong guess takes nothing
+  away; the last coin of the stack is the pay for the moves alone.
+- The vault (tap the coins in the top bar): one heap in which every coin is drawn as a coin of its own (`vault.js`).
+- The light show (`fx.js`): a WebGL layer over the page with sparks, shards, smoke, rays and shock waves that bend a
+  live copy of the page. It runs only while something is alive, gives way on a slow phone and stays quiet when the
+  system asks for reduced motion.
 
 Rules in `math/model.js`, the screen in `math/app.js`, no build step. `node tools/mathtest.mjs` checks both.
 

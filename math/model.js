@@ -230,12 +230,18 @@
   }
   const BLAST = -.5;
 
-  // ---- the capsule for a right guess ----
-  // The player may say what the code is before the bomb is open. A right guess drops a capsule of one of nine
-  // tiers, as in NOID itself: every tier is rarer than the one below. The earlier the guess was made (ahead: the
-  // share of the task that was still to be done) and the higher the level, the more the odds lean upwards.
+  // ---- the stake ----
+  // Every bomb comes with a stack of coins, taller for a longer task. Until the player says what the code is, the
+  // stack melts: with the time gone and with every step done, because both make the guess easier. Writing the guess
+  // stops it. The last coin never melts: it is the pay for opening the bomb by the moves alone.
+  const stake = par => Math.min(30, 6 + 2 * par);
+  const pot = (full, time, left) => Math.max(1, Math.ceil(full * Math.max(0, Math.min(1, time)) * Math.max(0, Math.min(1, left)) - 1e-9));
+  // A right guess drops a capsule of one of nine tiers, as in NOID itself, every tier rarer than the one below. The
+  // stake is paid once for every tier the capsule climbs: a common one gives it back once, a singular one nine times.
+  // The higher the level, the more the odds lean upwards.
   const ODDS = [50, 26, 12, 6, 3, 1.6, .8, .4, .2];
-  const luck = (ahead, level) => Math.max(0, Math.min(1, ahead)) * (.4 + .6 * level / MAXL);
+  const luck = level => .4 + .6 * level / MAXL;
+  const prize = (bet, tier) => bet * (tier + 1);
   function roll(lk, rnd) {
     const w = ODDS.map((v, k) => v * Math.pow(1 + .45 * lk, k));
     let r = (rnd || Math.random)() * w.reduce((a, b) => a + b), k = 0;
@@ -251,7 +257,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, MAXL, BLAST, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, MAXL, BLAST, cfg, addPath, addCost, factors, clone, value, nest, text, opText, tidy, apply, solve, par, make, fuse, paceOf, grade, stake, pot, prize, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);
