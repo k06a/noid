@@ -8,11 +8,28 @@
   const SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' };
 
   // ---- what is kept between visits ----
-  const KEY = 'noid_math';
-  let save = { s: 0, n: 0, mute: 0, frac: 0, pace: 0, coins: 0 };      // frac: 1 writes division as a fraction bar, 0 in the line with ÷
-  try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
-  if (!Array.isArray(save.caps) || save.caps.length != 9) save.caps = Array(9).fill(0);      // capsules opened, by tier
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
+  // Several saves, each a whole player of its own. The list of them, the one in use and what belongs to the device
+  // (the sound) lie under noid_math_saves. The first save stays under the key the game had before there was a list.
+  const KEY = 'noid_math', MANY = 6;
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  const keyOf = id => id ? KEY + '_' + id : KEY, PLAYER = /^(ru|uk|be)/.test(navigator.language || '') ? 'Игрок ' : 'Player ';
+  // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; lost: blasts
+  // in a row; caps: capsules opened, by tier; rd: the rounds, see step() in model.js (p of the round in play is in s)
+  function open(id) {
+    const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0 }, read(keyOf(id))), had = Array.isArray(o.rd) ? o.rd : null;
+    if (!Array.isArray(o.caps) || o.caps.length != 9) o.caps = Array(9).fill(0);
+    o.s = clamp(+o.s || 0, 0, M.MAXL + .99);
+    o.rd = M.LEVELS.map((_, k) => Object.assign({ p: 0, sum: 0, n: 0, best: !had && k < Math.floor(o.s) ? 1 : 0 }, had && had[k]));      // from before the map: what lies below is passed
+    return o;
+  }
+  let all = read(KEY + '_saves');
+  if (!all || !Array.isArray(all.list) || !all.list.length) all = { cur: 0, mute: (read(KEY) || {}).mute || 0, list: [{ id: 0, name: PLAYER + 1 }] };
+  if (!all.list.some(a => a.id == all.cur)) all.cur = all.list[0].id;
+  const save = open(all.cur);
+  const keepAll = () => write(KEY + '_saves', all);
+  const round = () => Math.floor(save.s);
+  const keep = () => { save.rd[round()].p = save.s % 1; write(keyOf(all.cur), save); };
 
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
@@ -23,7 +40,7 @@
   let ac = null;
   function wake() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } if (ac && ac.state == 'suspended') ac.resume(); }
   function tone(f, d, type, v, to, at) {
-    if (!ac || save.mute) return;
+    if (!ac || all.mute) return;
     const t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
     if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
@@ -31,7 +48,7 @@
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
   }
   function noise(d, v) {
-    if (!ac || save.mute) return;
+    if (!ac || all.mute) return;
     const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0);
     for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
     const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
@@ -39,7 +56,7 @@
     s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start();
   }
   function hiss(d, v, f0, f1) {      // a band of noise that sweeps: things in flight
-    if (!ac || save.mute) return;
+    if (!ac || all.mute) return;
     const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0);
     for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
     const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
@@ -263,7 +280,9 @@
   const CODES = { NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', Slash: '/', Minus: '-' };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (S.naming) { if (e.key == 'Escape') nameShow(null); return; }      // a name is being typed
     wake();
+    if (S.screen == 'saves' || S.screen == 'map') { if (e.key == 'Escape') pause(false); return; }
     if (S.paused) { if (e.key == ' ' || e.key == 'Enter' || e.key == 'Escape') pause(false); return; }
     if (S.phase == 'demo') { if (e.key == ' ' || e.key == 'Enter' || e.key == 'Escape') skipDemo(); return; }
     if (pick.open) { e.preventDefault(); return pickKey(e.key); }
@@ -382,13 +401,21 @@
     ]);
   }
 
+  // one more answer in the round; when it finishes the round the next one is set (the last one begins again)
+  function progress(gain, stars) {
+    const r = round(), d = save.rd[r]; d.p = save.s % 1;
+    const done = M.step(d, gain, stars), to = done ? Math.min(M.MAXL, r + 1) : r;
+    save.s = to + Math.min(.99, save.rd[to].p);
+    return done;
+  }
+
   // ---- the bomb is open: x = the code ----
   function win() {
-    const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), was = Math.floor(save.s);
+    const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), at0 = round();
     const said = S.guess != null, right = said && S.guess == S.rhs;
     const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = right ? M.prize(S.bet, tier) : 1;
     // a code worked out in the head, early, is mastery too: it moves the level a little by itself
-    save.s = clamp(save.s + g.gain + (right ? .12 * S.ahead : 0), 0, M.MAXL + .99); save.n++;
+    S.passed = progress(g.gain + (right ? .12 * S.ahead : 0), g.stars) ? at0 : null; save.n++; save.lost = 0;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
     if (right) save.caps[tier]++;
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
@@ -418,7 +445,7 @@
           if (S.pot > 1 && S.bet == null || S.bet > 1) FX.coins(from, [from[0] - 40, innerHeight + 40], Math.min(29, (S.bet || S.pot) - 1), { life: .8, wide: 160, gap: .015 });
         }
         hud();
-        if (Math.floor(save.s) > was) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); FX.rocket(mid(l)[0], mid(l)[1] + 10, '#ffd23f', 1); }
+        if (S.passed != null) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); FX.rocket(mid(l)[0], mid(l)[1] + 10, '#ffd23f', 1); }
       }],
       [1000, () => right ? capsule(tier, at, gain) : deal()],
     ]);
@@ -577,7 +604,7 @@
   function boom() {
     flush();
     S.phase = 'boom'; S.t = 0; pickOpen(false);
-    save.s = clamp(save.s + M.BLAST, 0, M.MAXL + .99); keep();
+    progress(M.BLAST, 0); save.lost++; keep();
     const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash'), coins = stackAt(), lost = stackN;
     fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px'); sheet.style.setProperty('--bx', b.offsetLeft + b.offsetWidth / 2 + 'px'); sheet.style.setProperty('--by', b.offsetTop + b.offsetHeight / 2 + 'px');
     body.classList.remove('hurry'); hud();
@@ -623,11 +650,18 @@
 
   // ---- the next bomb ----
   let lastText = '', dealTimer = 0;
+  // Between two bombs: a round that is finished opens the map, and so do two blasts in a row, with the round before
+  // lit up. It is an offer: the player stays where they are by tapping their own round.
+  function after() {
+    const done = S.passed, r = round(); S.passed = null;
+    if (done != null) pause(true, 'map', { done });
+    else if (save.lost > 1 && r) { save.lost = 0; keep(); pause(true, 'map', { ease: r - 1 }); }
+  }
   function deal(first) {
     flush();
-    const level = Math.floor(save.s), old = S.cfg, c = M.cfg(level);
+    const level = round(), old = S.cfg, c = M.cfg(level);
     let task;
-    for (let i = 0; i < 6; i++) { task = M.make(level); if (M.text(task.layers) + task.rhs != lastText) break; }
+    for (let i = 0; i < 6; i++) { task = M.make(level, null, save.s % 1); if (M.text(task.layers) + task.rhs != lastText) break; }
     lastText = M.text(task.layers) + task.rhs;
     const set = () => {
       Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, due: 0 });
@@ -644,7 +678,7 @@
     if (first) return set();
     sheet.classList.add('out');
     dealTimer = setTimeout(() => {
-      set(); sheet.classList.remove('out'); sheet.classList.add('in'); void sheet.offsetWidth; sheet.classList.remove('in');
+      set(); after(); sheet.classList.remove('out'); sheet.classList.add('in'); void sheet.offsetWidth; sheet.classList.remove('in');
     }, 270);
   }
 
@@ -667,7 +701,7 @@
     $('#bagn').textContent = (save.coins - S.due).toLocaleString('ru');      // coins just won are not there yet: they are still to fly
     $('#lvn').textContent = Math.floor(save.s) + 1;
     $('#lvp').style.width = ((save.s % 1) * 100).toFixed(0) + '%';
-    $('#snd').classList.toggle('off', !!save.mute);
+    $('#snd').classList.toggle('off', !!all.mute);
   }
   let last = 0;
   function frame(now) {
@@ -691,14 +725,117 @@
     requestAnimationFrame(frame);
   }
 
-  function pause(on, vault) {
+  // The game stands still while one of its screens is over it: 'veil' (the pause), 'vault', 'map' (the rounds), 'saves'.
+  function pause(on, what, how) {
     if (on && S.phase != 'play') return;
     if (on) pickOpen(false);
-    S.paused = on; $('#veil').classList.toggle('on', on && !vault); last = performance.now();
-    on && vault ? vaultShow(false) : vaultHide();
+    const w = S.screen = on ? what || 'veil' : '';
+    S.paused = on; last = performance.now(); nameShow(null);
+    for (const id of ['veil', 'map', 'saves']) $('#' + id).classList.toggle('on', w == id);
+    if (w == 'veil') $('#who').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`;
+    if (w == 'map') mapShow(how || {});
+    if (w == 'saves') savesShow();
+    w == 'vault' ? vaultShow(false) : vaultHide();
   }
+
+  // ---- the map of rounds ----
+  // Every round is a numbered sheet with an example of its own difficulty and the buttons that are new in it. None is
+  // locked: the examples are there to choose by. A round is a run of bombs of one kind; within it the clock and the
+  // size of the numbers follow the player, and when it is finished the next one is set.
+  const stars3 = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('');
+  function mapShow({ done, ease }) {
+    const r = round(), ch = (k, v) => `<em class="${k}">${v}</em>`; save.rd[r].p = save.s % 1;
+    $('#mwho').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`;
+    $('#msum').textContent = save.rd.reduce((a, d) => a + d.best, 0) + '/' + 3 * save.rd.length;
+    $('#rounds').innerHTML = M.SHOW.map((t, k) => {
+      const c = M.cfg(k), b = k ? M.cfg(k - 1) : { segs: [], primes: [] }, d = save.rd[k];
+      const fresh = c.segs.filter(v => !b.segs.includes(v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => !b.primes.includes(v)).map(v => ch('m', '×' + v)), c.flip && !b.flip ? ch('n', '±') : []).join('');
+      return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${k + 1}" style="--h:${135 - 15 * k}"><span class="top"><b>${k + 1}</b><span class="fresh">${fresh}</span><span class="st">${stars3(d.best)}</span></span><span class="pv"><span class="pe">${eqHtml(t.layers, t.rhs, true)}</span></span><span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
+    }).join('');
+    mapFit();
+    if (done == null) return;
+    const el = $('#rounds').children[done], st = el.querySelector('.st'); el.classList.add('just'); SND.fan(3);
+    for (let i = 0; i < save.rd[done].best; i++) later(250 + i * 200, () => { SND.step(i * 2); if (S.screen == 'map') FX.sparks(mid(st.children[i]), ['#ffd23f', '#fff'], 26, 300); });
+  }
+  function mapFit() {      // every example as large as its sheet lets it be; measured together, then set together
+    const pv = [...document.querySelectorAll('#rounds .pv')], pe = pv.map(b => b.firstChild), size = pe.map(() => 30);
+    for (let pass = 0; pass < 3; pass++) {      // thin borders do not shrink with the letters, so once is not enough
+      pe.forEach((e, i) => { e.style.fontSize = size[i].toFixed(1) + 'px'; });
+      pe.map((e, i) => Math.min(1, (pv[i].clientWidth - 4) / e.offsetWidth, (pv[i].clientHeight - 3) / e.offsetHeight)).forEach((k, i) => { size[i] *= k; });
+    }
+  }
+  function goRound(k) {
+    if (k == round()) return pause(false);
+    keep(); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
+    pause(false); S.phase = 'won'; deal();      // 'won': the old bomb is out of play while its sheet leaves
+  }
+  $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) { wake(); SND.key(); goRound(+b.dataset.r); } });
+  $('#lvl').addEventListener('click', () => pause(true, 'map'));
+  $('#mwho').addEventListener('click', () => pause(true, 'saves'));
+
+  // ---- the saves ----
+  const esc = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const nameOf = id => all.list.find(a => a.id == id).name;
+  const face = (id, name) => `<span class="face" style="--c:${PARTY[id % 7]}">${esc([...(name || nameOf(id))][0].toUpperCase())}</span>`;
+  let asked = null;      // the save whose deletion waits for a second tap
+  function savesShow() {
+    keep();
+    $('#list').innerHTML = all.list.map(({ id, name }) => {
+      const o = id == all.cur ? save : open(id), st = o.rd.reduce((a, d) => a + d.best, 0);
+      if (id === asked) return `<div class="sv ask" data-id="${id}"><button class="kill" data-do="kill" aria-label="delete">${BIN}<b>${esc(name)}</b></button><button class="ic" data-do="no" aria-label="keep"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${Math.floor(o.s) + 1}<i class="s">★</i>${st}<i class="coin"></i>${o.coins.toLocaleString('ru')}</small></span></button>`
+        + `<button class="ic" data-do="pen" aria-label="rename"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/></svg></button>` + (all.list.length > 1 ? `<button class="ic" data-do="ask" aria-label="delete">${BIN}</button>` : '') + '</div>';
+    }).join('');
+    $('#more').style.display = all.list.length < MANY ? '' : 'none';
+  }
+  const BIN = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>', GRID = '<svg class="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
+  // another player sits down: everything on the table is theirs from here
+  function useSave(id) {
+    keep(); all.cur = id; keepAll();
+    const o = open(id); for (const k in save) delete save[k]; Object.assign(save, o);
+    S.passed = null; optShow(); $('#hist').dataset.n = -1; deal(true);
+  }
+  $('#list').addEventListener('click', e => {
+    const b = e.target.closest('[data-do]'); if (!b) return;
+    const id = +b.closest('.sv').dataset.id, d = b.dataset.do; wake(); SND.key(); asked = null;
+    if (d == 'go') { if (id == all.cur && S.moves) return pause(false); if (id != all.cur) useSave(id); return pause(true, 'map'); }
+    if (d == 'pen') return nameShow(id);
+    if (d == 'ask') asked = id;
+    if (d == 'kill') {
+      if (id == all.cur) useSave(all.list.find(a => a.id != id).id);
+      all.list = all.list.filter(a => a.id != id); keepAll();
+      try { localStorage.removeItem(keyOf(id)); } catch (e) { }
+    }
+    savesShow();
+  });
+  $('#more').addEventListener('click', () => { asked = null; nameShow(-1); });
+  $('#who').addEventListener('pointerdown', e => e.stopPropagation());
+  $('#who').addEventListener('click', () => { wake(); pause(true, 'saves'); });
+
+  // the name is typed on the phone's own keyboard, so its field is at the top, clear of it. id -1: a new save
+  const nm = $('#nm'); let naming = null;
+  const nextId = () => Math.max(...all.list.map(a => a.id)) + 1;
+  function nameShow(id) {
+    if (id == null && naming == null) return;
+    naming = id; S.naming = id != null; $('#saves').classList.toggle('naming', S.naming);
+    if (!S.naming) { nm.blur(); scrollTo(0, 0); return; }
+    let n = all.list.length + 1; while (all.list.some(a => a.name == PLAYER + n)) n++;
+    nm.value = id < 0 ? PLAYER + n : nameOf(id); nameFace(); nm.focus(); nm.select();
+  }
+  const nameFace = () => { $('#nface').innerHTML = face(naming < 0 ? nextId() : naming, nm.value.trim() || '?'); };
+  nm.addEventListener('input', nameFace);
+  $('#namer').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = naming, name = [...nm.value.trim().replace(/\s+/g, ' ')].slice(0, 14).join('');
+    if (id == null) return;
+    if (!name) { const f = $('#namer'); f.classList.remove('no'); void f.offsetWidth; f.classList.add('no'); return SND.no(); }
+    nameShow(null); SND.merge();
+    if (id < 0) { const a = { id: nextId(), name }; all.list.push(a); useSave(a.id); keep(); return pause(true, 'map'); }
+    all.list.find(a => a.id == id).name = name; keepAll(); savesShow();
+  });
+  $('#nbye').addEventListener('click', () => nameShow(null));
   $('#pause').addEventListener('click', () => pause(true));
-  $('#bag').addEventListener('click', () => pause(true, true));      // the game waits while the player looks at the coins
+  $('#bag').addEventListener('click', () => pause(true, 'vault'));      // the game waits while the player looks at the coins
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
   // the one setting, on the pause screen: division in the line (x ÷ 2) or as a fraction bar
   const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', +b.dataset.frac == (save.frac ? 1 : 0)); };
@@ -708,9 +845,10 @@
     S.hist = []; render();
   });
   optShow();
-  $('#snd').addEventListener('click', () => { save.mute = save.mute ? 0 : 1; keep(); hud(); wake(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.started) pause(true); });
-  addEventListener('contextmenu', e => e.preventDefault());
+  $('#snd').addEventListener('click', () => { all.mute = all.mute ? 0 : 1; keepAll(); hud(); wake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S.started && !S.paused) pause(true); });
+  const field = e => !!e.target.closest && !!e.target.closest('input');      // the name field keeps its own touches
+  addEventListener('contextmenu', e => { if (!field(e)) e.preventDefault(); });
   // The page never zooms or scrolls. iOS Safari ignores user-scalable=no, and a quick double tap on the joystick would
   // zoom into it, so the browser's own gestures are stopped at the first touch. Pointer events still come, so every tap
   // of a quick series counts; the clicks that go missing with the touch are made here by hand. If the page is zoomed
@@ -718,10 +856,10 @@
   const hard = { passive: false }, stop = e => { if (e.cancelable) e.preventDefault(); };
   const zoomed = () => window.visualViewport && visualViewport.scale > 1.02;
   let down = null;
-  document.addEventListener('touchstart', e => { down = e.touches.length == 1 ? e.target.closest('a,button') : null; if (!zoomed()) stop(e); }, hard);
-  document.addEventListener('touchmove', e => { if (!zoomed()) stop(e); }, hard);
+  document.addEventListener('touchstart', e => { if (field(e)) { down = null; return; } down = e.touches.length == 1 ? e.target.closest('a,button') : null; if (!zoomed()) stop(e); }, hard);
+  document.addEventListener('touchmove', e => { if (!zoomed() && !field(e)) stop(e); }, hard);
   document.addEventListener('touchend', e => {
-    if (zoomed()) { down = null; return; }      // the browser makes the click itself
+    if (zoomed() || field(e)) { down = null; return; }      // the browser makes the click itself
     stop(e);
     const t = e.changedTouches[0], el = down; down = null;
     if (el && t && el.contains(document.elementFromPoint(t.clientX, t.clientY))) el.click();
@@ -732,12 +870,12 @@
   document.addEventListener('wheel', e => { if (!zoomed()) stop(e); }, hard);      // a trackpad pinch comes as a wheel with ctrl
   addEventListener('pointerup', wake, { passive: true });
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); }, 120); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); if (S.screen == 'map') mapFit(); }, 120); });
 
   const hooks = { tier: null };
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
-    S, save, model: M, hooks,
+    S, save, model: M, hooks, screen: what => pause(!!what, what),
     guess(n) { pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
@@ -752,5 +890,7 @@
     flush, text: () => M.text(S.layers) + ' = ' + S.rhs,
   };
 
+  // who plays is asked when there is more than one save; a player who has been here before starts from the map
   paintWood(); deal(true); requestAnimationFrame(frame);
+  if (all.list.length > 1) pause(true, 'saves'); else if (save.n) pause(true, 'map');
 })();
