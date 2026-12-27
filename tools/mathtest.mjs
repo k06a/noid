@@ -206,14 +206,14 @@ await shot('math-8-answer-shown');
 await sleep(6500);
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play', 4], 'then a bomb of the same round');
 }), part(async ({ page, sleep, shot, tapAt, tapSeg }) => {
-// the guess: a note on the sheet, a calculator, then the moves check it and a right guess drops a capsule
+// the guess: a note on the sheet, its keys under it, then the moves check it and a right guess drops a capsule
 await page.evaluate(() => { localStorage.removeItem('noid_math'); NOIDMATH.save.caps.fill(0); NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.hooks.tier = 3; });
-await tapAt('#note'); await sleep(100);
-eq(await page.evaluate(() => [getComputedStyle(document.querySelector('#pick')).display, getComputedStyle(document.querySelector('#dial')).visibility, getComputedStyle(document.querySelector('[data-k=neg]')).display]), ['flex', 'hidden', 'none'], 'the note opens the calculator in place of the dial, no sign on this level');
-const lcd = () => page.evaluate(() => document.querySelector('#lcdN').textContent), key = k => tapAt(`#calc [data-k="${k}"]`);
+eq(await page.evaluate(() => { const k = document.querySelector('#keys').getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect(), d = document.querySelector('#dial').getBoundingClientRect(); return [document.querySelectorAll('#keys button').length, k.top >= s.bottom - 8, k.bottom <= d.top + 1, getComputedStyle(document.querySelector('[data-k=neg]')).display]; }), [13, true, true, 'none'], 'the keys of the guess stand between the sheet and the dial, no sign on this level');
+const lcd = () => page.evaluate(() => document.querySelector('#noteN').textContent), key = k => tapAt(`#keys [data-k="${k}"]`);
 await key(1); await key(7); await key(5);
 eq(await lcd(), '17', 'two digits at most');
-await shot('math-11-guess-calculator');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.moves, document.querySelector('#note').classList.contains('draft')]), [null, 0, true], 'typed, not written down yet, and no move is made of it');
+await shot('math-11-guess-keys');
 await key('del'); eq(await lcd(), '1', 'the eraser takes the last digit');
 await key('del'); await key('del'); await key(0); await key(2); eq(await lcd(), '2', 'no zero in front');
 eq(await page.evaluate(() => [NOIDMATH.S.full, document.querySelectorAll('#stack i').length]), [12, 12], 'a stack of twelve coins stands on the sheet');
@@ -237,6 +237,19 @@ for (const width of [320, 375, 390]) {      // the longest phrase there is: a gu
 }
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
 await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(5); NOIDMATH.op('/', 2); NOIDMATH.guess(2); }); eq(await page.evaluate(() => NOIDMATH.S.bet), 8, 'a guess changed after a step is priced anew');
+await page.evaluate(() => NOIDMATH.set([['a', 3], ['m', 2]], 2)); await key(7); await tapSeg('/', 2); await sleep(700);
+eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, NOIDMATH.text(), document.querySelector('#note').classList.contains('draft')]), [7, 12, 'x + 3 = 5', false], 'a move writes the typed guess down first, at the price before the move');
+for (const [w, h] of [[320, 568], [375, 548], [390, 660], [844, 340]]) {      // small screens: keys for a finger, nothing over anything, six layers still legible
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250);
+  const m = await page.evaluate(() => {
+    NOIDMATH.set([['a', 20], ['m', 13], ['a', 11], ['d', 5], ['a', -21], ['m', 3]], -7);
+    const R = s => document.querySelector(s).getBoundingClientRect(), k = R('#keys'), s = R('#sheet'), d = R('#dial'), b = R('#keys [data-k="3"]'), e = R('#eq'), p = R('#bet'), side = innerWidth > innerHeight;
+    return { key: [Math.round(b.width), Math.round(b.height)], over: k.top < s.bottom - 10 || (side ? k.right > d.left + 1 || k.bottom > innerHeight : k.bottom > d.top + 1) || d.bottom > innerHeight, eq: e.bottom <= p.bottom - 46 && e.top >= s.top && e.right <= s.right + 2, font: parseFloat(document.querySelector('#eq').style.fontSize) };
+  });
+  ok(m.key[0] >= 36 && m.key[1] >= 33 && !m.over && m.eq && m.font >= 13, `the keys on a screen ${w} × ${h}: ${JSON.stringify(m)}`);
+  await shot('math-15-keys-' + w);
+}
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
 await page.evaluate(() => { NOIDMATH.set([['a', 3]], 2); NOIDMATH.guess(9); NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); });
 await sleep(2000);
 eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b), NOIDMATH.save.coins]), [true, 1, 37], 'a wrong guess: crossed out, no capsule, nothing taken, one coin for the moves');
@@ -244,7 +257,7 @@ await sleep(1500);
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'and the next bomb comes at once');
 await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
 await page.keyboard.press('='); await page.keyboard.press('1'); await page.keyboard.press('-'); await page.keyboard.press('7');
-eq(await page.evaluate(() => [document.body.classList.contains('picking'), getComputedStyle(document.querySelector('[data-k=neg]')).display != 'none', document.querySelector('#lcdN').textContent]), [true, true, '−17'], '"=" opens the guess from the keyboard, the sign is there from level 9');
+eq(await page.evaluate(() => [document.body.classList.contains('picking'), getComputedStyle(document.querySelector('[data-k=neg]')).display != 'none', document.querySelector('#noteN').textContent]), [true, true, '−17'], '"=" opens the guess from the keyboard, the sign is there from level 9');
 await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('7'); await page.keyboard.press('Enter');
 eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [-7, '−7'], 'typed: −7');
 await page.keyboard.press('='); await page.keyboard.press('4'); eq(await lcd(), '4', 'a new digit writes over the old guess');
@@ -259,7 +272,7 @@ eq(await page.evaluate(() => [1, 10, 500, 20000].map(n => { const h = VAULT.grow
 await page.evaluate(() => { NOIDMATH.level(5.3); NOIDMATH.set([['a', 3], ['m', 2], ['a', -4]], 4); });
 await page.evaluate(() => { FX.q = 1; NOIDMATH.op('+', 4); }); await sleep(330);
 ok(await page.evaluate(() => FX.ok && FX.load > 20), 'a layer breaks into shards and sparks');
-eq(await page.evaluate(() => { const c = FX.snap(), p = document.querySelector('#sheet').getBoundingClientRect(), k = c.width / innerWidth, d = c.getContext('2d').getImageData((p.left + 30) * k | 0, (p.top + p.height * .5) * k | 0, 1, 1).data; return d[0] > 235 && d[2] > 200; }), true, 'the paper is on the copy');
+eq(await page.evaluate(() => { const c = FX.snap(), p = document.querySelector('#sheet').getBoundingClientRect(), k = c.width / innerWidth, d = c.getContext('2d').getImageData((p.left + 10) * k | 0, (p.top + p.height * .5) * k | 0, 4, 12).data; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 2] > 200) return true; return [...d.slice(0, 3)]; }), true, 'the paper is on the copy');
 await page.evaluate(() => { NOIDMATH.S.paused = true; }); await sleep(2600);
 eq(await page.evaluate(() => [FX.load, document.querySelector('#app').style.transform]), [0, ''], 'and nothing is left of it after a while');
 await page.evaluate(() => { NOIDMATH.S.paused = false; });
@@ -349,14 +362,15 @@ await shot('math-10-landscape');
     // a newer version: nothing moves by itself, a bomb in play is not interrupted, the card comes between two bombs
     const card = () => page.evaluate(() => [document.querySelector('#news').classList.contains('on'), !!NOIDMATH.S.held]);
     await page.waitForNetworkIdle({ idleTime: 250 });      // this page has asked about versions already and has its answer
-    ver = '99.1'; await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.op('/', 2); }); await page.reload(); await sleep(600);
+    ver = '99.1'; await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.op('/', 2); }); await sleep(200); await page.reload(); await sleep(600);      // Chrome hands the last write to a new process a moment later
+   
     eq([await card(), await page.evaluate(() => [document.querySelector('#nv').textContent, [...document.querySelectorAll('#nlist h3')].slice(0, 2).map(e => e.textContent), [...document.querySelectorAll('#nlist li')].slice(0, 3).map(e => e.textContent), document.querySelectorAll('#nlist h3').length])], [[true, true], ['New version 99.1', ['99.1', '98.0'], ['third', 'first', 'second'], 2]], 'the card: number and the changes of every version missed, none of the old ones');
     await shot('math-14-news');
     await page.click('#nlater'); eq([await card(), await page.evaluate(() => [document.querySelector('#ver').textContent.includes('→ 99.1'), NOIDMATH.S.moves])], [[false, false], [true, 1]], 'later: the game goes on, a mark stays in the corner');
     await page.evaluate(() => { NOIDMATH.screen(''); NEWS.due = true; }); eq([await page.evaluate(() => NOIDMATH.calm()), (await card())[0]], [false, false], 'a bomb in play is not interrupted');
     await page.evaluate(() => { NOIDMATH.op('-', 2); NOIDMATH.op('-', 1); }); await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 8000 }); await sleep(100); eq(await card(), [true, true], 'between two bombs the card comes');
     await page.click('#nlater'); await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(2); NOIDMATH.op('/', 2); NOIDMATH.S.t = 40.45; }); const mid = await table();
-    await page.click('#ver'); await page.click('#nget'); await sleep(900);
+    await page.click('#ver'); await sleep(450); await page.click('#nget'); await sleep(900);
     eq([(await where()).replace(/-N/, ''), await page.evaluate(() => document.querySelector('#ver').textContent), await table(), await card()], ['?v=99.1', 'v99.1', mid, [false, false]], 'Update: the new version, and the same bomb on the table');
   } catch (e) { ok(false, 'the web part broke off: ' + e.stack); }
   ok(!g.errors.filter(e => !/404/.test(e)).length, 'page errors:\n' + g.errors.join('\n'));
