@@ -170,6 +170,9 @@ new number flies into place. When the bomb stands alone, the number on the right
   capsule that climbs through nine tiers, as in NOID itself; the tier is for the collection and the fireworks.
 - A sum is done in the line: `10`, `10 ÷2`, `10 ÷2 = 5`, and the 5 takes the place of the 10. When the stack gets smaller
   a hand with a huge sword cuts it in two (`sword()`); exactly the coins that are gone fly off.
+- Rounds 14 and 15 are systems of two equations with two bombs, `S.sys` being the second one (`🟥 + 3 = 8`, `2·💣 + 🟥 = 11`).
+  The dial works on the lit line, a tap on the other line lights it. When a line says what the red bomb is, a tap puts
+  that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black bomb.
 - The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
   in stacks, a prize is thrown in by the handful and lies before them until the next visit; all coins are of one size.
   Above them each player's statistics: coins for a bomb, the last twenty prizes, right guesses, layers still on.

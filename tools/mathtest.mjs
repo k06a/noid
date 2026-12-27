@@ -31,26 +31,27 @@ let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648
 for (let lv = 0; lv <= M.MAXL; lv++) {      // every task is true, fits its level and opens with the level's own joystick
   const c = M.cfg(lv);
   for (let i = 0; i < 2000; i++) {
-    const t = M.make(lv, rnd), name = `level ${lv}: ${M.text(t.layers)} = ${M.right(t.rhs, t.rx)}`;
-    ok(M.value(t.layers, t.x) == t.rhs + t.rx * t.x, name + ' is not true for x = ' + t.x);
-    ok(t.layers.length >= c.d[0] && t.layers.length <= c.d[1], name + ' has the wrong depth');
+    const t = M.make(lv, rnd), name = `level ${lv}: ${M.say(t)}`, two = c.kinds == 'sys' || c.kinds == 'put';
+    ok(M.value(t.layers, t.x, t.y) == t.rhs + t.rx * t.x, name + ' is not true for x = ' + t.x);
+    ok(two == !!t.sys && (!two || M.value(t.sys.layers, t.y) == t.sys.rhs + t.sys.rx * t.x && t.y > 0 && t.y != t.x && !!t.sys.rx == (c.kinds == 'put') && t.layers.filter(l => l.k == 'y').length == 1), name + ': the second equation');
+    ok(two || t.layers.length >= c.d[0] && t.layers.length <= c.d[1], name + ' has the wrong depth');
     ok(Math.abs(t.rhs) <= c.cap && (c.minus || t.rhs > 0 && t.x > 0), name + ' leaves the range');
-    ok(t.layers.every(l => l.k == 'a' || l.k == 'n' && c.flip || c.kinds == 'both' && l.k == 'm' && l.v < 8 || l.k == 'b' && c.kinds.startsWith('b') || c.primes.includes(l.v)), name + ' has a factor that is not on the joystick');
+    ok(t.layers.every(l => l.k == 'a' || two && (l.k == 'y' && l.v < 4 || l.k == 'm' && l.v < 5) || l.k == 'n' && c.flip || c.kinds == 'both' && l.k == 'm' && l.v < 8 || l.k == 'b' && c.kinds.startsWith('b') || c.primes.includes(l.v)), name + ' has a factor that is not on the joystick');
     ok(c.kinds == 'both' ? t.rx > 0 && t.rx < M.total(t.layers[0].k == 'b' ? t.layers[0].v : [t.layers[0].v]) : !t.rx, name + ': the bombs at the right');
-    let st = t, n = 0;
-    for (const op of M.solve(t.layers, c, t.rx)) { const r = M.apply(st, op, c); if (!r.ok) { ok(false, name + ' refuses ' + M.opText(op) + ' (' + r.why + ')'); break; } st = r; n++; }
-    ok(!M.depth(st.layers, st.rx) && st.rhs == t.x && n == t.par, name + ' does not open in par');
+    let st = t, n = 0, deep = M.depth(t.layers, t.rx, t.sys);
+    for (const op of M.solve(t.layers, c, t.rx, t.sys)) { const r = M.apply(st, op, c); if (!r.ok) { ok(false, name + ' refuses ' + M.opText(op) + ' (' + r.why + ')'); break; } st = r; n++; const now = M.depth(st.layers, st.rx, st.sys); ok(now <= deep, name + ' gets deeper by ' + M.opText(op)); deep = now; }
+    ok(!M.depth(st.layers, st.rx, st.sys) && st.rhs == t.x && n == t.par, name + ' does not open in par');
   }
 }
 for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own shape, smaller numbers, and still enough different tasks
   const c = M.cfg(lv), seen = new Set(); let a = 0, b = 0;
   for (let i = 0; i < 1500; i++) {
-    const t = M.make(lv, rnd, 0), u = M.make(lv, rnd, 1); a += Math.abs(t.rhs); b += Math.abs(u.rhs); seen.add(M.text(t.layers) + t.rhs);
-    ok(M.value(t.layers, t.x) == t.rhs + t.rx * t.x && t.layers.length == c.d[0] && M.nest(t.layers) >= Math.min(c.nest, c.d[0] - 1), `round ${lv + 1}, first task: ${M.text(t.layers)} = ${t.rhs}`);
+    const t = M.make(lv, rnd, 0), u = M.make(lv, rnd, 1); a += Math.abs(t.rhs); b += Math.abs(u.rhs); seen.add(M.say(t));
+    ok(M.value(t.layers, t.x, t.y) == t.rhs + t.rx * t.x && (t.sys || t.layers.length == c.d[0]) && M.nest(t.layers) >= Math.min(c.nest, c.d[0] - 1), `round ${lv + 1}, first task: ${M.say(t)}`);
   }
   ok(a < b, `round ${lv + 1} starts with smaller numbers (${a} and ${b})`); ok(seen.size > 6, `round ${lv + 1}: only ${seen.size} different first tasks`);
-  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v); whole = whole && Number.isInteger(v); }      // its picture is a task the round could give
-  ok(whole && v == e.rhs + e.rx * e.x && L0.length >= c.d[0] && L0.length <= c.d[1] && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.cost : c.primes.includes(l.v)), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
+  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v, e.y); whole = whole && Number.isInteger(v); }      // its picture is a task the round could give
+  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.cost : c.primes.includes(l.v)), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
 }
 {
   const r = { p: 0, sum: 0, n: 0, best: 0 };
@@ -93,6 +94,9 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
   { let bad = 0; const ops = [NEG, { k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'm', v: 3 }, { k: 'd', v: 2 }, { k: 'd', v: 3 }];      // any legal moves keep the equation true
     for (let i = 0; i < 4000; i++) { const t = M.make(6 + i % 5, rnd); let q = { layers: t.layers, rhs: t.rhs }; for (let j = 0; j < 8; j++) { const w = M.apply(q, ops[Math.floor(rnd() * ops.length)], M.cfg(10)); if (w.ok) q = w; } if (Math.abs(M.value(q.layers, t.x) - q.rhs) > 1e-9) bad++; }
     eq(bad, 0, 'random moves that broke an equation'); }
+  { let bad = 0, put = 0; const ops = [{ k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'd', v: 2 }, { k: 'd', v: 3 }], all = [{ k: 'y' }, { k: 'x', v: 0 }, ...ops, ...ops.map(o => ({ ...o, on: 1 }))];      // and both equations of a system
+    for (let i = 0; i < 4000; i++) { const t = M.make(13 + i % 2, rnd); let q = { layers: t.layers, rhs: t.rhs, rx: 0, sys: t.sys }; for (let j = 0; j < 12; j++) { const w = M.apply(q, all[Math.floor(rnd() * all.length)], M.cfg(13)); if (w.ok) { put += w.fx == 'put'; q = w; } } if (Math.abs(M.value(q.layers, t.x, t.y) - q.rhs) > 1e-9 || q.sys && Math.abs(M.value(q.sys.layers, t.y) - q.sys.rhs - q.sys.rx * t.x) > 1e-9) bad++; }
+    eq([bad, put > 500], [0, true], 'random moves that broke a system'); }
   { let n = 0; for (let i = 0; i < 1000; i++) if (M.make(6, rnd).layers.some(l => l.k == 'n')) n++; ok(n > 200 && n < 700, 'tasks that subtract the bomb on level 7: ' + n + ' of 1000'); }
   eq(M.solve(L([['d', 6]]), c).map(M.opText), ['×2', '×3'], 'x / 6 opens with two primes');
   eq(M.addPath(7, [1, 2, 4, 8]), [8, -1], '7 is 8 − 1');
@@ -331,6 +335,31 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   return !(fits && stacked && before);
 })), [], 'every coin has its place in the room: the old ones in stacks, the handful before them');
 }), part(async ({ page, sleep, shot, at, tapAt, tapSeg }) => {
+  // a system: the second bomb is found with the dial, a tap puts it in the first equation, and one bomb is left
+  const say = () => page.evaluate(() => NOIDMATH.text()), look = () => page.evaluate(() => { const S = NOIDMATH.S, r = document.querySelector('#eq').getBoundingClientRect(), b = document.querySelector('#box').getBoundingClientRect(); return [S.on, S.pot, S.phase, document.querySelectorAll('#eq .ln').length, !!document.querySelector('#eq .ln.ready'), r.right <= b.right + 1 && r.bottom <= b.bottom + 1]; });
+  await page.evaluate(() => { NOIDMATH.level(13.2); NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); });
+  eq([await say(), await look()], ['y + 3 = 8, 2·x + y = 11', [1, 32, 'play', 2, false, true]], 'two equations, the dial works on the one that opens first'); await shot('math-20-system');
+  await tapAt('#eq .ln[data-l="0"] .eqs'); eq((await look())[0], 0, 'a tap chooses the other line');
+  await tapSeg('-', 1); await sleep(900); eq(await say(), 'y + 3 = 8, 2·x + y − 1 = 10', 'and the dial works on it'); await tapSeg('+', 1); await sleep(900);
+  await tapAt('#eq .ln[data-l="1"] .eqs'); await tapSeg('-', 2); await sleep(1000); await tapSeg('-', 1); await sleep(1000);
+  eq([await say(), await look()], ['y = 5, 2·x + y = 11', [0, 16, 'play', 2, true, true]], 'the second bomb is a number'); await shot('math-21-system-ready');
+  await tapAt('#eq .ln.ready'); await sleep(1000);
+  eq([await say(), await look()], ['2·x + 5 = 11', [0, 8, 'play', 0, false, true]], 'it takes the place of the same bomb below');
+  await page.evaluate(() => NOIDMATH.guess(3)); await tapSeg('-', 4); await tapSeg('-', 1); await tapSeg('/', 2); await page.waitForFunction(() => NOIDMATH.save.coins, { timeout: 5000 });
+  eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.save.coins]), ['won', 8], 'and the last one opens as ever');
+  await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.level(14.2); NOIDMATH.set([['y', 1]], 4, true, 0, [[], 6, 1]); }); await sleep(60);
+  eq([await say(), await look()], ['y = x + 2, x + y = 10', [0, 32, 'play', 2, true, true]], 'the second bomb is told by the first'); await shot('math-22-system-told');
+  await tapAt('#eq .ln[data-l="0"] .box'); await sleep(1000); eq(await say(), 'x + x + 2 = 10', 'the bomb itself can be tapped too, and an expression comes in its place');
+  await tapAt('#eq .tap'); await sleep(300); await tapSeg('-', 2); await tapSeg('/', 2); await sleep(50); eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs]), ['won', 4], 'the same bombs are joined');
+  await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(13.2); NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); NOIDMATH.S.on = 0; NOIDMATH.S.idle = 999; }); await sleep(120);
+  eq(await page.evaluate(() => [NOIDMATH.S.on, !!document.querySelector('#dial .hint')]), [1, true], 'the hint goes to the line it is about');
+  await page.keyboard.press('-'); await page.keyboard.press('2'); await sleep(300); await page.keyboard.press('-'); await page.keyboard.press('1'); await sleep(700); await page.keyboard.press('y'); await sleep(60); eq(await say(), '2·x + 5 = 11', 'and it all works at the keyboard');
+  await page.evaluate(() => { NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); NOIDMATH.S.t = .01; }); await page.waitForFunction(() => NOIDMATH.S.phase == 'demo', { timeout: 9000 });
+  await page.waitForFunction(() => NOIDMATH.text() == 'x = 3', { timeout: 15000 }); ok(true, 'the answer of a system is shown move by move');
+  await page.setViewport({ width: 390, height: 664, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 9000 }); await sleep(300);
+  await page.evaluate(() => { NOIDMATH.level(14.2); NOIDMATH.set([['m', 3], ['y', 1], ['a', -8]], 4, true, 0, [[['a', 12]], 14, 3]); }); await sleep(300);
+  { const m = await page.evaluate(() => [parseFloat(document.querySelector('#eq').style.fontSize), Math.min(...[...document.querySelectorAll('#eq .ln')].map(e => e.getBoundingClientRect().height))]); ok(m[0] >= 17 && m[1] >= 34, 'two lines on a small phone: ' + m); } await shot('math-23-system-small');
+}), part(async ({ page, sleep, shot, at, tapAt, tapSeg }) => {
 // the light show: it draws, it stops by itself, and the copy of the page that the waves bend looks like the page
 await page.evaluate(() => { NOIDMATH.level(5.3); NOIDMATH.set([['a', 3], ['m', 2], ['a', -4]], 4); });
 await page.evaluate(() => { FX.q = 1; NOIDMATH.op('+', 4); }); await sleep(330);
@@ -430,6 +459,9 @@ await shot('math-10-landscape');
     await page.reload(); await sleep(500); await page.evaluate(() => NOIDMATH.screen('')); eq(await on(), ['4·x + x − 2·x + 3 = 24', 16, 3, 'play'], 'a reload keeps them');
     await tapBomb(); await sleep(900); eq(await on(), ['3·x + 3 = 24', 8, 1, 'play'], 'the bunch becomes one');
     await page.evaluate(() => { for (const o of NOIDMATH.model.solve(NOIDMATH.S.layers, NOIDMATH.S.cfg)) NOIDMATH.op(o.k == 'a' ? o.v < 0 ? '-' : '+' : '/', Math.abs(o.v)); }); eq(await on().then(a => a[3]), 'won', 'and it is opened');
+    await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(13.2); NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); NOIDMATH.op('-', 2); }); await sleep(300); await page.reload(); await sleep(500);
+    const two = () => page.evaluate(() => { NOIDMATH.screen(''); return [NOIDMATH.text(), NOIDMATH.S.on, NOIDMATH.S.moves, NOIDMATH.S.pot]; }); eq(await two(), ['y + 1 = 6, 2·x + y = 11', 1, 1, 32], 'a reload keeps a system and the line that was chosen');
+    await page.evaluate(() => { NOIDMATH.op('-', 1); NOIDMATH.op('y'); }); await sleep(300); await page.reload(); await sleep(500); eq(await two(), ['2·x + 5 = 11', 0, 3, 8], 'and what was put in its place'); await page.evaluate(() => { NOIDMATH.level(12.7); });
     await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); }); await sleep(400); await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['m', 3], ['a', 2]], 4, true, 1); NOIDMATH.S.t = .1; }); await sleep(8500);
     ok(await page.evaluate(() => NOIDMATH.S.phase == 'play' || NOIDMATH.S.phase == 'demo' && !NOIDMATH.S.rx), 'after a blast the bombs are taken away in the worked answer too'); await page.evaluate(() => { NOIDMATH.flush(); document.querySelector('#sheet').dispatchEvent(new PointerEvent('pointerdown')); }); await sleep(400);
 
@@ -456,7 +488,7 @@ await shot('math-10-landscape');
   eq(await on(), '', 'a new player starts with a bomb, not with a menu');
   await tapAt('#lvl'); await sleep(150);
   const cut = () => page.evaluate(() => [...document.querySelectorAll('#rounds .pv')].filter(b => { const e = b.firstChild.getBoundingClientRect(), r = b.getBoundingClientRect(); return e.width > r.width + .5 || e.height > r.height + .5 || e.width < 40; }).length);
-  eq([await on(), await page.evaluate(() => [...document.querySelectorAll('.rc .top>b')].map(b => b.textContent).join()), await cut()], ['map', '1,2,3,4,5,6,7,8,9,10,11,12,13', 0], 'thirteen numbered rounds, every example whole');
+  eq([await on(), await page.evaluate(() => [...document.querySelectorAll('.rc .top>b')].map(b => b.textContent).join()), await cut()], ['map', '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15', 0], 'fifteen numbered rounds, every example whole');
   await shot('math-11-map');
   await page.setViewport({ width: 375, height: 548, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'every example is whole on a small phone');
   await page.setViewport({ width: 844, height: 340, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'and on a phone on its side');
@@ -517,7 +549,7 @@ await shot('math-10-landscape');
 }), (async () => {
   // a visit after the update: the progress from before the saves is the first save, and two saves ask who plays
   const old = { s: 4.6, n: 30, mute: 1, frac: 1, pace: 6, coins: 512, caps: [3, 1, 0, 0, 0, 0, 0, 0, 0] };
-  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], false]]].entries()) {
+  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false]]].entries()) {
     const g = await open('math/index.html', { w: 390, h: 844, dsf: 1, seed }); await g.sleep(300);
     eq(await g.page.evaluate(() => { const on = document.querySelector('.over.on').id; NOIDMATH.screen('saves'); return [on, Math.floor(NOIDMATH.save.s), NOIDMATH.save.coins, NOIDMATH.save.frac, document.querySelectorAll('.sv').length, NOIDMATH.save.rd.map(d => d.best), document.querySelector('#snd').classList.contains('off')]; }), want, 'an old save, visit ' + i);
     ok(!g.errors.length, 'page errors:\n' + g.errors.join('\n')); await g.browser.close();
