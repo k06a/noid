@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.26">
+<meta name="version" content="1.27">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -134,7 +134,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #news .ic{border:0;padding:0;cursor:pointer;color:inherit;margin:-6px -8px -6px 0;opacity:.6}
 #news .ic svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 #nlist{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font-size:16px;line-height:1.35;font-weight:600}
-#nlist *{touch-action:pan-y}
+/* a finger that lands on a card inside a list moves the list: * above says none for every element, so each one inside has to say it again */
+.scroll *{touch-action:pan-y}
 #nlist h3{margin:10px 0 4px;font-size:14px;opacity:.6}
 #nlist h3:first-child{margin-top:0}
 #nlist ul{margin:0;padding-left:20px}
@@ -472,7 +473,11 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #map header{flex:none;width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center}
 .sum2{display:flex;gap:6px;align-items:center;font-weight:800;font-size:18px;color:var(--on);padding-right:6px}
 .sum2 i,.sv small .s{font-style:normal;color:var(--gold)}
-#rounds{flex:1;min-height:0;width:100%;max-width:900px;max-height:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(66px,1fr);gap:8px;padding:5px;margin:-5px;box-sizing:content-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#rounds{flex:1;min-height:0;width:100%;max-width:900px;max-height:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(148px,1fr);gap:8px;padding:5px;margin:-5px;box-sizing:content-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#rounds.all{grid-auto-rows:minmax(132px,1fr)}
+#rounds.up{-webkit-mask-image:linear-gradient(transparent,#000 26px);mask-image:linear-gradient(transparent,#000 26px)}
+#rounds.down{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
+#rounds.up.down{-webkit-mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 34px),transparent)}
 #rounds.few{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(66px,190px);align-content:start}
 #mback{display:none;padding-left:8px!important}#mback svg{width:26px;height:26px}
 #map.in #mback{display:flex}#map.in #mwho{display:none}
@@ -529,7 +534,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #nm{flex:1;min-width:0;height:54px;border:0;border-radius:14px;padding:0 14px;background:var(--paper);color:var(--ink);font:inherit;font-weight:800;font-size:22px;outline:3px solid var(--sel);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:manipulation}
 #namer .yes{flex:none;width:54px;height:54px;border-radius:14px;background:#22a550;color:#fff;display:grid;place-items:center}
 #namer .yes svg{width:32px;height:32px;stroke-width:3}
-@media (orientation:landscape),(min-width:720px){#rounds,#rounds.few{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));grid-auto-rows:minmax(66px,260px);align-content:center}#list{max-width:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (orientation:landscape),(min-width:720px){#rounds,#rounds.few{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));grid-auto-rows:minmax(118px,260px);align-content:start;align-content:safe center}#list{max-width:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:350px){.rc .fresh{visibility:hidden}}
 @keyframes settle{from{transform:scale(1.14)}}
 @keyframes rise{from{transform:translateY(10px);opacity:0}}

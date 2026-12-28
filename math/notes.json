@@ -1,4 +1,7 @@
 [
+  { "v": "1.27", "date": "2026-12-28",
+    "en": ["The lists of topics and rounds scroll under a finger, and the cards are no longer squeezed to fit the screen"],
+    "ru": ["Списки тем и раундов прокручиваются пальцем, а карточки больше не сжимаются под высоту экрана"] },
   { "v": "1.26", "date": "2026-12-28",
     "en": ["Four more rounds of systems, 7.5 to 7.8, where both equations are open: choose which one to simplify", "Tap a bomb and it goes over to the other side; when a line says what a bomb is, a tap puts it into the other line", "In 7.7 and 7.8 the green + and − add the other equation to the lit one or take it away"],
     "ru": ["Еще четыре раунда систем, 7.5-7.8, где открыты оба уравнения: сам выбираешь, какое упрощать", "Нажми на бомбу, и она уйдет на другую сторону; когда строка говорит, чему бомба равна, нажатие подставит ее в другую строку", "В 7.7 и 7.8 зеленые + и − прибавляют к выбранному уравнению второе или вычитают его"] },
