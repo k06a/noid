@@ -1,4 +1,7 @@
 [
+  { "v": "1.24", "date": "2026-12-28",
+    "en": ["Every move takes its part of the reward: 15 as 16 − 1 is worth more than as 8 + 4 + 2 + 1", "After the guess the shortest way is free, and only wasted moves cost coins", "± turns a difference round: 5 − bomb becomes bomb − 5, and back"],
+    "ru": ["Награду уменьшает каждый ход: 15 как 16 − 1 дороже, чем 8 + 4 + 2 + 1", "После догадки кратчайший путь бесплатный, монеты снимают только лишние ходы", "± переворачивает разность: 5 − бомба становится бомба − 5, и обратно"] },
   { "v": "1.23", "date": "2026-12-28",
     "en": ["1/a in the middle of the dial, beside ±: it turns both sides over", "Round 16: the bomb divides, 12 ÷ bomb = 3; such layers also turn up in rounds 10 and 11", "Fractions at the right, with a slice of a cake for how much it is"],
     "ru": ["1/a в центре джойстика рядом с ±: переворачивает обе части уравнения", "Раунд 16: на бомбу делят, 12 ÷ бомба = 3; такие слои встречаются и в раундах 10 и 11", "Справа бывают дроби, и под ними кусок круга: видно, сколько это"] },

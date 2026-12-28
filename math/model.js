@@ -160,7 +160,7 @@
     }
     return s;
   }
-  const right = (rhs, rx) => !rx ? num(rhs) : (rx == 1 ? 'x' : rx == -1 ? '−x' : rx + '·x') + (!rhs ? '' : rhs < 0 ? ' − ' : ' + ') + (rhs ? Math.abs(rhs) : '');
+  const right = (rhs, rx) => !rx ? num(rhs) : rx < 0 && rhs > 0 ? rhs + ' − ' + right(0, -rx) : (rx == 1 ? 'x' : rx == -1 ? '−x' : rx + '·x') + (!rhs ? '' : rhs < 0 ? ' − ' : ' + ') + (rhs ? Math.abs(rhs) : '');
   // a whole task or state: with a system, "y + 3 = 8, 2·x + y = 11"
   const say = t => (t.sys ? text(t.sys.layers).replace('x', 'y') + ' = ' + right(t.sys.rhs, t.sys.rx) + ', ' : '') + text(t.layers) + ' = ' + right(t.rhs, t.rx);
   const opText = o => o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'r' ? '1/a' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
@@ -181,7 +181,7 @@
 
   // ---- one move, done to both sides ----
   // st: { layers, rhs, rx, sys }. Returns { ok: false, why } with why 'frac' (the right side does not divide), 'big',
-  // 'neg', 'deep'; or { ok: true, layers, rhs, rx, sys, was, fx } where fx is 'cancel', 'merge', 'share' or 'wrap'.
+  // 'neg', 'deep'; or { ok: true, layers, rhs, rx, sys, was, fx } where fx is 'cancel', 'merge', 'share', 'flip' or 'wrap'.
   function apply(st, op, c) {
     const sys = st.sys;
     if (op.k == 'y') return ready(sys) ? { ok: true, layers: put(st.layers, sys), rhs: st.rhs, rx: st.rx || 0, sys: null, was: st.rhs, fx: 'put' } : { ok: false, why: 'deep' };
@@ -260,7 +260,8 @@
     }
     if (op.k == 'n') {
       if (top && top.k == 'n') { L.pop(); return 'cancel'; }
-      if (top && top.k == 'a' && low && low.k == 'n') { top.v = -top.v; L.splice(n - 2, 1); tidy(L); return 'share'; }      // −(5 − x) is x − 5
+      if (top && top.k == 'a' && low && low.k == 'n') { top.v = -top.v; L.splice(n - 2, 1); tidy(L); return 'flip'; }      // a difference is turned round: −(5 − x) is x − 5
+      if (top && top.k == 'a' && top.v < 0) { top.v = -top.v; L.splice(n - 1, 0, { k: 'n', v: -1 }); return 'flip'; }      // and −(x − 5) is 5 − x
       L.push({ k: 'n', v: -1 }); return 'wrap';
     }
     if (top && top.k == 'n') { L.pop(); const fx = act(L, op); L.push(top); return fx; }      // a sign lets a factor through: −2·x / 2 is −x
@@ -448,12 +449,20 @@
   }
 
   // ---- the stake ----
-  // Every layer of the expression doubles the stack of coins that comes with the bomb: 4, 8, 16 … 128. What counts is how
-  // many layers are still on when the guess is written: each one taken off halves the stack, so seeing through the whole
-  // expression at once pays the most. Time costs nothing: thinking is what the coins are for. A layer the player wraps
-  // round it adds nothing. left: the smallest part of the layers there has been.
+  // Every layer of the expression doubles the stack of coins that comes with the bomb: 4, 8, 16 … 128. Time costs nothing:
+  // thinking is what the coins are for. What costs is moves. Until the guess is written every move takes its part of the
+  // stack, so seeing through the whole expression at once pays the most; along the shortest way a layer costs about a
+  // half, however many moves it has, and a longer way costs more. After the guess the shortest way is free, and only
+  // the moves beyond it cost (detour). So −15 is worth making as −16 +1 rather than −8 −4 −2 −1. Every costly move takes
+  // at least one coin, and the last coin stays.
   const stake = layers => 2 * Math.pow(2, Math.max(1, Math.min(6, layers)));
-  const pot = (layers, left) => left > 0 ? stake(Math.ceil(layers * Math.min(1, left) - 1e-9)) : 0;
+  function pot(layers, par, moves) {      // the stack after so many moves that cost
+    const all = stake(layers); let p = all;
+    for (let i = 1; i <= moves && p > 1; i++) p = Math.max(1, Math.min(p - 1, Math.round(all * Math.pow(2, -Math.min(6, layers) * i / Math.max(1, par)))));
+    return p;
+  }
+  // the moves wasted by the last one: need and now are the shortest ways before it and after it
+  const detour = (need, now) => Math.max(0, now - need + 1);
   // A right guess pays exactly the stack, a wrong one or none pays nothing. It also drops a capsule of one of nine tiers,
   // as in NOID itself, every tier rarer than the one below. The tier does not change the coins: it is for the
   // collection. The higher the level, the more the odds lean upwards.
@@ -474,7 +483,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, detour, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);
