@@ -138,10 +138,10 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
 - The bomb's clock shows minutes and seconds and ticks. The fuse is generous and fitted to the player: about three
   times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
-- Eight topics (`TOPICS`), each a ladder of numbered rounds: sums, products, brackets, below zero, many bombs, fractions, systems,
+- Nine topics (`TOPICS`), each a ladder of numbered rounds, the first one free and the others bought with coins (`price`, `save.own`): sums, products, brackets, below zero, many bombs, fractions, systems, odd dials,
   long ones. `7.2` is the second round of the seventh topic. The map has two floors, topics and the rounds of one; the badge in the top bar
   shows each as a sheet with an example of its own difficulty, the joystick numbers that are new in it, its stars and
-  how far through it the player is. None is locked. Within a round the game follows the player: it starts with small
+  how far through it the player is. Within a round the game follows the player: it starts with small
   numbers and they grow while the answers keep coming at the player's usual pace and by the short way. A blast brings
   them back down, and the same task is opened move by move as a worked answer; it never throws the player out of the
   round, but after two blasts in a row the map offers the round before.
