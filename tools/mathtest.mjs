@@ -88,7 +88,9 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
   const NEG = { k: 'n', v: -1 };
   eq([M.text(L([['n', -1], ['a', 5]])), M.text(L([['m', 2], ['n', -1], ['a', -5]])), M.text(L([['a', 3], ['n', -1]])), M.value(L([['n', -1], ['a', 5]]), 3)], ['5 − x', '−2·x − 5', '−(x + 3)', 2], 'the sign as it is written');
   r = M.apply(st([['n', -1]], 3), NEG, z); eq([r.fx, flat(r), r.rhs], ['cancel', '', 3], '−x = −3, times −1');
-  r = M.apply(st([['n', -1], ['a', 5]], 3), NEG, z); eq([r.fx, flat(r), r.rhs], ['share', 'a-5', -2], '5 − x = 2, times −1');
+  r = M.apply(st([['n', -1], ['a', 5]], 3), NEG, z); eq([r.fx, flat(r), r.rhs], ['flip', 'a-5', -2], '5 − x = 2, times −1: x − 5 = −2');
+  r = M.apply(r, NEG, z); eq([r.fx, flat(r), r.rhs], ['flip', 'n-1 a5', 2], 'and back again'); r = M.apply(st([['m', 2], ['a', -5]], 3), NEG, z); eq([r.fx, M.text(r.layers), r.rhs], ['flip', '5 − 2·x', -1], '2·x − 5 is turned round too');
+  eq([M.right(5, -1), M.right(-5, -2), M.right(0, -1)], ['5 − x', '-2·x − 5', '−x'], 'the right side begins with what is not taken away');
   r = M.apply(st([['a', 3]], 2), NEG, z); eq([r.fx, flat(r), r.rhs], ['wrap', 'a3 n-1', -5], 'x + 3 = 5, times −1');
   r = M.apply(st([['m', 2], ['n', -1]], 3), { k: 'd', v: 2 }, z); eq([r.fx, flat(r), r.rhs], ['cancel', 'n-1', -3], '−2·x ÷ 2');
   r = M.apply(st([['m', 2], ['n', -1], ['a', 4]], 3), { k: 'd', v: 2 }, z); eq([r.fx, flat(r), r.rhs], ['share', 'n-1 a2', -1], '(4 − 2·x) ÷ 2');
@@ -144,7 +146,11 @@ eq(M.addPath(3, [1, 2, 4]), [2, 1], '3 is 2 + 1');
   ok(Math.abs(c0 - .5) < .02 && c1 < .35 && m1 > m0 * 1.8, `a high level leans the odds upwards (common ${c0} and ${c1}, mean tier ${m0} and ${m1})`);
   eq([M.luck(0), M.luck(M.MAXL)], [.4, 1], 'luck from the level');
   eq([1, 2, 3, 4, 5, 6, 9].map(M.stake), [4, 8, 16, 32, 64, 128, 128], 'every layer doubles the stack');
-  eq([M.pot(3, 1), M.pot(3, 2 / 3), M.pot(3, 1 / 3), M.pot(3, 0)], [16, 8, 4, 0], 'a layer taken off halves it');
+  eq([[0, 1, 2, 9].map(m => M.pot(3, 3, m)), [0, 1, 2, 3, 4, 5, 9].map(m => M.pot(1, 4, m)), [0, 1, 4, 11].map(m => M.pot(3, 12, m))], [[16, 8, 4, 1], [4, 3, 2, 1, 1, 1, 1], [16, 13, 8, 1]], 'every move costs, a layer about a half; the last coin stays');
+  for (let l = 1; l < 9; l++) for (let p = l; p <= Math.min(24, 4 * l); p++) { let bad = 0; for (let m = 1; m < p; m++) if (!(M.pot(l, p, m) < M.pot(l, p, m - 1))) bad++; eq(bad, 0, `${l} layers, ${p} moves: every move on the shortest way is felt`); }
+  { const w = M.cfg(8), run = ms => { let L1 = L([['a', 15]]), need = M.solve(L1, w).length, over = 0, q = { layers: L1, rhs: 20 }; for (const v of ms) { q = M.apply(q, { k: 'a', v }, w); const now = M.solve(q.layers, w).length; over += M.detour(need, now); need = now; } return [over, M.pot(1, 2, over)]; };
+    eq([run([-16, 1]), run([-8, -4, -2, -1]), run([4, -4, -16, 1])], [[0, 4], [2, 2], [2, 2]], '15 as 16 − 1 keeps all four coins, as 8 + 4 + 2 + 1 two of them'); }
+  { let bad = 0; for (let i = 0; i < 6000; i++) { const lv = i % (M.MAXL + 1), t = M.make(lv, rnd, i % 7), w = M.cfg(lv); let q = t, need = t.par; for (const op of M.solve(t.layers, w, t.rx, t.sys)) { q = M.apply(q, op, w); const now = M.solve(q.layers, w, q.rx, q.sys).length; bad += M.detour(need, now); need = now; } } eq(bad, 0, 'the shortest way never costs a coin after the guess'); }
 }
 { const notes = JSON.parse(fs.readFileSync(path.join(root, 'math/notes.json'), 'utf8')), v = /name="version" content="([^"]+)"/.exec(fs.readFileSync(path.join(root, 'math/index.html'), 'utf8'))[1];
   eq(notes[0].v, v, 'the version of the page heads the list of changes'); ok(notes.every(n => n.ru.length && n.ru.length == n.en.length), 'every version says what has changed, in both languages'); }
@@ -223,7 +229,7 @@ await drag('hot'); eq(await text(), '3·(x + 1) = 9', 'a drag released on ×3 mu
     NOIDMATH.guess(4); NOIDMATH.op('/', 5); await new Promise(r => setTimeout(r, 300)); const calm = !document.querySelector('.sword'); NOIDMATH.flush();
     return [[...line], sword, chop, document.querySelectorAll('#stack i').length, most < 4, calm];
   });
-  eq(film, [['36', '36 −1', '36 −1=35', '35'], 1, 8, 8, true, true], 'the sum in the line; the sword takes 8 coins of 16, and none once the guess is written');
+  eq(film, [['36', '36 −1', '36 −1=35', '35'], 1, 6, 10, true, true], 'the sum in the line; the sword takes 6 coins of 16, and none once the guess is written');
     // what stands on the sheet, what flies and what the vault gets is one number, whatever the tier; without a right guess it is none
   await page.evaluate(() => { const c = FX.coins, v = VAULT.show; window.SEEN = []; FX.coins = (f, t, n, o) => { SEEN.push(n); c(f, t, n, o); }; VAULT.show = (n, fresh, o) => { SEEN.push('+' + fresh); v(n, fresh, o); }; });
   const coinsOf = (L, x, g, tier, ops) => page.evaluate(async (L, x, g, tier, ops) => {
@@ -235,6 +241,9 @@ await drag('hot'); eq(await text(), '3·(x + 1) = 9', 'a drag released on ×3 mu
   eq(await coinsOf(six, 3, 3, 3, open6), [128, 128, '128,128,+128'], 'six layers seen through: 128 on the sheet, 128 fly, 128 in the vault');
   eq(await coinsOf([['a', 1], ['m', 2]], 3, 3, 8, [['/', 2], ['-', 1]]), [8, 8, '8,8,+8'], 'the rarest capsule does not change the coins');
   eq(await coinsOf([['a', 1]], 3, null, 0, [['-', 1]]), [4, 0, '4'], 'no guess: the four coins fall off the table and none is won');
+  eq(await coinsOf([['a', 15]], 5, 5, 0, [['-', 16], ['+', 1]]), [4, 4, '4,4,+4'], '15 as 16 − 1: all the coins');
+  eq((await coinsOf([['a', 15]], 5, 5, 0, [['-', 8], ['-', 4], ['-', 2], ['-', 1]]))[1], 2, '15 as 8 + 4 + 2 + 1: the wasted moves are cut off after the guess too');
+  eq(await page.evaluate(async () => { NOIDMATH.set([['a', 15]], 5); NOIDMATH.guess(5); NOIDMATH.op('-', 8); await new Promise(r => setTimeout(r, 1200)); const got = [NOIDMATH.S.bet, document.querySelectorAll('#stack i').length]; NOIDMATH.set([['n', -1], ['a', 5]], 3); NOIDMATH.op('n'); await new Promise(r => setTimeout(r, 1300)); return [...got, NOIDMATH.text(), document.querySelector('#eq .lhs').textContent.replace(/\d+:\d\d/, 'x')]; }), [3, 3, 'x − 5 = -2', 'x−5'], 'a wasted move is seen on the stack; ± turns a difference round');
   await page.evaluate(() => { NOIDMATH.hooks.tier = null; });
 }), part(async ({ page, sleep, shot, text }) => {
 // the keyboard at level 8: + − × ÷ half-select an arm, digits pick the number, a pause tells 1 from 16
@@ -299,12 +308,12 @@ for (const width of [320, 375, 390]) {      // the longest phrase there is: a gu
   for (const n of [30, 64, 128]) ok(await page.evaluate(n => { NOIDMATH.set(Array.from({ length: 6 }, (_, i) => ['a', i + 1]), 2); NOIDMATH.S.pot = n; NOIDMATH.guess(-17); const k = document.querySelector('#stack'), b = document.querySelector('#bet'); return document.querySelectorAll('#stack i').length == n && k.offsetLeft + k.offsetWidth <= b.clientWidth && k.offsetHeight < 70; }, n), `the longest phrase with ${n} coins fits a sheet on a screen ${width} wide`);
 }
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200);
-await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(5); NOIDMATH.op('/', 2); NOIDMATH.guess(2); }); eq(await page.evaluate(() => NOIDMATH.S.bet), 4, 'a guess changed after a step is priced anew: a layer less is half the coins');
+await page.evaluate(() => { NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.guess(5); NOIDMATH.op('/', 2); NOIDMATH.guess(2); }); eq(await page.evaluate(() => NOIDMATH.S.bet), 5, 'a guess changed after a move is priced anew');
 eq(await page.evaluate(() => {
   const { S, guess, set, op } = NOIDMATH, res = [], wipe = () => { document.querySelector('#keys [data-k=del]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.querySelector('#keys [data-k=ok]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
   set([['a', 3], ['m', 2]], 2); guess(5); op('/', 2); guess(5); res.push(S.bet); wipe(); res.push(S.guess, S.bet, S.pot); guess(5); res.push(S.bet); guess(7); res.push(S.bet); guess(5); res.push(S.bet);
   set([['a', 3], ['m', 2]], 2); op('/', 2); op('*', 2); op('+', 1); res.push(S.pot); return res;
-}), [8, null, null, 4, 8, 4, 4, 4], 'the same number keeps its price, wiped and written again too; another one is priced anew, and a layer wrapped round adds nothing');
+}), [8, null, null, 5, 8, 5, 5, 2], 'the same number keeps its price, wiped and written again too; another one is priced anew, and every move costs');
 await page.evaluate(() => NOIDMATH.set([['a', 3], ['m', 2]], 2)); await key(7); await tapSeg('/', 2); await sleep(700);
 eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.bet, NOIDMATH.text(), document.querySelector('#note').classList.contains('draft')]), [7, 8, 'x + 3 = 5', false], 'a move writes the typed guess down first, at the price before the move');
 for (const [w, h] of [[320, 568], [375, 548], [390, 660], [844, 340]]) {      // small screens: keys for a finger, nothing over anything, six layers still legible
@@ -367,11 +376,11 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   await tapAt('#eq .ln[data-l="0"] .eqs'); eq((await look())[0], 0, 'a tap chooses the other line');
   await tapSeg('-', 1); await sleep(900); eq(await say(), 'y + 3 = 8, 2·x + y − 1 = 10', 'and the dial works on it'); await tapSeg('+', 1); await sleep(900);
   await tapAt('#eq .ln[data-l="1"] .eqs'); await tapSeg('-', 2); await sleep(1000); await tapSeg('-', 1); await sleep(1000);
-  eq([await say(), await look()], ['y = 5, 2·x + y = 11', [0, 16, 'play', 2, true, true]], 'the second bomb is a number'); await shot('math-21-system-ready');
+  eq([await say(), await look()], ['y = 5, 2·x + y = 11', [0, 5, 'play', 2, true, true]], 'the second bomb is a number'); await shot('math-21-system-ready');
   await tapAt('#eq .ln.ready'); await sleep(1000);
-  eq([await say(), await look()], ['2·x + 5 = 11', [0, 8, 'play', 0, false, true]], 'it takes the place of the same bomb below');
+  eq([await say(), await look()], ['2·x + 5 = 11', [0, 3, 'play', 0, false, true]], 'it takes the place of the same bomb below');
   await page.evaluate(() => NOIDMATH.guess(3)); await tapSeg('-', 4); await tapSeg('-', 1); await tapSeg('/', 2); await page.waitForFunction(() => NOIDMATH.save.coins, { timeout: 5000 });
-  eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.save.coins]), ['won', 8], 'and the last one opens as ever');
+  eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.save.coins]), ['won', 3], 'and the last one opens as ever');
   await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.level(14.2); NOIDMATH.set([['y', 1]], 4, true, 0, [[], 6, 1]); }); await sleep(60);
   eq([await say(), await look()], ['y = x + 2, x + y = 10', [0, 32, 'play', 2, true, true]], 'the second bomb is told by the first'); await shot('math-22-system-told');
   await tapAt('#eq .ln[data-l="0"] .box'); await sleep(1000); eq(await say(), 'x + x + 2 = 10', 'the bomb itself can be tapped too, and an expression comes in its place');
@@ -499,12 +508,12 @@ await shot('math-10-landscape');
     const on = () => page.evaluate(() => [NOIDMATH.text(), NOIDMATH.S.pot, document.querySelectorAll('#eq .bomb').length, NOIDMATH.S.phase]), tapBomb = async () => { const p = await page.evaluate(() => { const r = document.querySelector('#eq .tap:not(.dim)[data-x="' + NOIDMATH.S.rx + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, Math.min(r.width, r.height)]; }); ok(p[2] > 30, 'a bomb to tap is large enough: ' + p[2]); await page.touchscreen.tap(p[0], p[1]); };
     await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(12.7); NOIDMATH.set([['b', [4, 1]], ['a', 3]], 7, true, 2); }); await sleep(150);
     eq(await on(), ['4·x + x + 3 = 2·x + 24', 32, 3, 'play'], 'bombs on both sides'); await tapBomb(); await sleep(900);
-    eq(await on(), ['4·x + x − 2·x + 3 = 24', 16, 3, 'play'], 'the bombs at the right are taken from both sides');
-    await page.reload(); await sleep(500); await page.evaluate(() => NOIDMATH.screen('')); eq(await on(), ['4·x + x − 2·x + 3 = 24', 16, 3, 'play'], 'a reload keeps them');
-    await tapBomb(); await sleep(900); eq(await on(), ['3·x + 3 = 24', 8, 1, 'play'], 'the bunch becomes one');
+    eq(await on(), ['4·x + x − 2·x + 3 = 24', 18, 3, 'play'], 'the bombs at the right are taken from both sides');
+    await page.reload(); await sleep(500); await page.evaluate(() => NOIDMATH.screen('')); eq(await on(), ['4·x + x − 2·x + 3 = 24', 18, 3, 'play'], 'a reload keeps them');
+    await tapBomb(); await sleep(900); eq(await on(), ['3·x + 3 = 24', 11, 1, 'play'], 'the bunch becomes one');
     await page.evaluate(() => { for (const o of NOIDMATH.model.solve(NOIDMATH.S.layers, NOIDMATH.S.cfg)) NOIDMATH.op(o.k == 'a' ? o.v < 0 ? '-' : '+' : '/', Math.abs(o.v)); }); eq(await on().then(a => a[3]), 'won', 'and it is opened');
     await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(13.2); NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); NOIDMATH.op('-', 2); }); await sleep(300); await page.reload(); await sleep(500);
-    const two = () => page.evaluate(() => { NOIDMATH.screen(''); return [NOIDMATH.text(), NOIDMATH.S.on, NOIDMATH.S.moves, NOIDMATH.S.pot]; }); eq(await two(), ['y + 1 = 6, 2·x + y = 11', 1, 1, 32], 'a reload keeps a system and the line that was chosen');
+    const two = () => page.evaluate(() => { NOIDMATH.screen(''); return [NOIDMATH.text(), NOIDMATH.S.on, NOIDMATH.S.moves, NOIDMATH.S.pot]; }); eq(await two(), ['y + 1 = 6, 2·x + y = 11', 1, 1, 20], 'a reload keeps a system and the line that was chosen');
     await page.evaluate(() => { NOIDMATH.op('-', 1); NOIDMATH.op('y'); }); await sleep(300); await page.reload(); await sleep(500); eq(await two(), ['2·x + 5 = 11', 0, 3, 8], 'and what was put in its place');
     await page.evaluate(() => { NOIDMATH.level(15.2); NOIDMATH.set([['r', 1], ['m', 12]], 4); NOIDMATH.op('r'); NOIDMATH.op('*', 2); }); await sleep(300); await page.reload(); await sleep(500); eq(await two(), ['x / 6 = 2/3', 0, 2, 4], 'a fraction outlives a reload'); await page.evaluate(() => { NOIDMATH.level(12.7); });
     await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); }); await sleep(400); await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['m', 3], ['a', 2]], 4, true, 1); NOIDMATH.S.t = .1; }); await sleep(8500);

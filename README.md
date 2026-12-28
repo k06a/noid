@@ -164,9 +164,10 @@ new number flies into place. When the bomb stands alone, the number on the right
   guess down, and so does the next move. At a real keyboard digits are moves, so `=` turns them to the note until
   Enter. The moves still have to be made, and then the note is checked.
 - The stake: a stack of coins on the sheet; with the note it reads as one phrase, *guess … to win …*. Every layer of the
-  expression doubles it (4, 8, 16 … 128), and every layer taken off halves it; time costs nothing, and a layer the
-  player adds pays nothing. The price is fixed when the guess is last changed; the same number written again is no
-  change. A right guess wins exactly that stack, a wrong one or none wins nothing. It also drops a sealed
+  expression doubles it (4, 8, 16 … 128). Every move takes its part, along the shortest way about a half for a layer; after the
+  guess is written the shortest way is free and only the moves beyond it cost, so 15 is worth taking off as 16 − 1. Time
+  costs nothing (`pot`, `detour`). ± turns a difference round: `5 − x` is `x − 5` with the other sign.
+  A right guess wins exactly that stack, a wrong one or none wins nothing. It also drops a sealed
   capsule that climbs through nine tiers, as in NOID itself; the tier is for the collection and the fireworks.
 - A sum is done in the line: `10`, `10 ÷2`, `10 ÷2 = 5`, and the 5 takes the place of the 10. When the stack gets smaller
   a hand with a huge sword cuts it in two (`sword()`); exactly the coins that are gone fly off.

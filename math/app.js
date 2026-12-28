@@ -78,13 +78,14 @@
   function catchUp(rest) {      // rest: the other tab is the one being played, this one waits
     if (!listNow()) { useSave(all.list[0].id); return pause(true, 'saves'); }
     if (!look()) return;
+    if (rest || document.hidden) return pause(true, S.screen || 'veil');      // the other tab is being played: this one waits and writes nothing, or it would push out the bomb over there
     behind = false; const at = S.screen, on = S.paused;
     S.passed = null; optShow(); if (!resume()) deal(true);
-    hud(); if (on || rest) pause(true, at || 'veil');
+    hud(); if (on) pause(true, at || 'veil');
   }
   // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
     const r = save.run;
@@ -96,7 +97,7 @@
       for (const op of r.ops) { hist.push({ html: past(st, op), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
       if (st.sys) st.sys.shown = st.sys.rhs;
       if (!depth(st) || !M.ratio(st.rhs)) return false;
-      deal(true, { task, more: { layers: st.layers, sys: st.sys, on: st.sys && !M.ready(st.sys) && r.on ? 1 : 0, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, was: r.was || null, t: r.t, T: r.T } });
+      deal(true, { task, more: { layers: st.layers, sys: st.sys, on: st.sys && !M.ready(st.sys) && r.on ? 1 : 0, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, at0: r.at0 == null ? hist.length : r.at0, over: r.over || 0, was: r.was || null, t: r.t, T: r.T } });
       if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
       return true;
     } catch (e) { return false; }
@@ -105,7 +106,7 @@
   // ---- the state of the table ----
   // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
   // sys: the second equation of a system, or null; on: 1 while the dial works on it
-  const S = { phase: 'play', layers: [], sys: null, on: 0, rx: 0, rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, left: 1, bet: null, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
+  const S = { phase: 'play', layers: [], sys: null, on: 0, rx: 0, rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, need: 0, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
 
   // ---- sound: a few synthesised blips ----
@@ -141,6 +142,7 @@
     takeaway() { this.cancel(); },
     put() { this.suck(); tone(392, .1, 'triangle', .13); tone(494, .1, 'triangle', .13, 0, .07); tone(740, .2, 'triangle', .13, 0, .14); },
     share() { tone(520, .09, 'triangle', .14); tone(660, .1, 'triangle', .12, 0, .06); tone(780, .14, 'triangle', .12, 0, .12); },
+    flip() { tone(392, .1, 'triangle', .13); tone(588, .16, 'triangle', .13, 0, .16); },
     merge() { tone(440, .1, 'triangle', .12); },
     wrap() { tone(200, .16, 'sine', .2, 120); },
     no() { tone(140, .14, 'sawtooth', .08); },
@@ -267,7 +269,7 @@
   const colOf = op => op.k == 'r' ? 'var(--rec)' : op.k == 'y' ? 'var(--box)' : op.k == 'x' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
   const BRACE = '<svg class="brace" viewBox="0 0 12 100" preserveAspectRatio="none"><path d="M11 1C5 1 7 12 7 30 7 44 6 49 1 50 6 51 7 56 7 70 7 88 5 99 11 99" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
   // y: this is the second equation of a system
-  const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs"${room(n, mini || y)}>${rx ? n ? Math.abs(n) : '' : fmt(n)}${dots(n, mini || y)}</span>`;
+  const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx < 0 && n > 0 ? `<span class="rhs">${n}</span><i class="sgn">−</i>` + term(-rx, y ? null : rx, mini) : (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs"${room(n, mini || y)}>${rx ? n ? Math.abs(n) : '' : fmt(n)}${dots(n, mini || y)}</span>`);
   const sysHtml = (s, n, mini) => eqHtml(s.layers, n, mini, s.rx, 1);
   // a system is two lines, the second bomb above: it is found first. The line the dial works on is lit
   const allHtml = (t, mini) => { const one = eqHtml(t.layers, mini ? t.rhs : S.shown, mini, t.rx); return t.sys ? `<span class="lines">${BRACE}<span class="ln${M.ready(t.sys) ? ' ready' : ''}" data-l="1">${sysHtml(t.sys, mini ? t.sys.rhs : t.sys.shown, mini)}</span><span class="ln" data-l="0">${one}</span></span>` : one; };
@@ -542,14 +544,14 @@
     S.hist.push({ html: past(S, op), op }); if (!auto) S.ops.push(op);
     if (r.sys) r.sys.shown = li ? S.sys.shown : r.sys.rhs;
     S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.sys = r.sys; S.on = r.sys && !M.ready(r.sys) ? li : 0; S.moves++; S.idle = 0;
-    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) S.pot = M.pot(depth(S.task), S.left); if (depth(S) && S.bet == null && S.pot < stackN) sword(); }
+    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) { priced(); if (stackNow() < stackN) sword(); } }
     const done = !depth(S);
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
     const from = seg ? mid(seg) : mid(dial), putIn = op.k == 'y', main = putIn ? eq.querySelector('.ln[data-l="0"]') : at, topChip = putIn ? main.querySelector('.box') : at.querySelector('.sh.top>.chip') || at.querySelector('.bomb'), num = main.querySelector('.rhs');
     const lt = mid(topChip), topBox = (main.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), own = op.k == 'x' || putIn, label = told || opHtml(op);      // own: a move with bombs, the number stays as it is
     const cards = op.k == 'd' && r.fx != 'wrap' ? [...at.querySelectorAll('.pile')].slice(0, 1).flatMap(p => [...p.querySelectorAll(':scope>.pc')]).map(c => c.getBoundingClientRect()) : [];
-    let calc = null, run = null;
+    let calc = null, run = null; const parts = L => [L.querySelector('.sh.top>.chip'), [...L.querySelectorAll('.sh.top>:not(.chip)')].map(e => e.matches('.sh.n') ? e.lastElementChild : e)[0]], sat = r.fx == 'flip' ? parts(at).map(e => e && mid(e)) : null;
     play([
       [0, fast => {
         if (fast) return;
@@ -566,6 +568,10 @@
         if (r.fx == 'wrap') { top && top.classList.add('born'); FX.gather(lt, [hue, '#fff'], 22, 130, .3); FX.shock(lt[0], lt[1], -.5, 520, hue); }
         else if (r.fx == 'fuse') { const p = mid(eq.querySelector('.bomb')); eq.querySelector('.lhs').classList.add('settle'); SND.thud(k); FX.gather(p, [hue, '#fff'], 40, 170, .3); FX.shock(p[0], p[1], .7, 560, hue); FX.sparks(p, [hue, '#fff'], 34, 420); FX.kick(4); }
         else if (putIn) { at.querySelector('.lhs').classList.add('settle'); SND.thud(k); FX.gather(lt, [hue, '#fff'], 40, 170, .3); FX.shock(lt[0], lt[1], .9, 600, hue); FX.sparks(lt, [hue, '#ffe27a', '#fff'], 60, 520); FX.kick(6); }
+        else if (r.fx == 'flip') {      // the two of a difference change places, one over the other
+          parts(at).forEach((e, i) => { if (!e || !sat[i]) return; const q = mid(e), x = sat[i][0] - q[0], y = sat[i][1] - q[1], h = i ? 26 : -46; e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: `translate(${x * .5}px,${y + h}px) scale(1.12)` }, { transform: 'none' }], { duration: 560, easing: 'ease-in-out' }); });
+          FX.sparks(lt, [hue, '#fff'], 14, 240);      // no flash: it would hide what is to be seen
+        }
         else if (r.fx == 'merge') { top && top.querySelector(':scope>.chip').classList.add('bump'); FX.sparks(lt, [hue, '#fff'], 16, 280); FX.glow(lt, hue, 44, .3); FX.shock(lt[0], lt[1], .3, 420, hue); }
         else {
           at.querySelector('.lhs').classList.add('settle'); SND.crack(k); SND.thud(k);
@@ -712,11 +718,20 @@
   addEventListener('pointerdown', () => { if (S.phase == 'won' && steps.length > 1 && fx.querySelector('.cap') && !VAULT.open) { clearTimeout(stepTimer); steps[0][0] = 0; next(); } });
 
   // ---- the stack of coins on the sheet: what a right guess is worth now ----
-  // Columns of ten while there are few. It gets lower with every layer that comes off, until the guess is written down.
+  // Columns of ten while there are few. It gets lower with every move until the guess is written down, and after that
+  // with every move that the shortest way does without. pot: the stack for a guess written now; bet: the one for the
+  // guess there is, written after at0 moves and followed by so many wasted ones (over). need: the shortest way from here.
+  const potAt = moves => M.pot(depth(S.task), S.task.par, moves), needs = () => M.solve(S.layers, S.cfg, S.rx, S.sys).length;
+  function priced() {
+    const now = needs(); S.pot = potAt(S.moves);
+    if (S.bet != null) { S.over += M.detour(S.need, now); if (S.over) S.bet = Math.min(S.bet, potAt(S.at0 + S.over)); }
+    S.need = now;
+  }
+  const stackNow = () => S.phase == 'demo' || S.phase == 'boom' ? 0 : S.bet != null ? S.bet : S.pot;
   let stackN = -1;
   const stackAt = () => { const l = $('#stack').querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid($('#stack')); };
   function stackShow(quiet) {
-    const n = S.phase == 'demo' || S.phase == 'boom' ? 0 : S.bet != null ? S.bet : S.pot, el = $('#stack');
+    const n = stackNow(), el = $('#stack');
     el.classList.toggle('set', S.bet != null); el.classList.toggle('gone', !n);
     if (n == stackN) return;
     const c = el.querySelector('.cols');
@@ -726,9 +741,9 @@
     for (let i = 0; i < n; i += per) h += `<span>${'<i></i>'.repeat(Math.min(per, n - i))}</span>`;
     el.style.setProperty('--k', k); c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
   }
-  // A layer less is half the coins less, and it is seen: a hand reaches in from the side with a huge sword and cuts the
-  // stack in two. The stack keeps its old height until the blade is there (cutAt). It holds nothing up: a new move
-  // comes at once and the coins are simply gone. Once the guess is written down there is nothing to cut.
+  // A move that costs is seen: a hand reaches in from the side with a huge sword and cuts the
+  // coins off. The stack keeps its old height until the blade is there (cutAt). It holds nothing up: a new move
+  // comes at once and the coins are simply gone. Once the guess is written down only a wasted move is cut.
   let cutAt = 0;
   const SWORD = '<svg viewBox="0 0 420 130"><path d="M4 64L46 38H262V88H46Z" fill="#dfe8f2" stroke="#27384d" stroke-width="5" stroke-linejoin="round"/><path d="M12 64L48 43H260V62H12Z" fill="#fff"/><path d="M58 64H258" stroke="#9fb2c8" stroke-width="5" stroke-linecap="round"/>'
     + '<rect x="256" y="14" width="22" height="100" rx="11" fill="#ffc42e" stroke="#7a4a00" stroke-width="5"/><rect x="276" y="50" width="70" height="28" fill="#8a4a1d" stroke="#4a230a" stroke-width="5"/>'
@@ -753,8 +768,7 @@
   }
   function melt() {
     if (S.phase != 'play') return;
-    S.pot = M.pot(depth(S.task), S.left);
-    if (S.bet == null && performance.now() >= cutAt) stackShow();
+    if (performance.now() >= cutAt) stackShow();
   }
 
   // ---- the vault: all the coins there are ----
@@ -794,6 +808,7 @@
     if (S.guess == null) S.was = [old, S.ahead, S.bet];
     const same = S.was && S.guess === S.was[0];
     S.ahead = S.guess == null ? 0 : same ? S.was[1] : S.left; S.bet = S.guess == null ? null : same ? S.was[2] : S.pot;
+    if (S.guess != null && !same) { S.at0 = S.moves; S.over = 0; }
     if (S.guess != null) S.was = null;
     stackShow(true); keepRun();
     if (S.bet == null) return;
@@ -896,10 +911,11 @@
     for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, Math.max(M.least(level), save.heat)); if (M.say(task) != lastText) break; }
     lastText = M.say(task);
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, was: null, due: 0 });
+      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
       S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
       twoOf(task); S.full = S.pot = M.stake(depth(task));
-      if (kept) { Object.assign(S, kept.more); S.pot = M.pot(depth(task), S.left); }
+      if (kept) { Object.assign(S, kept.more); S.pot = potAt(S.moves); }
+      S.need = needs();
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickEnd(); noteShow();
       if (first || c.level != old.level) {
@@ -1147,9 +1163,9 @@
       flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
       const L = layers.map(([k, v]) => ({ k, v })), task = M.task(L, x, rx, two && { layers: two[0].map(([k, v]) => ({ k, v })), y: two[1], rx: two[2] }), rhs = task.rhs;
       rx = task.rx; task.par = M.par(L, S.cfg, rx, task.sys); twoOf(task);
-      Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, was: null, due: 0 });
+      Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(depth(S.task)); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(depth(S.task)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.say(S),
