@@ -218,7 +218,7 @@ async function part(run) {
   await g.browser.close();
 }
 await Promise.all([part(async ({ page, sleep, shot, text, tapSeg }) => {
-eq(await page.evaluate(() => [NOIDMATH.S.cfg.level, NOIDMATH.S.T, /^[12]:\d\d$/.test(document.querySelector('.lock .tm').textContent), document.querySelectorAll('#dial .seg').length]), [0, 120, true, 4], 'a new player: level 1, two minutes on the lock, four numbers on the dial');
+eq(await page.evaluate(() => [NOIDMATH.S.cfg.level, NOIDMATH.S.T, /^[12]:\d\d$/.test(document.querySelector('#clk').textContent), document.querySelectorAll('#dial .seg').length]), [0, 120, true, 4], 'a new player: level 1, two minutes on the lock, four numbers on the dial');
 await shot('math-1-first');
 
 // taps: 2·(x + 3) = 10 opens with ÷2, −2, −1
@@ -238,7 +238,7 @@ await tapSeg('-', 2); await tapSeg('-', 1);      // the second tap does not wait
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs, NOIDMATH.S.moves]), ['won', 2, 3], 'the lock is open: x = 2 in three moves');
 await page.waitForFunction(() => document.querySelectorAll('#stars b').length, { timeout: 6000, polling: 30 });
 eq(await page.evaluate(() => [NOIDMATH.save.n, NOIDMATH.save.coins]), [1, 0], 'the answer is counted; without a guess it pays nothing');
-eq(await page.evaluate(() => [document.querySelector('.lock .tm').textContent, document.querySelectorAll('#stars b:not(.no)').length]), ['2', 3], 'the code is on the lock, three stars');
+eq(await page.evaluate(() => [document.querySelector('#eq .code').textContent, document.querySelectorAll('#stars b:not(.no)').length]), ['2', 3], 'the code is on the lock, three stars');
 await shot('math-4-open');
 await sleep(1500);
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'the next lock is dealt');
@@ -292,7 +292,7 @@ await drag('hot'); eq(await text(), '3·(x + 1) = 9', 'a drag released on ×3 mu
   eq(await coinsOf([['a', 1]], 3, null, 0, [['-', 1]]), [4, 0, '4'], 'no guess: the four coins fall off the table and none is won');
   eq(await coinsOf([['a', 15]], 5, 5, 0, [['-', 16], ['+', 1]]), [4, 4, '4,4,+4'], '15 as 16 − 1: all the coins');
   eq((await coinsOf([['a', 15]], 5, 5, 0, [['-', 8], ['-', 4], ['-', 2], ['-', 1]]))[1], 2, '15 as 8 + 4 + 2 + 1: the wasted moves are cut off after the guess too');
-  eq(await page.evaluate(async () => { NOIDMATH.set([['a', 15]], 5); NOIDMATH.guess(5); NOIDMATH.op('-', 8); await new Promise(r => setTimeout(r, 1200)); const got = [NOIDMATH.S.bet, document.querySelectorAll('#stack i').length]; NOIDMATH.set([['n', -1], ['a', 5]], 3); NOIDMATH.op('n'); await new Promise(r => setTimeout(r, 1300)); return [...got, NOIDMATH.text(), document.querySelector('#eq .lhs').textContent.replace(/\d+:\d\d/, 'x')]; }), [3, 3, 'x − 5 = -2', 'x−5'], 'a wasted move is seen on the stack; ± turns a difference round');
+  eq(await page.evaluate(async () => { NOIDMATH.set([['a', 15]], 5); NOIDMATH.guess(5); NOIDMATH.op('-', 8); await new Promise(r => setTimeout(r, 1200)); const got = [NOIDMATH.S.bet, document.querySelectorAll('#stack i').length]; NOIDMATH.set([['n', -1], ['a', 5]], 3); NOIDMATH.op('n'); await new Promise(r => setTimeout(r, 1300)); return [...got, NOIDMATH.text(), document.querySelector('#eq .lhs').textContent.replace('?', 'x')]; }), [3, 3, 'x − 5 = -2', 'x−5'], 'a wasted move is seen on the stack; ± turns a difference round');
   await page.evaluate(() => { NOIDMATH.hooks.tier = null; });
 }), part(async ({ page, sleep, shot, text }) => {
 // the keyboard at level 8: + − × ÷ half-select an arm, digits pick the number, a pause tells 1 from 16
@@ -318,10 +318,10 @@ await page.keyboard.press('Escape');
 
 // the time runs out: the lock opens by itself, the round goes back to its start, the way is shown by itself, then an easier lock
 await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['m', 3], ['a', 4]], 2, true); NOIDMATH.S.t = .25; });
-await sleep(900);
+await sleep(1150);
 eq(await page.evaluate(() => [NOIDMATH.S.phase, +NOIDMATH.save.s.toFixed(2)]), ['late', 4], 'it takes the round back to its start, and not out of it');
 await shot('math-7-late');
-eq(await page.evaluate(() => [document.querySelector('#eq .tm').textContent, NOIDMATH.save.coins - NOIDMATH.save.won, document.body.classList.contains('told')]), ['2', 0, true], 'the lock shows its number, no coins for it');
+eq(await page.evaluate(() => [document.querySelector('#eq .code').textContent, NOIDMATH.save.coins - NOIDMATH.save.won, document.body.classList.contains('told')]), ['2', 0, true], 'the lock shows its number, no coins for it');
 await sleep(2300);
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'demo', 'the answer is being shown');
 await shot('math-8-answer-shown');
@@ -332,12 +332,15 @@ eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.cfg.level]), ['play',
 await page.evaluate(() => { localStorage.removeItem('noid_math'); NOIDMATH.save.caps.fill(0); NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); NOIDMATH.hooks.tier = 3; });
 eq(await page.evaluate(() => { const k = document.querySelector('#keys').getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect(), d = document.querySelector('#dial').getBoundingClientRect(); return [document.querySelectorAll('#keys button').length, k.top >= s.bottom - 8, k.bottom <= d.top + 1, getComputedStyle(document.querySelector('[data-k=neg]')).display]; }), [13, true, true, 'none'], 'the keys of the guess stand between the sheet and the dial, no sign on this level');
 const lcd = () => page.evaluate(() => document.querySelector('#noteN').textContent), key = k => tapAt(`#keys [data-k="${k}"]`);
-await key(1); await key(7); await key(5);
-eq(await lcd(), '17', 'two digits at most');
+eq(await page.evaluate(() => { const at = x => { NOIDMATH.set([['a', 3]], x); return [document.querySelectorAll('#noteN i').length, document.querySelectorAll('#eq .wh').length, document.querySelector('#noteN').textContent, !!document.querySelector('#eq .mn')]; }, res = [7, 12, -5, -14].map(at); NOIDMATH.set([['a', 3], ['m', 2]], 12); return res; }), [[1, 1, '?', false], [2, 2, '??', false], [1, 1, '?', false], [2, 2, '??', false]], 'as many boxes and wheels as digits, a minus is not given away');
+const wheels = () => page.evaluate(() => document.querySelector('#eq .code').textContent);
+await key(1); eq([await lcd(), await wheels()], ['1?', '1?'], 'a digit goes into the first box and on the first wheel'); await key('ok');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#note').classList.contains('no')]), [null, true], 'half a code is no guess');
+await key(7); eq([await lcd(), await wheels()], ['17', '17'], 'the second digit'); await key(5); eq(await lcd(), '5?', 'all boxes are full: the next digit begins again'); await key(7);
 eq(await page.evaluate(() => [NOIDMATH.S.guess, NOIDMATH.S.moves, document.querySelector('#note').classList.contains('draft')]), [null, 0, true], 'typed, not written down yet, and no move is made of it');
 await shot('math-11-guess-keys');
-await key('del'); eq(await lcd(), '1', 'the eraser takes the last digit');
-await key('del'); await key('del'); await key(0); await key(2); eq(await lcd(), '2', 'no zero in front');
+await key('del'); eq(await lcd(), '5?', 'the eraser takes the last digit');
+await key('del'); await key('del'); await key(0); await key(2); eq(await lcd(), '2?', 'no zero in front'); await page.evaluate(() => NOIDMATH.set([['a', 3], ['m', 2]], 2)); await key(2);
 eq(await page.evaluate(() => [NOIDMATH.S.full, document.querySelectorAll('#stack i').length]), [8, 8], 'two layers: a stack of eight coins stands on the sheet');
 eq(await page.evaluate(() => { const e = [...document.querySelector('#bet').children], x = e.map(a => a.getBoundingClientRect().left); return [e.map(a => a.id || a.textContent), x.every((v, i) => !i || v > x[i - 1])]; }), [['guess', 'note', 'to win', 'stack'], true], 'the note and the stack read as one phrase');
 await page.evaluate(() => { NOIDMATH.S.t = 90; }); await sleep(120); eq(await page.evaluate(() => document.querySelectorAll('#stack i').length), 8, 'time takes nothing away');
@@ -400,14 +403,14 @@ await page.waitForFunction(() => /ok|bad/.test(document.querySelector('#note').c
 eq(await page.evaluate(() => [document.querySelector('#note').classList.contains('bad'), NOIDMATH.save.caps.reduce((a, b) => a + b), NOIDMATH.save.coins]), [true, 1, 8], 'a wrong guess: crossed out, no capsule, nothing taken and nothing paid');
 await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 12000, polling: 30 });
 eq(await page.evaluate(() => NOIDMATH.S.phase), 'play', 'and the next lock comes at once');
-await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -7); });
+await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(8.2); NOIDMATH.set([['a', 9]], -12); });
 await page.keyboard.press('='); await page.keyboard.press('1'); await page.keyboard.press('-'); await page.keyboard.press('7');
 eq(await page.evaluate(() => [document.body.classList.contains('picking'), getComputedStyle(document.querySelector('[data-k=neg]')).display != 'none', document.querySelector('#noteN').textContent]), [true, true, '−17'], '"=" opens the guess from the keyboard, the sign is there from level 9');
-await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace'); await page.keyboard.press('7'); await page.keyboard.press('Enter');
-eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [-7, '−7'], 'typed: −7');
-await page.keyboard.press('='); await page.keyboard.press('4'); eq(await lcd(), '4', 'a new digit writes over the old guess');
+await page.keyboard.press('Backspace'); await page.keyboard.press('2'); await page.keyboard.press('Enter');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [-12, '−12'], 'typed: −12');
+await page.keyboard.press('='); await page.keyboard.press('4'); eq(await lcd(), '4?', 'a new digit writes over the old guess');
 await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
-eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [null, '?'], 'an erased guess leaves the note blank');
+eq(await page.evaluate(() => [NOIDMATH.S.guess, document.querySelector('#noteN').textContent]), [null, '??'], 'an erased guess leaves the note blank');
 await page.click('#bag'); await sleep(450);
 eq(await page.evaluate(() => [NOIDMATH.S.paused, VAULT.open, VAULT.baked, document.querySelector('#vn').textContent, document.querySelectorAll('#shelf span:not(.none)').length]), [true, true, 8, '8', 1], 'the coins in the bar open the vault, the game waits');
 await tapAt('#vtop'); await sleep(80); eq(await page.evaluate(() => [NOIDMATH.S.paused, VAULT.open]), [false, false], 'a tap closes it');
@@ -492,7 +495,7 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   // one over a, in the middle of the dial beside ±: 12 ÷ x = 3 is turned over
   await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.flush(); NOIDMATH.level(15.2); NOIDMATH.set([['r', 1], ['m', 12]], 4); });
   const rhs = () => page.evaluate(() => [NOIDMATH.text(), document.querySelector('#eq .rhs').textContent, document.querySelectorAll('#eq .cake .on').length, document.querySelector('#dial .rec').classList.contains('dim')]);
-  eq(await page.evaluate(() => document.querySelector('#eq .lhs').textContent.replace(/\d+:\d\d/, 'x')), '12÷x', '12 ÷ x on the sheet');
+  eq(await page.evaluate(() => document.querySelector('#eq .lhs').textContent.replace('?', 'x')), '12÷x', '12 ÷ x on the sheet');
   await tapAt('#dial .rec path'); await sleep(1100); eq(await rhs(), ['x / 12 = 1/3', '13', 1, false], 'the right half of the middle: x ÷ 12 = 1/3, and a third of a cake'); await shot('math-25-one-over-a');
   await tapSeg('+', 1); await sleep(60); eq((await rhs())[0], 'x / 12 = 1/3', 'nothing is added to a fraction');
   await tapSeg('*', 3); await tapSeg('*', 2); await tapSeg('*', 2); await sleep(60); eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs]), ['won', 4], 'and it opens');
@@ -514,7 +517,7 @@ for (let l = 0; l <= M.MAXL; l++) {
 }
 await page.evaluate(() => { NOIDMATH.level(5.2); }); eq(await page.evaluate(() => !!document.querySelector('.hub.flip')), false, 'no ± before level 7');
 await page.evaluate(() => { NOIDMATH.level(6.2); NOIDMATH.set([['n', -1], ['a', 5]], 3); });
-eq(await page.evaluate(() => document.querySelector('#eq .lhs').textContent.replace(/[\d]+:\d\d/, 'x')), '5−x', '5 − x on the sheet');
+eq(await page.evaluate(() => document.querySelector('#eq .lhs').textContent.replace('?', 'x')), '5−x', '5 − x on the sheet');
 await tapSeg('-', 4); await tapSeg('-', 1); await sleep(60); await shot('math-15-minus-lock');
 await tapAt('#dial .hub'); await sleep(60);
 eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs, NOIDMATH.S.moves]), ['won', 3, 3], 'the hub changes the sign of both sides');
@@ -531,7 +534,7 @@ await tapAt('#veil>svg'); await sleep(80); eq(await page.evaluate(() => NOIDMATH
 
 // division is written in the line; the pause screen switches to a fraction bar and back
 await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['d', 2]], 5, true); });
-eq(await page.evaluate(() => [document.querySelector('#eq .lhs').textContent.replace(/^[\d:]+/, ''), !!document.querySelector('#eq .sh.d.row>.par'), !!document.querySelector('#eq .bar')]), ['+3÷2', true, false], '(x + 3) ÷ 2 in the line, with brackets');
+eq(await page.evaluate(() => [document.querySelector('#eq .lhs').textContent.replace('?', ''), !!document.querySelector('#eq .sh.d.row>.par'), !!document.querySelector('#eq .bar')]), ['+3÷2', true, false], '(x + 3) ÷ 2 in the line, with brackets');
 await page.click('#pause'); await sleep(100);
 const fr = await page.evaluate(() => { const r = document.querySelector('#opt button[data-frac="1"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
 await page.touchscreen.tap(fr[0], fr[1]); await sleep(100);

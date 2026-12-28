@@ -136,7 +136,9 @@ new number flies into place. When the lock stands alone, the number on the right
 - Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
   the pause between the keys decides, and it is tuned to the hands at the keys.
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
-- The lock's clock shows minutes and seconds and ticks. The time is generous and fitted to the player: about three
+- Every unknown is a padlock with a code: as many wheels as its number has digits, a body of its own colour and shape. The
+  guess is dialled on the wheels; when the time runs out they turn to the right digits one by one.
+- The clock at the top shows minutes and seconds and ticks. The time is generous and fitted to the player: about three
   times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
 - Ten topics (`TOPICS`), each a ladder of numbered rounds, the first one free and the others bought with coins (`price`, `save.own`): sums, products, brackets, below zero, many locks, fractions, systems, three equations, odd dials,
   long ones. `7.2` is the second round of the seventh topic. The map has two floors, topics and the rounds of one; the badge in the top bar
@@ -164,7 +166,7 @@ new number flies into place. When the lock stands alone, the number on the right
   a tick, a minus once numbers go below zero) are always in sight between the sheet and the dial. The tick writes the
   guess down, and so does the next move. At a real keyboard digits are moves, so `=` turns them to the note until
   Enter. The moves still have to be made, and then the note is checked.
-- The stake: a stack of coins on the sheet; with the note it reads as one phrase, *guess … to win …*. Every layer of the
+- The stake: a roll of coins on the sheet, lying on its side; with the note it reads as one phrase, *guess … to win …*. Every layer of the
   expression doubles it (4, 8, 16 … 128). Every move takes its part, along the shortest way about a half for a layer; after the
   guess is written the shortest way is free and only the moves beyond it cost, so 15 is worth taking off as 16 − 1. Time
   costs nothing (`pot`, `detour`). ± turns a difference round: `5 − x` is `x − 5` with the other sign.
