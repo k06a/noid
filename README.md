@@ -170,6 +170,8 @@ new number flies into place. When the lock stands alone, the number on the right
   expression doubles it (4, 8, 16 … 128). Every move takes its part, along the shortest way about a half for a layer; after the
   guess is written the shortest way is free and only the moves beyond it cost, so 15 is worth taking off as 16 − 1. Time
   costs nothing (`pot`, `detour`). ± turns a difference round: `5 − x` is `x − 5` with the other sign.
+  In a system every unknown has a note of its own and an equal share of the coins (`S.g`): its price is fixed when it is
+  guessed, a wrong one loses only its share, and a lock the moves have found opens at once (without a guess its coins are gone).
   A right guess wins exactly that stack, a wrong one or none wins nothing. It also drops a sealed
   capsule that climbs through nine tiers, as in NOID itself; the tier is for the collection and the fireworks.
 - A sum is done in the line: `10`, `10 ÷2`, `10 ÷2 = 5`, and the 5 takes the place of the 10. When the stack gets smaller
