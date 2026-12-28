@@ -51,9 +51,9 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
     const t = M.make(lv, rnd, 0), u = M.make(lv, rnd); a += Math.abs(t.rhs); b += Math.abs(u.rhs); seen.add(M.say(t));
     ok(M.value(t.layers, t.x, t.y) == t.rhs + t.rx * t.x && (t.sys || t.layers.length == c.d[0]) && M.nest(t.layers) >= Math.min(c.nest, c.d[0] - 1), `round ${lv + 1}, first task: ${M.say(t)}`);
   }
-  ok(a < b, `round ${lv + 1} starts with smaller numbers (${a} and ${b})`); ok(seen.size > 6, `round ${lv + 1}: only ${seen.size} different first tasks`);
-  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v, e.y); whole = whole && (Number.isInteger(v) || l.k == 'r'); }      // its picture is a task the round could give
-  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' : l.k == 'n' ? c.flip : l.k == 'r' ? c.recip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.acts : onDial(l.v, c) && M.cost(l, c) <= c.acts), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
+  ok(a < b, `round ${lv + 1}, starts with smaller numbers (${a} and ${b})`); ok(seen.size > 6, `round ${lv + 1}: only ${seen.size} different first tasks`);
+  const e = M.SHOW[lv], L0 = e.layers; let v = e.x, whole = true; for (const l of L0) { v = M.value([l], v, e.y); whole = whole && (Number.isInteger(v) || l.k == 'r' || L0[0].k == 'a' && L0[1] && L0[1].k == 'r'); }      // its picture is a task the round could give
+  ok(whole && v == e.rhs + e.rx * e.x && (e.sys ? M.value(e.sys.layers, e.y) == e.sys.rhs + e.sys.rx * e.x : L0.length >= c.d[0] && L0.length <= c.d[1]) && Math.abs(v) <= c.cap && M.nest(L0) >= c.nest && L0.every(l => l.k == 'y' ? e.sys : l.k == 'b' ? c.kinds == 'bunch' || c.wide : l.k == 'n' ? c.flip : l.k == 'r' ? c.recip : l.k == 'a' ? M.addCost(Math.abs(l.v), c.segs) <= c.acts : onDial(l.v, c) && M.cost(l, c) <= c.acts), `the picture of round ${lv + 1}: ${M.text(L0)} = ${v}`);
 }
 {
   const r = { p: 0, sum: 0, n: 0, best: 0 };
@@ -99,8 +99,12 @@ for (let lv = 0; lv <= M.MAXL; lv++) {      // the start of a round: its own sha
     for (let i = 0; i < 4000; i++) { const t = M.make(6 + i % 5, rnd); let q = { layers: t.layers, rhs: t.rhs }; for (let j = 0; j < 8; j++) { const w = M.apply(q, ops[Math.floor(rnd() * ops.length)], M.cfg(10)); if (w.ok) q = w; } if (Math.abs(M.value(q.layers, t.x) - q.rhs) > 1e-9) bad++; }
     eq(bad, 0, 'random moves that broke an equation'); }
   { let bad = 0, put = 0; const ops = [{ k: 'a', v: 4 }, { k: 'a', v: -1 }, { k: 'm', v: 2 }, { k: 'd', v: 2 }, { k: 'd', v: 3 }], all = [{ k: 'y' }, { k: 'x', v: 0 }, ...ops, ...ops.map(o => ({ ...o, on: 1 }))];      // and both equations of a system
-    for (let i = 0; i < 4000; i++) { const t = M.make(13 + i % 2, rnd, i % 3); let q = { layers: t.layers, rhs: t.rhs, rx: 0, sys: t.sys }; for (let j = 0; j < 12; j++) { const w = M.apply(q, all[Math.floor(rnd() * all.length)], M.cfg(13)); if (w.ok) { put += w.fx == 'put'; q = w; } } if (Math.abs(M.value(q.layers, t.x, t.y) - q.rhs) > 1e-9 || q.sys && Math.abs(M.value(q.sys.layers, t.y) - q.sys.rhs - q.sys.rx * t.x) > 1e-9) bad++; }
+    for (let i = 0; i < 4000; i++) { const t = M.make([13, 14, 24, 25][i % 4], rnd, i % 3); let q = { layers: t.layers, rhs: t.rhs, rx: 0, sys: t.sys }; for (let j = 0; j < 12; j++) { const w = M.apply(q, all[Math.floor(rnd() * all.length)], M.cfg(13)); if (w.ok) { put += w.fx == 'put'; q = w; } } if (Math.abs(M.value(q.layers, t.x, t.y) - q.rhs) > 1e-9 || q.sys && Math.abs(M.value(q.sys.layers, t.y) - q.sys.rhs - q.sys.rx * t.x) > 1e-9) bad++; }
     eq([bad, put > 500], [0, true], 'random moves that broke a system'); }
+  { eq([...M.ORDER].sort((a, b) => a - b), M.LEVELS.map((_, k) => k), 'every round stands in one topic'); eq([M.nameOf(0), M.nameOf(16), M.nameOf(14), M.nextOf(1), M.nextOf(16), M.prevOf(2), M.nextOf(10), M.prevOf(0)], ['1.1', '1.3', '7.2', 16, 2, 16, 10, undefined], 'topics and their rounds in order');
+    ok(M.TOPICS.every(t => t.rounds.length > 2 && t.ru && t.en), 'every topic has a name and a ladder');
+    for (const t of M.TOPICS) ok(t.rounds.every(k => M.SHOW[k] && M.cfg(k).kinds), t.id);
+    let off = 0; for (const lv of [11, 20, 12, 21, 13, 14, 24, 25]) for (let i = 0; i < 1500; i++) { const t = M.make(lv, rnd, i % 6), c = M.cfg(lv); for (const o of M.solve(t.layers, c, t.rx, t.sys)) if ((o.k == 'm' || o.k == 'd') && !c.primes.includes(o.v) || o.k == 'a' && !c.segs.includes(Math.abs(o.v))) off++; } eq(off, 0, 'every move of the answer is on the dial'); }
   { const w = M.cfg(15), R1 = { k: 'r', v: 1 }, say = q => [q.fx, flat(q), M.num(q.rhs)];      // one over a: both sides are turned over
     eq([M.text(L([['r', 1], ['m', 12]])), M.text(L([['a', 3], ['r', 1], ['m', 12], ['a', -1]])), M.text(L([['m', 3], ['r', 1]])), M.value(L([['r', 1], ['m', 12]]), 4)], ['12 / x', '12 / (x + 3) − 1', '1 / (3·x)', 3], '12 / x as it is written');
     let q = M.apply(st([['r', 1], ['m', 12]], 4), R1, w); eq(say(q), ['share', 'd12', '1/3'], '12 / x = 3, turned over');
@@ -542,22 +546,27 @@ await shot('math-10-landscape');
   eq(await on(), '', 'a new player starts with a bomb, not with a menu');
   await tapAt('#lvl'); await sleep(150);
   const cut = () => page.evaluate(() => [...document.querySelectorAll('#rounds .pv')].filter(b => { const e = b.firstChild.getBoundingClientRect(), r = b.getBoundingClientRect(); return e.width > r.width + .5 || e.height > r.height + .5 || e.width < 40; }).length);
-  eq([await on(), await page.evaluate(() => [...document.querySelectorAll('.rc .top>b')].map(b => b.textContent).join()), await cut()], ['map', '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16', 0], 'sixteen numbered rounds, every example whole');
-  await shot('math-11-map');
-  await page.setViewport({ width: 375, height: 548, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'every example is whole on a small phone');
-  await page.setViewport({ width: 844, height: 340, deviceScaleFactor: 1, hasTouch: true, isMobile: true }); await sleep(250); eq(await cut(), 0, 'and on a phone on its side');
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(250);
-  await tapAt('.rc[data-r="4"]'); await sleep(450); eq([await on(), await sv()], ['', [4, 4, false, 'play']], 'a tap on sheet 5 starts round 5');
+  const texts = q => page.evaluate(q => [...document.querySelectorAll(q)].map(b => b.textContent).join(), q), sizes = async what => { for (const [w, h] of [[375, 548], [320, 568], [844, 340], [390, 844]]) { await page.setViewport({ width: w, height: h, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(250); eq([await cut(), await page.evaluate(() => [...document.querySelectorAll('.rc .nm')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height > 32).length)], [0, 0], `${what} on a screen of ${w} by ${h}`); } };
+  eq([await on(), await texts('.rc .top>b'), await texts('#mback b'), await cut()], ['map', '1,2,3', 'Plus and minus', 0], 'the badge opens the rounds of the topic that is played');
+  await tapAt('#mback'); await sleep(150); eq([await texts('.rc .top>b'), await texts('.rc .nm'), await page.evaluate(() => document.querySelector('.rc.cur').dataset.t)], ['1,2,3,4,5,6,7,8', 'Plus and minus,Times and divide,Brackets,Below zero,Many bombs,Fractions,Systems,Long ones', '0'], 'one floor up: the eight topics');
+  await sizes('every topic is whole'); await shot('math-11-map');
+  for (let t = 0; t < 8; t++) { await page.evaluate(t => document.querySelector(`.rc[data-t="${t}"]`).click(), t); await sleep(60); eq(await cut(), 0, 'every example is whole in topic ' + (t + 1)); if (t == 6) { await shot('math-11-systems'); await sizes('every system is whole'); } await tapAt('#mback'); await sleep(40); }
+  await tapAt('.rc[data-t="2"]'); await sleep(120); await tapAt('.rc[data-r="4"]'); await sleep(450); eq([await on(), await sv(), await texts('#lvn')], ['', [4, 4, false, 'play'], '3.2'], 'a tap on a topic, a tap on its second round: 3.2');
 
   // three clean bombs finish a round: the map opens with its stars, the next round is set
   const solve = () => page.evaluate(() => { const { S, model: M } = NOIDMATH; for (const o of M.solve(S.layers, S.cfg)) NOIDMATH.op({ a: o.v < 0 ? '-' : '+', m: '*', d: '/', n: 'n' }[o.k], o.k == 'a' ? Math.abs(o.v) : o.v); NOIDMATH.flush(); }), dealt = async () => { await page.waitForFunction(() => NOIDMATH.S.phase == 'play', { timeout: 8000 }); await sleep(60); };
   for (let i = 0; i < 3; i++) { await solve(); await dealt(); }
   await sleep(700);
-  eq([await on(), await sv(), await page.evaluate(() => [NOIDMATH.save.rd[4].best, document.querySelectorAll('.rc.just .st .on').length, document.querySelector('.rc.cur').dataset.r])], ['map', [5, 5, true, 'play'], [3, 3, '5']], 'three clean bombs: three stars on round 5, round 6 is next');
+  eq([await on(), await sv(), await page.evaluate(() => [NOIDMATH.save.rd[4].best, document.querySelectorAll('.rc.just .st .on').length, document.querySelector('.rc.cur').dataset.r])], ['map', [5, 5, true, 'play'], [3, 3, '5']], 'three clean bombs: three stars on round 3.2, 3.3 is next');
   await shot('math-12-round-done');
   await tapAt('.rc.cur'); await sleep(100); eq([await on(), await sv()], ['', [5, 5, false, 'play']], 'a tap on the lit sheet goes on');
   await page.evaluate(() => { NOIDMATH.save.lost = 2; NOIDMATH.save.s = 5; NOIDMATH.S.phase = 'demo'; }); await tapAt('#sheet'); await sleep(500);
   eq([await on(), await page.evaluate(() => (document.querySelector('.rc.ease') || { dataset: {} }).dataset.r), (await sv())[0]], ['map', '4', 5], 'after two blasts in a row the round before is offered, the round stays');
+
+  // the last round of a topic: the next topic stands after its stars
+  await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.save.lost = 0; NOIDMATH.level(16.99); }); await solve(); await dealt(); await sleep(600);
+  eq([await on(), await texts('#mback b'), await page.evaluate(() => [Math.floor(NOIDMATH.save.s), document.querySelectorAll('.rc.just').length, document.querySelector('.rc.cur').dataset.t])], ['map', 'Plus and minus', [2, 1, '1']], 'a topic is finished: the first round of the next one is set');
+  await tapAt('.rc.cur'); await sleep(100); eq(await page.evaluate(() => document.querySelector('.rc.cur').dataset.r), '2', 'and its card leads there'); await page.evaluate(() => { NOIDMATH.level(5); NOIDMATH.screen('map'); }); await tapAt('#mback'); await sleep(80);
 
   // the saves: a second player, a name, a start of their own, and the first one untouched
   await tapAt('#mwho'); await sleep(100); eq([await on(), await page.evaluate(() => [document.querySelectorAll('.sv').length, document.querySelectorAll('[data-do=ask]').length])], ['saves', [1, 0]], 'the only save cannot be deleted');
@@ -567,7 +576,7 @@ await shot('math-10-landscape');
   await page.evaluate(() => { document.querySelector('#nm').value = ''; }); await page.keyboard.type('Ann'); await tapAt('#namer .yes'); await sleep(150);
   eq([await on(), await sv(), await page.evaluate(() => [NOIDMATH.save.coins, document.querySelector('#mwho b').textContent])], ['map', [0, 0, true, 'play'], [0, 'Ann']], 'a new player begins at round 1 with nothing');
   eq([(await store('noid_math')).rd[4].best, (await store('noid_math_1')).n, (await store('noid_math_saves')).list.map(a => a.id)], [3, 0, [0, 1]], 'the first save lies where it lay');
-  await tapAt('.rc[data-r="2"]'); await sleep(450); await solve(); await dealt(); await tapAt('#lvl'); await sleep(100); await tapAt('#mwho'); await sleep(100);
+  await tapAt('.rc[data-t="1"]'); await sleep(80); await tapAt('.rc[data-r="2"]'); await sleep(450); await solve(); await dealt(); await tapAt('#lvl'); await sleep(100); await tapAt('#mback'); await sleep(60); await tapAt('#mwho'); await sleep(100);
   await shot('math-13-saves');
   await tapAt('.sv[data-id="0"] [data-do=pen]'); await sleep(80); await page.keyboard.type('Bob'); await page.keyboard.press('Enter'); await sleep(80);
   await tapAt('.sv[data-id="0"] .main'); await sleep(150);
@@ -603,7 +612,7 @@ await shot('math-10-landscape');
 }), (async () => {
   // a visit after the update: the progress from before the saves is the first save, and two saves ask who plays
   const old = { s: 4.6, n: 30, mute: 1, frac: 1, pace: 6, coins: 512, caps: [3, 1, 0, 0, 0, 0, 0, 0, 0] };
-  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false]]].entries()) {
+  for (const [i, [seed, want]] of [[{ noid_math: old }, ['map', 4, 512, 1, 1, [1, 1, 1, 1, ...Array(22).fill(0)], true]], [{ noid_math: old, noid_math_saves: { cur: 0, mute: 0, list: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }] } }, ['saves', 4, 512, 1, 2, [1, 1, 1, 1, ...Array(22).fill(0)], false]]].entries()) {
     const g = await open('math/index.html', { w: 390, h: 844, dsf: 1, seed }); await g.sleep(300);
     eq(await g.page.evaluate(() => { const on = document.querySelector('.over.on').id; NOIDMATH.screen('saves'); return [on, Math.floor(NOIDMATH.save.s), NOIDMATH.save.coins, NOIDMATH.save.frac, document.querySelectorAll('.sv').length, NOIDMATH.save.rd.map(d => d.best), document.querySelector('#snd').classList.contains('off')]; }), want, 'an old save, visit ' + i);
     ok(!g.errors.length, 'page errors:\n' + g.errors.join('\n')); await g.browser.close();

@@ -34,6 +34,8 @@
   // cap: the largest right side. neg: the right side may go below zero on the way. flip: tasks may subtract the bomb
   // (5 − x) and the joystick has ± in its middle, both sides times −1. recip: tasks may divide by the bomb (12 / x), and
   // 1/a stands beside the ±. minus: the bomb and the task go below zero too.
+  // The place of a level in this list is its name in the saves, so new ones are added at the end; in which topic and in what order they
+  // are played is told by TOPICS. as: the old level a new one is as hard as.
   const LEVELS = [
     { d: [1, 1], kinds: 'a',    segs: [1, 2],            primes: [],                    x: [1, 5],   acts: 2, nest: 0, cap: 12 },   // x + 2 = 5
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4],         primes: [],                    x: [1, 9],   acts: 2, nest: 0, cap: 20 },    // x − 3 = 4
@@ -54,7 +56,33 @@
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y = x + 2, x + y = 10
     // the bomb divides: 1/a turns both sides over
     { d: [2, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true },    // 12 / x = 3
+    { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8, 16],  primes: [],                    x: [1, 20],  acts: 3, nest: 0, cap: 60, as: 2 },     // x + 21 = 34
+    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 150, as: 3 },    // 30·x = 120
+    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5, 7, 11],      x: [1, 12],  acts: 3, nest: 0, cap: 600, as: 5 },    // 63·x = 441
+    { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8],      primes: [],                    x: [-9, 9],  acts: 3, nest: 0, cap: 30, neg: true, minus: true, below: true, as: 3 },     // x + 9 = 5
+    { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100, less: true, as: 11 },    // 5·x − 2·x + 4 = 13
+    { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100, wide: true, as: 12 },    // 4·x + x + 3 = 2·x + 24
+    { d: [3, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) = 4
+    { d: [4, 4], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) + 5 = 9
+    { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 150, many: true, as: 14 },    // y = x + 2, x + 3·y = 14
+    { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 200, wrap: true, as: 14 },    // y = x + 2, 2·(x + y) + 3 = 19
   ];
+  // The map has two floors: topics, and the rounds of each from the simple to the hard.
+  const TOPICS = [
+    { id: 'sums',  ru: 'Плюс и минус',        en: 'Plus and minus',    rounds: [0, 1, 16] },
+    { id: 'times', ru: 'Умножить, разделить', en: 'Times and divide',  rounds: [2, 17, 18] },
+    { id: 'nest',  ru: 'Скобки',              en: 'Brackets',          rounds: [3, 4, 5] },
+    { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 6, 8] },
+    { id: 'many',  ru: 'Много бомб',          en: 'Many bombs',        rounds: [11, 20, 12, 21] },
+    { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23] },
+    { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25] },
+    { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 9, 10] },
+  ];
+  const ORDER = TOPICS.flatMap(t => t.rounds);
+  const topicOf = level => TOPICS.findIndex(t => t.rounds.includes(level));
+  const nameOf = level => { const t = topicOf(level); return t < 0 ? '?' : t + 1 + '.' + (TOPICS[t].rounds.indexOf(level) + 1); };      // 7.2: the second round of the seventh topic
+  const nextOf = level => ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(level) + 1)], prevOf = level => ORDER[ORDER.indexOf(level) - 1];
+
   // The picture of each level on the map of rounds: one example a player should expect there once the round is warm.
   const SHOW = [
     [[['a', 2]], 3],
@@ -73,6 +101,16 @@
     [[['m', 2], ['y', 1]], 3, 0, [[['a', 3]], 5]],
     [[['y', 1]], 4, 0, [[], 6, 1]],
     [[['r', 1], ['m', 12]], 4],
+    [[['a', 21]], 13],
+    [[['m', 30]], 4],
+    [[['m', 63]], 7],
+    [[['a', 9]], -4],
+    [[['b', [5, -2]], ['a', 4]], 3],
+    [[['b', [4, 1]], ['a', 3]], 7, 2],
+    [[['a', 2], ['r', 1], ['m', 24]], 4],
+    [[['a', 2], ['r', 1], ['m', 24], ['a', 5]], 4],
+    [[['y', 3]], 2, 0, [[], 4, 1]],
+    [[['y', 1], ['m', 2], ['a', 3]], 3, 0, [[], 5, 1]],
   ].map(([L, x, rx, y]) => task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
   const MAXL = LEVELS.length - 1;
   function layersOf(L) { return L.map(([k, v]) => ({ k, v })); }
@@ -86,7 +124,7 @@
 
   function cfg(level) {
     const c = LEVELS[Math.max(0, Math.min(MAXL, level | 0))];
-    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false, flip: false, recip: false, minus: false }, c);
+    return Object.assign({ level: Math.max(0, Math.min(MAXL, level | 0)), lim: Math.min(999, c.cap * 2), deep: c.d[1] + 2, neg: false, flip: false, recip: false, minus: false, as: level }, c);
   }
 
   // ---- sums out of the joystick's numbers ----
@@ -322,18 +360,19 @@
     const c = cfg(level), R = rnd || Math.random, k = knobs(level, heat == null ? 99 : heat), all = ladder(level).length, q = heat == null ? 1 : Math.min(1, Math.floor(heat) / all);
     const w = .55 + .45 * k.size, top = c.segs[c.segs.length - 1], most = c.d[1] + 7;
     c.x = [c.x[0] < 0 ? -Math.ceil(-c.x[0] * w) : c.x[0], Math.ceil(c.x[1] * w)]; c.cap = Math.ceil(c.cap * w); if (!k.layers && c.d[1] > c.d[0]) c.d = [c.d[0], c.d[0]]; else c.d = [c.d[1], c.d[1]];
+    const onDial = n => (factors(n) || [0]).every(p => c.primes.includes(p));
     const ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
     const sumsBy = [], timesBy = [];      // the sums and the factors of this level by the moves they take
     for (let n = 1; n <= Math.ceil(top * (k.acts > 2 ? 2.7 : 2) * (.6 + .4 * k.size)) || n <= 2; n++) { const a = addCost(n, c.segs); if (a <= k.acts) (sumsBy[a] = sumsBy[a] || []).push(n); }
     for (let a = 1; a <= k.acts && c.primes.length; a++) timesBy[a] = a == 1 ? c.primes : products(c.primes, a).filter((v, i) => i < 2 || v <= 16 + 32 * k.size);
     const sums = sumsBy.flat(), easy = c.d[0] > 3 ? Math.ceil(k.acts / 2) : k.acts, some = () => R() < (c.d[0] > 3 ? .35 : .7) ? k.acts : ri(1, easy), sum = () => pick(sumsBy[some()] || sums);
     if (c.kinds == 'bunch' || c.kinds == 'both') for (let tries = 0; tries < 400; tries++) {
-      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), wide = c.kinds == 'both' && q > .6 && R() < .5;
-      const bunch = pick(q < .35 ? [[1, 1], [1, 1, 1], [2, 1]] : [[1, 1, 1], [2, 1], [3, -1], [1, 3], [4, -1], [3, 2], [2, 1, 2], [6, -2]]), a = c.kinds == 'both' ? pick(q < .35 ? [2, 3, 4] : [3, 4, 5, 6, 7]) : 0;
-      const rx = a ? ri(1, a - 1) : 0, L = [wide ? { k: 'b', v: [a - 1, 1] } : a ? { k: 'm', v: a } : { k: 'b', v: bunch }, { k: 'a', v: n }];
+      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), wide = c.kinds == 'both' && (c.wide || q > .6 && R() < .5);
+      const bunch = pick(c.less ? q < .35 ? [[3, -1], [2, -1], [4, -2]] : [[5, -2], [4, -1], [6, -2], [7, -2], [3, 2, -1], [6, -1, -2]] : q < .35 ? [[1, 1], [1, 1, 1], [2, 1]] : [[1, 1, 1], [2, 1], [3, -1], [1, 3], [4, -1], [3, 2], [2, 1, 2], [6, -2]]), a = c.kinds == 'both' ? pick(q < .35 ? [2, 3, 4] : [3, 4, 5, 6, 7]) : 0;
+      const rx = a ? ri(1, a - (wide ? 2 : 1)) : 0, L = [wide ? { k: 'b', v: [a - 1, 1] } : a ? { k: 'm', v: a } : { k: 'b', v: bunch }, { k: 'a', v: n }];
       if (!a && c.d[1] > 2 && q > .5 && R() < .5) L.push({ k: 'm', v: pick([2, 3]) });      // brackets round it all
       const v = value(L, x), rhs = v - rx * x, left = value(L.slice(0, 2), x);
-      if (wide && rx >= a - 1 || a && !factors(a - rx) || left <= 0 || rhs <= 0 || v > c.cap || addCost(n, c.segs) < k.acts) continue;
+      if (wide && rx >= a - 1 || a && !onDial(a - rx) || left <= 0 || rhs <= 0 || v > c.cap || addCost(n, c.segs) < k.acts) continue;
       return { layers: L, x, rhs, rx, par: par(L, c, rx) };
     }
     // Two bombs. Every task opens the one way: the second equation down to y, y into the first, and the first. The first
@@ -341,22 +380,23 @@
     if (c.kinds == 'sys' || c.kinds == 'put') for (let tries = 0; tries < 400; tries++) {
       const told = c.kinds == 'put', x = ri(c.x[0], c.x[1]), a = pick(q < .35 ? [1, 1, 2] : [1, 2, 3, 4]), n = sum() * (R() < .4 ? -1 : 1);
       const kx = told ? pick(q < .35 ? [1, 1, 2] : [1, 2, 3]) : 0, m = told && (kx > 1 ? R() < .5 : 1) ? sum() * (R() < .4 ? -1 : 1) : 0, y = told ? kx * x + m : ri(c.x[0], c.x[1]);
-      const many = !told && q > .6 && R() < .5 ? pick([2, 3]) : 1, L = [{ k: 'y', v: many }], Y = [], p = pick([2, 3]);
+      const many = c.many || !told && q > .6 && R() < .5 ? pick([2, 3]) : 1, L = [{ k: 'y', v: many }], Y = [], p = pick([2, 3]);
       if (a > 1) L.unshift({ k: 'm', v: a });
+      if (c.wrap) L.push({ k: 'm', v: p });      // the red one stands inside the brackets
       if (q > .5 && R() < .4) L.push({ k: 'a', v: sum() * (R() < .5 ? -1 : 1) });
       if (!told) R() < .35 ? Y.push({ k: 'm', v: p }) : Y.push({ k: 'a', v: n }); else if (q > .5 && R() < .6) Y.push({ k: 'a', v: n });
       if (!told && q > .6 && R() < .4 && Y[0].k == 'm') Y.push({ k: 'a', v: n });
-      const t = task(L, x, 0, { layers: Y, y, rx: kx }), F = put(L, opened(t.sys)), add = F[F.length - 1];
-      if (y <= 0 || y == x || t.rhs <= 0 || t.rhs > c.cap || !told && t.sys.rhs <= 0 || !add || add.k == 'a' && !sums.includes(Math.abs(add.v)) || told && !factors(a + kx)) continue;
+      const t = task(L, x, 0, { layers: Y, y, rx: kx }), F = put(L, opened(t.sys));
+      if (y <= 0 || y == x || t.rhs <= 0 || t.rhs > c.cap || !told && t.sys.rhs <= 0 || !F.length || F.some(l => l.k == 'a' && !sums.includes(Math.abs(l.v))) || told && !onDial(a + many * kx)) continue;
       if (t.layers.concat(Y, F).every(l => l.k != 'a' || addCost(Math.abs(l.v), c.segs) < k.acts)) continue;
       return Object.assign(t, { par: par(L, c, 0, t.sys) });
     }
     // the bomb divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
     if (c.kinds == 'over') for (let tries = 0; tries < 2000; tries++) {
-      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), inside = k.layers && R() < .5, y = inside ? x + n : x;
+      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), n2 = sum() * (R() < .3 ? -1 : 1), inside = c.d[0] > 3 || c.d[0] > 2 && R() < .5, outside = c.d[0] > (inside ? 3 : 2), y = inside ? x + n : x;
       const N = pick(timesBy[k.acts].filter(v => y > 0 && v % y == 0)); if (!N || k.acts > 1 && (y == 1 || y == N)) continue;
-      const L = [{ k: 'r', v: 1 }, { k: 'm', v: N }]; if (inside) L.unshift({ k: 'a', v: n }); else if (k.layers) L.push({ k: 'a', v: n });
-      const v = value(L, x); if (v > 0) return { layers: L, x, rhs: v, rx: 0, par: par(L, c) };
+      const L = [{ k: 'r', v: 1 }, { k: 'm', v: N }]; if (inside) L.unshift({ k: 'a', v: n }); if (outside) L.push({ k: 'a', v: n2 });
+      const v = value(L, x); if (v > 0 && v <= c.cap) return { layers: L, x, rhs: v, rx: 0, par: par(L, c) };
     }
     for (let tries = 0; tries < 2000; tries++) {
       const depth = c.d[0], L = [];
@@ -364,7 +404,7 @@
       for (let i = 0; i < depth && ok; i++) {
         const prev = L[i - 1];
         let kinds = c.kinds == 'a' ? ['a'] : c.kinds == 'md' ? ['m', 'd'] : c.kinds == 'flat' ? (i ? ['a'] : ['m', 'd'])
-          : !prev ? ['a', 'm', 'd'] : prev.k == 'a' ? ['m', 'd'] : c.level >= 6 && R() < .2 ? [prev.k == 'm' ? 'd' : 'm'] : ['a'];
+          : !prev ? ['a', 'm', 'd'] : prev.k == 'a' ? ['m', 'd'] : c.as >= 6 && R() < .2 ? [prev.k == 'm' ? 'd' : 'm'] : ['a'];
         let kind = pick(kinds); const fit = f => { for (let a = some(); a > 0; a--) { const ps = timesBy[a].filter(p => (!prev || prev.k == 'a' || gcd(prev.v, p) == 1) && f(p)); if (ps.length) return pick(ps); } };      // as many moves as wished, or the most there can be
         if (kind == 'd') {
           const p = fit(p => i ? v % p == 0 : Math.abs(x * p) <= Math.max(c.x[1] * 3, 36));
@@ -387,7 +427,7 @@
         }
         const n = sum() * (R() < .5 ? -1 : 1);
         v += n; L.push({ k: 'a', v: n });
-        if (v == 0 || v < 0 && !c.minus) ok = false;
+        if (v == 0 || v < 0 && !c.minus || c.below && x > 0 && v > 0) ok = false;
       }
       if (!ok || L.length != depth || Math.abs(v) > c.cap || v == 0 || v < 0 && !c.minus || nest(L) < Math.min(c.nest, depth - 1)) continue;
       const n = par(L, c); if (n > most || !L.some(l => cost(l, c) == k.acts)) continue;
@@ -429,11 +469,11 @@
   }
   const BANG = -1.5;      // a blast: the next bomb is easier by a rung at least
   // The later rounds do not go back to the plainest numbers: the lowest heat there is a rung or two
-  const least = level => level < 4 ? 0 : level > 7 && level < 11 ? 2 : 1;
+  const least = level => { const n = cfg(level).as; return n < 4 ? 0 : n > 7 && n < 11 ? 2 : 1; };
   const heatOf = (heat, f, level) => Math.max(least(level), Math.min(ladder(level).length + .99, (heat || 0) + f));
   // A new round is a new thought, so the numbers step back by a rung, and by two where several bombs come in. For one who
   // flies through they stay as they are
-  const warm = (heat, f, level) => heatOf(Math.min(heat || 0, ladder(level).length), f < .6 ? level > 10 ? -2 : -1 : 0, level);
+  const warm = (heat, f, level) => heatOf(Math.min(heat || 0, ladder(level).length), f < .6 ? cfg(level).as > 10 ? -2 : -1 : 0, level);
   // the way through the round: two bombs when everything flies, three or four as a rule, more when it is hard. One is
   // enough when all the knobs of the round are up and it goes as well as it can
   const gainOf = (f, heat, level) => f >= .9 && heat >= ladder(level).length ? 1 : Math.max(.06, .3 + .3 * f);
@@ -467,7 +507,7 @@
   // as in NOID itself, every tier rarer than the one below. The tier does not change the coins: it is for the
   // collection. The higher the level, the more the odds lean upwards.
   const ODDS = [50, 26, 12, 6, 3, 1.6, .8, .4, .2];
-  const luck = level => .4 + .06 * Math.min(10, level);
+  const luck = level => .4 + .06 * Math.min(10, cfg(level).as);
   function roll(lk, rnd) {
     const w = ODDS.map((v, k) => v * Math.pow(1 + .45 * lk, k));
     let r = (rnd || Math.random)() * w.reduce((a, b) => a + b), k = 0;
@@ -483,7 +523,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, detour, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, detour, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);

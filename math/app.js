@@ -19,6 +19,9 @@
   // in a row; caps: capsules opened, by tier; rd: the rounds, see step() in model.js (p of the round in play is in s)
   // rev: how many times it was written. Every write goes to two places, and what is read is the two together, see blend()
   const spare = id => KEY + '_spare_' + id;
+  // A tab of an older version does not know the rounds added since and deals a bomb of its own over the one there is. So a
+  // bomb of a newer round is kept in one more place, and taken from there when the one in the save is by such a tab
+  const table = id => KEY + '_table_' + id;
   function open(id) {
     const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0, rev: 0 }, blend(read(keyOf(id)), read(spare(id)))), had = Array.isArray(o.rd) ? o.rd : null;
     if (!Array.isArray(o.caps) || o.caps.length != 9) o.caps = Array(9).fill(0);
@@ -30,6 +33,7 @@
     if (!Array.isArray(o.last)) o.last = [];
     for (const k of ['g', 'gok', 'deep']) o[k] = +o[k] || 0;
     o.s = clamp(+o.s || 0, 0, M.MAXL + .99);
+    const t = read(table(id)); if (t && t.run && t.n == o.n && t.run.lv == Math.floor(o.s) && !(o.run && o.run.v > t.run.lv)) o.run = t.run;
     o.rd = M.LEVELS.map((_, k) => Object.assign({ p: 0, sum: 0, n: 0, best: !had && k < Math.floor(o.s) ? 1 : 0 }, had && had[k]));      // from before the map: what lies below is passed
     return o;
   }
@@ -72,7 +76,7 @@
     if (look()) setTimeout(catchUp, 0);
     else { save.rd[round()].p = save.s % 1; if (S.phase == 'play' && S.task) save.run = runOf(); }
     if (!listNow()) return;      // this player was deleted in another tab
-    save.rev++; save.name = nameOf(all.cur); write(spare(all.cur), save); write(keyOf(all.cur), save); seen = raw();
+    save.rev++; save.name = nameOf(all.cur); write(spare(all.cur), save); write(keyOf(all.cur), save); if (save.run && save.run.v && save.run.lv > 15) write(table(all.cur), { n: save.n, run: save.run }); seen = raw();
   };
   // a tab that comes back takes over whatever was played elsewhere meanwhile
   function catchUp(rest) {      // rest: the other tab is the one being played, this one waits
@@ -85,7 +89,7 @@
   }
   // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ v: M.LEVELS.length, lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
     const r = save.run;
@@ -217,7 +221,7 @@
   // twenty the frames fold into bars. What is taken away is hollow. A product is a pile: as many cards as it
   // says, one behind the other. All this is for the rounds where numbers are still learned: it fades out with large numbers and in the
   // high rounds, and it can be switched off on the pause screen.
-  const amounts = () => !save.plain && S.layers.length < 5 && (S.cfg.level < 7 || ['bunch', 'both', 'over'].includes(S.cfg.kinds));
+  const amounts = () => !save.plain && S.layers.length < 5 && (S.cfg.as < 7 || ['bunch', 'both', 'over'].includes(S.cfg.kinds));
   const DOT = .021;      // how large a dot is: letter heights for a unit of the drawing
   function dots(n, mini) {
     const a = Math.abs(n); if (mini || !a || a > 50 || !amounts()) return '';
@@ -525,11 +529,12 @@
   }
 
   // ---- one move ----
+  const times = h => { const v = Math.abs((S.layers.find(l => l.k == 'y') || { v: 1 }).v); return v == 1 ? h : `${v}·` + (S.sys.rx ? `(${h})` : h); };      // three red ones are three times all that a red one is
   function doOp(op, auto) {
     flush();
     if (S.phase != (auto ? 'demo' : 'play')) return;
     if (op.k != 'y' && S.sys && S.on != (op.on || 0)) focus(op.on);
-    const told = op.k == 'y' && M.ready(S.sys) && sysHtml(S.sys, S.sys.rhs, true).split('<span class="eqs">=</span>')[1], li = op.on ? 1 : 0, at = row(li), arm = armOf(op), seg = segEl(arm, op.v), col = colOf(op), r = M.apply(S, op, S.cfg);
+    const told = op.k == 'y' && M.ready(S.sys) && times(sysHtml(S.sys, S.sys.rhs, true).split('<span class="eqs">=</span>')[1]), li = op.on ? 1 : 0, at = row(li), arm = armOf(op), seg = segEl(arm, op.v), col = colOf(op), r = M.apply(S, op, S.cfg);
     for (const el of document.querySelectorAll('#dial .hint,#dial .new,#eq .ln.hint')) el.classList.remove('hint', 'new');
     if (!r.ok) {      // the move cannot be made: say where it breaks
       nope(seg); buzz(30); FX.kick(3); FX.sparks(seg ? mid(seg) : mid(dial), ['#ff4a36', '#ff9a7a'], 10, 200);
@@ -610,8 +615,8 @@
   // one more answer in the round; when it finishes the round the next one is set (the last one begins again)
   function progress(gain, stars, feel) {
     const r = round(), d = save.rd[r]; d.p = save.s % 1;
-    const done = M.step(d, gain, stars), to = done ? Math.min(M.MAXL, r + 1) : r;
-    save.heat = M.heatOf(save.heat, feel, r); if (to > r) save.heat = M.warm(save.heat, feel, to);
+    const done = M.step(d, gain, stars), to = done ? M.nextOf(r) : r;
+    save.heat = M.heatOf(save.heat, feel, r); if (to != r) save.heat = M.warm(save.heat, feel, to);
     save.s = to + Math.min(.99, save.rd[to].p);
     return done;
   }
@@ -902,7 +907,7 @@
   function after() {
     const done = S.passed, r = round(); S.passed = null;
     if (done != null) pause(true, 'map', { done });
-    else if (save.lost > 1 && r) { save.lost = 0; keep(); pause(true, 'map', { ease: r - 1 }); }
+    else if (save.lost > 1 && M.prevOf(r) != null) { save.lost = 0; keep(); pause(true, 'map', { ease: M.prevOf(r) }); }
   }
   function deal(first, kept) {      // kept: a bomb from before a reload, see resume()
     flush();
@@ -960,7 +965,7 @@
   const shelf = () => save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
   function hud() {
     $('#bagn').textContent = (save.coins - S.due).toLocaleString('ru');      // coins just won are not there yet: they are still to fly
-    $('#lvn').textContent = Math.floor(save.s) + 1;
+    $('#lvn').textContent = M.nameOf(round());
     $('#lvp').style.width = ((save.s % 1) * 100).toFixed(0) + '%';
     $('#snd').classList.toggle('off', !!all.mute);
   }
@@ -987,7 +992,7 @@
     requestAnimationFrame(frame);
   }
 
-  // The game stands still while one of its screens is over it: 'veil' (the pause), 'vault', 'map' (the rounds), 'saves'.
+  // The game stands still while one of its screens is over it: 'veil' (the pause), 'vault', 'map' (topics and rounds), 'saves'.
   function pause(on, what, how) {
     if (on && S.phase != 'play') return;
     if (on) pickKeys(false);
@@ -1000,24 +1005,35 @@
     w == 'vault' ? vaultShow(false) : vaultHide();
   }
 
-  // ---- the map of rounds ----
-  // Every round is a numbered sheet with an example of its own difficulty and the buttons that are new in it. None is
-  // locked: the examples are there to choose by. A round is a run of bombs of one kind; within it the clock and the
-  // size of the numbers follow the player, and when it is finished the next one is set.
+  // ---- the map ----
+  // Two floors. Upstairs the topics, each a sheet with an example of the round the player would meet there and a mark for
+  // every round of it. Inside a topic its rounds, from the simple to the hard: numbered sheets with an example of their own
+  // difficulty and the buttons that are new in them. Nothing is locked: the examples are there to choose by. A round
+  // is a run of bombs of one kind; within it the clock and the size of the numbers follow the player, and when it is
+  // finished the next one is set, or the first of the next topic.
   const stars3 = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('');
-  function mapShow({ done, ease }) {
-    const r = round(), ch = (k, v) => `<em class="${k}">${v}</em>`; save.rd[r].p = save.s % 1;
-    $('#mwho').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`;
-    $('#msum').textContent = save.rd.reduce((a, d) => a + d.best, 0) + '/' + 3 * save.rd.length;
-    $('#rounds').innerHTML = M.SHOW.map((t, k) => {
-      const c = M.cfg(k), b = k ? M.cfg(k - 1) : { segs: [], primes: [] }, d = save.rd[k];
-      const fresh = c.segs.filter(v => !b.segs.includes(v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => !b.primes.includes(v)).map(v => ch('m', '×' + v)), c.flip && !b.flip ? ch('n', '±') : [], c.recip && !b.recip ? ch('r', '1/a') : [], c.kinds == 'bunch' ? ch('x', bomb(true) + '+' + bomb(true)) : c.kinds == 'both' ? ch('x', bomb(true) + '=' + bomb(true)) : c.kinds == 'sys' ? ch('y', bomb(true, 1) + '= 5') : c.kinds == 'put' ? ch('y', bomb(true, 1) + '=' + bomb(true)) : []).join('');
-      return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${k + 1}" style="--h:${135 - 15 * k}"><span class="top"><b>${k + 1}</b><span class="fresh">${fresh}</span><span class="st">${stars3(d.best)}</span></span><span class="pv"><span class="pe">${allHtml(t, true)}</span></span><span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
-    }).join('');
-    mapFit(); $('#rounds').children[done == null ? ease == null ? r : ease : done].scrollIntoView({ block: 'nearest' });
+  const HUES = [212, 24, 262, 300, 150, 176, 352, 40], titleOf = t => RU ? M.TOPICS[t].ru : M.TOPICS[t].en;
+  const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = k => `<span class="pv"><span class="pe">${allHtml(M.SHOW[k], true)}</span></span>`;
+  function newIn(k) {      // the buttons and the signs that no earlier round had
+    const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = bomb(true), Y = bomb(true, 1);
+    return c.segs.filter(v => not(o => o.segs, v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => not(o => o.primes, v)).map(v => ch('m', '×' + v)), first(o => o.flip) ? ch('n', '±') : [], first(o => o.recip) ? ch('r', '1/a') : [],
+      c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2·(' + B + '+' + Y + ')') : c.many ? ch('y', '3·' + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
+  }
+  function mapShow({ done, ease, all: up, topic }) {
+    const r = round(), lit = done != null ? done : ease != null ? ease : r, t = up ? -1 : topic != null ? topic : M.topicOf(lit), box = $('#rounds'), T = M.TOPICS[t]; save.rd[r].p = save.s % 1;
+    const topicCard = (o, k, cur) => { const at = o.rounds.includes(r) ? r : o.rounds.find(k => !save.rd[k].best); return `<button class="rc tp${cur ? ' cur' : ''}" data-t="${k}" style="--h:${HUES[k]}"><span class="top"><b>${k + 1}</b><span class="nm">${titleOf(k)}</span></span>${sample(at == null ? o.rounds[o.rounds.length - 1] : at)}<span class="pips">${o.rounds.map(k => `<i class="s${save.rd[k].best}${k == r ? ' at' : ''}"></i>`).join('')}</span></button>`; };
+    $('#map').classList.toggle('in', !!T); box.className = 'scroll ' + (!T ? 'all' : T.rounds.length < 5 ? 'few' : '');
+    $('#mwho').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`; $('#mback b').textContent = T ? titleOf(t) : '';
+    $('#msum').textContent = got(T ? T.rounds : M.ORDER) + '/' + 3 * (T ? T.rounds : M.ORDER).length;
+    box.innerHTML = !T ? M.TOPICS.map((o, k) => topicCard(o, k, o.rounds.includes(r))).join('') : T.rounds.map((k, i) => {
+      const d = save.rd[k];
+      return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span><span class="st">${stars3(d.best)}</span></span>${sample(k)}<span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
+    }).join('') + (done != null && M.topicOf(r) != t ? topicCard(M.TOPICS[M.topicOf(r)], M.topicOf(r), true) : '');      // the last round of a topic: the next topic stands after it
+    box.style.setProperty('--n', Math.min(4, box.children.length)); mapFit();
+    const el = box.querySelector(T ? `[data-r="${lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0;
     if (done == null) return;
-    const el = $('#rounds').children[done], st = el.querySelector('.st'); el.classList.add('just'); SND.fan(3);
-    for (let i = 0; i < save.rd[done].best; i++) later(250 + i * 200, () => { SND.step(i * 2); if (S.screen == 'map') FX.sparks(mid(st.children[i]), ['#ffd23f', '#fff'], 26, 300); });
+    const st = el.querySelector('.st'); el.classList.add('just'); SND.fan(3);
+    for (let i = 0; i < save.rd[done].best; i++) later(250 + i * 200, () => { SND.step(i * 2); if (S.screen == 'map' && st.isConnected) FX.sparks(mid(st.children[i]), ['#ffd23f', '#fff'], 26, 300); });
   }
   function mapFit() {      // every example as large as its sheet lets it be; measured together, then set together
     const pv = [...document.querySelectorAll('#rounds .pv')], pe = pv.map(b => b.firstChild), size = pe.map(() => 30);
@@ -1031,7 +1047,8 @@
     keep(); save.heat = M.warm(save.heat, 0, k); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
     pause(false); S.phase = 'won'; deal();      // 'won': the old bomb is out of play while its sheet leaves
   }
-  $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) { wake(); SND.key(); goRound(+b.dataset.r); } });
+  $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (!b) return; wake(); SND.key(); b.dataset.t ? mapShow({ topic: +b.dataset.t }) : goRound(+b.dataset.r); });
+  $('#mback').addEventListener('click', () => { wake(); SND.key(); mapShow({ all: true }); });
   $('#lvl').addEventListener('click', () => pause(true, 'map'));
   $('#mwho').addEventListener('click', () => pause(true, 'saves'));
 
@@ -1045,13 +1062,13 @@
     $('#list').innerHTML = all.list.map(({ id, name }) => {
       const o = id == all.cur ? save : open(id), st = o.rd.reduce((a, d) => a + d.best, 0);
       if (id === asked) return `<div class="sv ask" data-id="${id}"><button class="kill" data-do="kill" aria-label="delete">${BIN}<b>${esc(name)}</b></button><button class="ic" data-do="no" aria-label="keep"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${Math.floor(o.s) + 1}<i class="s">★</i>${st}<i class="coin"></i>${o.coins.toLocaleString('ru')}${o.n ? `<em>⌀ ${one(avg(o))}</em>` : ''}</small></span></button>`
+      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${M.nameOf(Math.floor(o.s))}<i class="s">★</i>${st}<i class="coin"></i>${o.coins.toLocaleString('ru')}${o.n ? `<em>⌀ ${one(avg(o))}</em>` : ''}</small></span></button>`
         + `<button class="ic" data-do="pen" aria-label="rename"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/></svg></button>` + (all.list.length > 1 ? `<button class="ic" data-do="ask" aria-label="delete">${BIN}</button>` : '') + '</div>';
     }).join('');
     $('#more').style.display = all.list.length < MANY ? '' : 'none';
   }
   const BIN = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>', GRID = '<svg class="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
-  const wipe = id => { try { localStorage.removeItem(keyOf(id)); localStorage.removeItem(spare(id)); } catch (e) { } };
+  const wipe = id => { try { localStorage.removeItem(keyOf(id)); localStorage.removeItem(spare(id)); localStorage.removeItem(table(id)); } catch (e) { } };
   // another player sits down: everything on the table is theirs from here
   function useSave(id) {
     keepRun(); listNow(); all.cur = id; keepAll();
@@ -1061,7 +1078,7 @@
   $('#list').addEventListener('click', e => {
     const b = e.target.closest('[data-do]'); if (!b) return;
     const id = +b.closest('.sv').dataset.id, d = b.dataset.do; wake(); SND.key(); asked = null;
-    if (d == 'go') { if (id == all.cur && S.moves) return pause(false); if (id != all.cur) useSave(id); return pause(true, 'map'); }
+    if (d == 'go') { if (id == all.cur && S.moves) return pause(false); if (id != all.cur) useSave(id); return pause(true, 'map', { all: true }); }
     if (d == 'pen') return nameShow(id);
     if (d == 'ask') asked = id;
     if (d == 'kill') {
@@ -1094,7 +1111,7 @@
     if (!name) { const f = $('#namer'); f.classList.remove('no'); void f.offsetWidth; f.classList.add('no'); return SND.no(); }
     nameShow(null); SND.merge();
     listNow();
-    if (id < 0) { const a = { id: nextId(), name }; wipe(a.id); all.list.push(a); keepAll(); useSave(a.id); keep(); return pause(true, 'map'); }
+    if (id < 0) { const a = { id: nextId(), name }; wipe(a.id); all.list.push(a); keepAll(); useSave(a.id); keep(); return pause(true, 'map', { all: true }); }
     const who = all.list.find(a => a.id == id); if (who) who.name = name; keepAll(); savesShow();
   });
   $('#nbye').addEventListener('click', () => nameShow(null));
@@ -1178,6 +1195,6 @@
   if (!kept) deal(true);
   requestAnimationFrame(frame);
   if (kept && back != null) pause(true, back == 'map' || back == 'saves' ? back : 'veil');
-  else if (all.list.length > 1) pause(true, 'saves'); else if (save.n) pause(true, 'map');
+  else if (all.list.length > 1) pause(true, 'saves'); else if (save.n) pause(true, 'map', { all: true });
   if (calm()) offer();
 })();

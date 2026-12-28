@@ -138,7 +138,8 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
 - The bomb's clock shows minutes and seconds and ticks. The fuse is generous and fitted to the player: about three
   times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
-- Eleven numbered rounds, from `x + 2 = 5` to six layers. The map (the badge with the round's number in the top bar)
+- Eight topics (`TOPICS`), each a ladder of numbered rounds: sums, products, brackets, below zero, many bombs, fractions, systems,
+  long ones. `7.2` is the second round of the seventh topic. The map has two floors, topics and the rounds of one; the badge in the top bar
   shows each as a sheet with an example of its own difficulty, the joystick numbers that are new in it, its stars and
   how far through it the player is. None is locked. Within a round the game follows the player: it starts with small
   numbers and they grow while the answers keep coming at the player's usual pace and by the short way. A blast brings
@@ -156,7 +157,7 @@ new number flies into place. When the bomb stands alone, the number on the right
 - A page that finds itself zoomed in Safari gets out by itself.
 - Day, night and automatic (the default: with the phone, live), chosen on the pause screen for the whole device. Every
   colour that differs is a CSS variable at the top of the styles; the wood is painted for each.
-- Rounds 12 and 13: the same bomb several times (`2·x + x + 3 = 15`), then on both sides (`5·x + 3 = 2·x + 24`). Bombs are
+- Topic 5: the same bomb several times (`2·x + x + 3 = 15`), then on both sides (`5·x + 3 = 2·x + 24`). Bombs are
   tapped where they stand: a bunch becomes one product, bombs at the right are taken from both sides (`b` on the
   keyboard). In `model.js` a bunch is the innermost layer `b`, the bombs at the right are `rx`, the move is `x`.
 - The guess: a yellow note on the sheet says what the code is before the bomb is open. Its keys (ten digits, an eraser,
@@ -176,9 +177,9 @@ new number flies into place. When the bomb stands alone, the number on the right
   knob each, and moves after every bomb by how that bomb went (`ladder`, `knobs`, `feel`, `heatOf` in `model.js`).
 - Under a number stands its quantity in dots, tens in frames (`dots`), a multiplier is a pile of cards (`pile`), and a move
   shows what it does to the dots at the right (`lay`). Rounds 1 to 7, 12 and 13, numbers up to 50; a switch on the pause screen.
-- Round 16 divides by the bomb (`12 ÷ 💣 = 3`, layer `r`). From round 10 the middle of the dial is two buttons, ± and 1/a, which
+- Topic 6 divides by the bomb (`12 ÷ 💣 = 3`, layer `r`). From round 10 the middle of the dial is two buttons, ± and 1/a, which
   turns both sides over: `💣 ÷ 12 = 1/3`. A fraction at the right is multiplied back to a whole number; sums wait for that.
-- Rounds 14 and 15 are systems of two equations with two bombs, `S.sys` being the second one (`🟥 + 3 = 8`, `2·💣 + 🟥 = 11`).
+- Topic 7 is systems of two equations with two bombs, `S.sys` being the second one (`🟥 + 3 = 8`, `2·💣 + 🟥 = 11`).
   The dial works on the lit line, a tap on the other line lights it. When a line says what the red bomb is, a tap puts
   that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black bomb.
 - The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
