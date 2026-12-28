@@ -120,25 +120,25 @@ Every kind of maths task in the game, solved shot by shot (the cross of buttons 
   <br><sub><b>Rescue puzzles.</b> Lose the last life and the world freezes on a picture puzzle, 42 kinds on fifteen levels; the right answer gives two lives back.</sub>
 </p>
 
-## NOID Math: the bomb in an expression
+## NOID Math: the lock in an expression
 
 A second, separate game lives in [`math/`](math/) and is served at [k06a.github.io/noid/math/](https://k06a.github.io/noid/math/).
-A bomb with a timer lies on a sheet of squared paper on a wooden table. It stands where x stands in an equation such as
+A lock with a timer lies on a sheet of squared paper on a wooden table. It stands where x stands in an equation such as
 `2·(x + 3) = 10`, wrapped in the layers of the expression. Every move is one operation done to both sides: it flies to the
 left side, where it takes a layer off, changes it or adds one more, and to the right side, where the sum is shown and the
-new number flies into place. When the bomb stands alone, the number on the right is its code.
+new number flies into place. When the lock stands alone, the number on the right is its code.
 
 - The joystick has at most three rings; the outer ones are cut again (`RINGS` in `app.js`), so every number takes a
   fingertip. The joystick is a dial: sums up and down in powers of two (1, 2, 4, 8, 16), products right and left in primes
   (2, 3, 5, 7, 11, 13). Tap a number, or drag from the hub and let go. It grows with the level.
-  From level 7 tasks may subtract the bomb (`5 − x = 2`), and the hub becomes `±`: both sides times −1 (`n` on the
+  From level 7 tasks may subtract the lock (`5 − x = 2`), and the hub becomes `±`: both sides times −1 (`n` on the
   keyboard).
 - Keyboard: `+ − × ÷` (or the arrows) half-select an arm, digits pick the number. `1` may be 1 or the start of 16:
   the pause between the keys decides, and it is tuned to the hands at the keys.
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
-- The bomb's clock shows minutes and seconds and ticks. The fuse is generous and fitted to the player: about three
+- The lock's clock shows minutes and seconds and ticks. The time is generous and fitted to the player: about three
   times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
-- Nine topics (`TOPICS`), each a ladder of numbered rounds, the first one free and the others bought with coins (`price`, `save.own`): sums, products, brackets, below zero, many bombs, fractions, systems, odd dials,
+- Nine topics (`TOPICS`), each a ladder of numbered rounds, the first one free and the others bought with coins (`price`, `save.own`): sums, products, brackets, below zero, many locks, fractions, systems, odd dials,
   long ones. `7.2` is the second round of the seventh topic. The map has two floors, topics and the rounds of one; the badge in the top bar
   shows each as a sheet with an example of its own difficulty, the joystick numbers that are new in it, its stars and
   how far through it the player is. Within a round the game follows the player: it starts with small
@@ -148,19 +148,19 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Up to six saves with names of their own (the name on the map or on the pause screen). A save is a whole player:
   rounds and stars, pace, coins, capsules, the way division is written. With more than one the game asks who plays.
   Kept in the browser: the first under `noid_math`, others under `noid_math_<id>`, the list under `noid_math_saves`.
-- A reload loses nothing: the bomb on the table is written down with every move and every second (the task and the
+- A reload loses nothing: the lock on the table is written down with every move and every second (the task and the
   moves; the rest is worked out again) and comes back under the pause.
 - Updates: the page shows its version in the corner and asks the server for `math/notes.json` every minute. A newer
   version is announced by a card with its number, what has changed since the version at hand and an **Update** button;
-  it waits for the end of the bomb in play. With every change raise `<meta name="version">` and add an entry on top of
+  it waits for the end of the lock in play. With every change raise `<meta name="version">` and add an entry on top of
   `notes.json` (Russian and English); the test checks that they agree.
 - A page that finds itself zoomed in Safari gets out by itself.
 - Day, night and automatic (the default: with the phone, live), chosen on the pause screen for the whole device. Every
   colour that differs is a CSS variable at the top of the styles; the wood is painted for each.
-- Topic 5: the same bomb several times (`2·x + x + 3 = 15`), then on both sides (`5·x + 3 = 2·x + 24`). Bombs are
-  tapped where they stand: a bunch becomes one product, bombs at the right are taken from both sides (`b` on the
-  keyboard). In `model.js` a bunch is the innermost layer `b`, the bombs at the right are `rx`, the move is `x`.
-- The guess: a yellow note on the sheet says what the code is before the bomb is open. Its keys (ten digits, an eraser,
+- Topic 5: the same lock several times (`2·x + x + 3 = 15`), then on both sides (`5·x + 3 = 2·x + 24`). Locks are
+  tapped where they stand: a bunch becomes one product, locks at the right are taken from both sides (`b` on the
+  keyboard). In `model.js` a bunch is the innermost layer `b`, the locks at the right are `rx`, the move is `x`.
+- The guess: a yellow note on the sheet says what the code is before the lock is open. Its keys (ten digits, an eraser,
   a tick, a minus once numbers go below zero) are always in sight between the sheet and the dial. The tick writes the
   guess down, and so does the next move. At a real keyboard digits are moves, so `=` turns them to the note until
   Enter. The moves still have to be made, and then the note is checked.
@@ -174,21 +174,21 @@ new number flies into place. When the bomb stands alone, the number on the right
   a hand with a huge sword cuts it in two (`sword()`); exactly the coins that are gone fly off.
 - Every number may take several moves (`13` is 8 + 4 + 1, `12` is 2·2·3), up to `acts` of the round. How many, how large the
   numbers are and how many layers there are is set by the player's heat (`save.heat`): it climbs a ladder of rungs, one
-  knob each, and moves after every bomb by how that bomb went (`ladder`, `knobs`, `feel`, `heatOf` in `model.js`).
+  knob each, and moves after every lock by how that lock went (`ladder`, `knobs`, `feel`, `heatOf` in `model.js`).
 - Under a number stands its quantity in dots, tens in frames (`dots`), a multiplier is a pile of cards (`pile`), and a move
   shows what it does to the dots at the right (`lay`). Rounds 1 to 7, 12 and 13, numbers up to 50; a switch on the pause screen.
-- Topic 6 divides by the bomb (`12 ÷ 💣 = 3`, layer `r`). From round 10 the middle of the dial is two buttons, ± and 1/a, which
-  turns both sides over: `💣 ÷ 12 = 1/3`. A fraction at the right is multiplied back to a whole number; sums wait for that.
-- Topic 7 is systems of two equations with two bombs, `S.sys` being the second one (`🟥 + 3 = 8`, `2·💣 + 🟥 = 11`).
-  The dial works on the lit line, a tap on the other line lights it. When a line says what the red bomb is, a tap puts
-  that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black bomb.
-- In rounds 7.5 to 7.8 both equations are open (`S.sys.pair`, `math/model.js`, "a free system"): a tap on a bomb of the lit line
-  takes it over to the other side, a line that says what a bomb is can be put into the other one and stays where it is, and in
+- Topic 6 divides by the lock (`12 ÷ 🔒 = 3`, layer `r`). From round 10 the middle of the dial is two buttons, ± and 1/a, which
+  turns both sides over: `🔒 ÷ 12 = 1/3`. A fraction at the right is multiplied back to a whole number; sums wait for that.
+- Topic 7 is systems of two equations with two locks, `S.sys` being the second one (`🔴 + 3 = 8`, `2·🔒 + 🔴 = 11`).
+  The dial works on the lit line, a tap on the other line lights it. When a line says what the red lock is, a tap puts
+  that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black lock.
+- In rounds 7.5 to 7.8 both equations are open (`S.sys.pair`, `math/model.js`, "a free system"): a tap on a lock of the lit line
+  takes it over to the other side, a line that says what a lock is can be put into the other one and stays where it is, and in
   7.7 and 7.8 the green + and − add the other line to the lit one or take it away. A move after which the dial could not finish
   is dimmed, so there is no dead end; the price is counted from the shortest of all the ways (`ways`).
 - The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
   in stacks, a prize is thrown in by the handful and lies before them until the next visit; all coins are of one size.
-  Above them each player's statistics: coins for a bomb, the last twenty prizes, right guesses, layers still on.
+  Above them each player's statistics: coins for a lock, the last twenty prizes, right guesses, layers still on.
 - The light show (`fx.js`): a WebGL layer over the page with sparks, shards, smoke, rays and shock waves that bend a
   live copy of the page. It runs only while something is alive, gives way on a slow phone and stays quiet when the
   system asks for reduced motion.
