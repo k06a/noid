@@ -127,7 +127,7 @@
     { id: 'times', ru: 'Умножить, разделить', en: 'Times and divide',  rounds: [2, 35, 36, 17, 37, 18, 38, 39] },
     { id: 'nest',  ru: 'Скобки',              en: 'Brackets',          rounds: [3, 40, 4, 41, 5, 42, 43, 44] },
     { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 45, 46, 47, 48, 6, 8, 49, 50] },
-    { id: 'many',  ru: 'Много бомб',          en: 'Many locks',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
+    { id: 'many',  ru: 'Много замков',         en: 'Many locks',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
     { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23, 55, 56, 57] },
     { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 28, 29] },
     { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 58, 9, 59, 10, 60] },
