@@ -34,6 +34,8 @@
   'use strict';
 
   const PRIMES = [2, 3, 5, 7, 11, 13];
+  // the locks of a free system, and where their numbers stand in a line of it: at the left, at the right
+  const LS = { x: 'a', y: 'b', z: 'c' }, RS = { x: 'ra', y: 'rb', z: 'rc' }, VARS = ['x', 'y', 'z'], NUMS = ['a', 'b', 'c', 'n', 'ra', 'rb', 'rc', 'r'];
 
   // What a level is made of. d: how many layers. kinds: 'a' sums only, 'md' products only, 'flat' a product then a
   // sum (no brackets yet), 'any' free order. segs and primes are the joystick: sums go by powers of two, products by
@@ -120,6 +122,16 @@
     { d: [1, 1], kinds: 'a', segs: [4, 7], primes: [], x: [1, 20], acts: 4, nest: 0, cap: 60, as: 4, rich: 2 },    // 1 is 4 + 4 − 7
     { d: [2, 2], kinds: 'any', segs: [1, 3, 9], primes: [2, 3], x: [1, 12], acts: 3, nest: 1, cap: 150, as: 5, rich: 2 },    // 2·(x + 5) = 24 with 1, 3, 9
     { d: [3, 3], kinds: 'any', segs: [3, 5], primes: [2, 3], x: [1, 12], acts: 3, nest: 1, cap: 200, as: 6, rich: 2 },    // 2·(x + 2) − 7 = 9 with 3 and 5
+    // systems again. box: so many lines have something round their locks, deep: so many layers of it
+    { d: [3, 3], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 1, 2, 3], lone: true, box: 1, round: 1, as: 14, rich: 1 },    // 2·(x + y) = 16, x − y = 2
+    { d: [3, 3], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 90, neg: true, flip: true, co: [1, 1, 2, 3], lone: true, box: 2, round: 2, as: 14, rich: 2 },    // 3·(x + y) − 4 = 26, (x − y) / 2 + 5 = 6
+    // three equations with three locks. shape: which locks stand where
+    { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 2, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2, 3], shape: 'steps', as: 14, rich: -1 },    // 2·z = 8, y + z = 9, x + y + z = 15
+    { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2, 3], shape: 'full', as: 14, rich: 1 },    // x + y + z = 14, x + y = 9, y − z = 1
+    { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2, 3], shape: 'ring', as: 14, rich: 1 },    // x + y = 7, y + z = 9, x + z = 8
+    { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 1, 2], shape: 'all', sum: 1, as: 14, rich: 2 },    // x + y + z = 14, x − y + z = 4, 2·x + y − z = 7
+    { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 90, neg: true, flip: true, co: [1, 1, 2, 3], shape: 'full', box: 2, round: 2, as: 14, rich: 2 },    // 2·(x + y + z) = 28, 3·(x + y) − 7 = 20, y − z = 1
+    { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 99, neg: true, flip: true, co: [1, 2, 3], shape: 'all', sum: 1, box: 1, round: 1, as: 14, rich: 2 },    // x + y + z = 16, 2·(x + y + 3·z) = 60, 3·x + 2·y + z = 28
   ];
   // The map has two floors: topics, and the rounds of each from the simple to the hard.
   const TOPICS = [
@@ -129,9 +141,10 @@
     { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 45, 46, 47, 48, 6, 8, 49, 50] },
     { id: 'many',  ru: 'Много замков',         en: 'Many locks',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
     { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23, 55, 56, 57] },
-    { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 28, 29] },
+    { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 70, 28, 71, 29] },
     { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 58, 9, 59, 10, 60] },
     { id: 'odd',   ru: 'Хитрый пульт',        en: 'Odd dials',         rounds: [61, 63, 62, 64, 65, 66, 67, 68, 69] },
+    { id: 'trio',  ru: 'Три уравнения',       en: 'Three equations',   rounds: [72, 73, 74, 75, 76, 77] },
   ];
   const ORDER = TOPICS.flatMap(t => t.rounds);
   const topicOf = level => TOPICS.findIndex(t => t.rounds.includes(level));
@@ -210,8 +223,18 @@
     [[['a', 10]], 5],
     [[['a', 5], ['m', 2]], 7],
     [[['a', 2], ['m', 2], ['a', -7]], 6],
-  ].map(([L, x, rx, y]) => Array.isArray(L[0]) && typeof L[0][0] == 'number' ? twin(x, rx, L.map(([a, b, n]) => lineOf(a, b, n || 0, x, rx))) : task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
+    lines([5, 3], [1, 1, 0, ['m', 2]], [1, -1]),
+    lines([6, 4], [1, 1, 0, ['m', 3], ['a', -4]], [1, -1, 0, ['d', 2]]),
+    lines([6, 5, 4], [0, 0, 2], [0, 1, 1], [1, 1, 1]),
+    lines([5, 4, 3], [1, 1, 1], [1, 1], [0, 1, -1]),
+    lines([3, 4, 5], [1, 1], [0, 1, 1], [1, 0, 1]),
+    lines([4, 5, 6], [1, 1, 1], [1, -1, 1], [2, 1, -1]),
+    lines([6, 5, 3], [1, 1, 1, ['m', 2]], [1, 1, 0, ['m', 3], ['a', -7]], [0, 1, -1]),
+    lines([3, 6, 7], [1, 1, 1], [1, 1, 3, ['m', 2]], [3, 2, 1]),
+  ].map(q => q.layers ? q : (([L, x, rx, y]) => Array.isArray(L[0]) && typeof L[0][0] == 'number' ? twin(x, rx, L.map(([a, b, n]) => lineOf(a, b, n || 0, x, rx))) : task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }))(q));
   const MAXL = LEVELS.length - 1;
+  // the picture of a free system: the numbers of its locks, then its lines, each the numbers with the locks and the layers round them
+  function lines([x, y, z], ...lines) { return twin(x, y, lines.map(([a, b, c, ...w]) => lineAt({ a, b, c: c || 0, w: layersOf(w) }, { x, y, z })), z); }
   function layersOf(L) { return L.map(([k, v]) => ({ k, v })); }
   // a task from its layers and the codes of its locks: the right sides are worked out. two: { layers, y, rx }
   function task(layers, x, rx, two) {
@@ -221,7 +244,9 @@
   }
   // a line of a free system that is true for x and y, and a task of two of them
   function lineOf(a, b, n, x, y, ra, rb) { ra = ra || 0; rb = rb || 0; return { a, b, n, ra, rb, r: a * x + b * y + n - ra * x - rb * y }; }
-  function twin(x, y, pair) { return { layers: [], x, y, rx: 0, rhs: 0, sys: { pair } }; }
+  // the same with everything a line can have: l is { a, b, c, w }, at the numbers of its locks, and the right side is worked out
+  function lineAt(l, at) { const o = whole(l); o.r = value(o.w, VARS.reduce((s, z) => s + o[LS[z]] * (at[z] || 0), o.n)); return o; }
+  function twin(x, y, pair, z) { return Object.assign({ layers: [], x, y, rx: 0, rhs: 0, sys: { pair } }, z == null ? {} : { z }); }
   const KMAX = 99;      // no layer carries a number larger than this
 
   function cfg(level) {
@@ -261,10 +286,10 @@
   }
 
   // ---- reading an expression ----
-  const clone = L => L.map(l => ({ k: l.k, v: l.k == 'b' ? l.v.slice() : l.v }));
+  function clone(L) { return L.map(l => ({ k: l.k, v: l.k == 'b' ? l.v.slice() : l.v })); }
   function total(a) { return a.reduce((s, v) => s + v, 0); }
   const sumlike = l => l.k == 'a' || l.k == 'b' || l.k == 'y';
-  const copySys = s => s && (s.pair ? { pair: s.pair.map(l => Object.assign({}, l)) } : { layers: clone(s.layers), rhs: s.rhs, rx: s.rx });
+  const copySys = s => s && (s.pair ? { pair: s.pair.map(whole) } : { layers: clone(s.layers), rhs: s.rhs, rx: s.rx });
   const ready = s => !!s && !s.pair && !s.layers.length;      // the second equation says what y is
   // how deep the lock is: what the stake counts. A bunch is two layers, for it is joined first and divided then
   // again. In a system the layers of the second equation count too, putting y in its place is one more, and then
@@ -303,11 +328,13 @@
   const right = (rhs, rx) => !rx ? num(rhs) : rx < 0 && rhs > 0 ? rhs + ' − ' + right(0, -rx) : (rx == 1 ? 'x' : rx == -1 ? '−x' : rx + '·x') + (!rhs ? '' : rhs < 0 ? ' − ' : ' + ') + (rhs ? Math.abs(rhs) : '');
   // a whole task or state: with a system, "y + 3 = 8, 2·x + y = 11"
   const lineText = l => {
-    const one = (a, b, n) => [[a, 'x'], [b, 'y'], [n, '']].filter(t => t[0]).map(([v, z], i) => (v < 0 ? i ? ' − ' : '−' : i ? ' + ' : '') + (z ? (Math.abs(v) == 1 ? '' : Math.abs(v) + '·') + z : Math.abs(v))).join('') || '0';
-    return one(l.a, l.b, l.n) + ' = ' + one(l.ra, l.rb, l.r);
+    const one = (a, b, c, n) => [[a, 'x'], [b, 'y'], [c, 'z'], [n, '']].filter(t => t[0]).map(([v, z], i) => (v < 0 ? i ? ' − ' : '−' : i ? ' + ' : '') + (z ? (Math.abs(v) == 1 ? '' : Math.abs(v) + '·') + z : Math.abs(v))).join('') || '0';
+    let left = one(l.a, l.b, l.c, l.n), sum = / /.test(left);
+    for (const q of l.w || []) { if (q.k == 'a') { left += (q.v < 0 ? ' − ' : ' + ') + Math.abs(q.v); sum = true; } else { if (sum) left = '(' + left + ')'; left = q.k == 'n' ? '−' + left : q.k == 'm' ? q.v + '·' + left : left + ' / ' + q.v; sum = false; } }
+    return left + ' = ' + one(l.ra, l.rb, l.rc, l.r);
   };
   const say = t => t.sys && t.sys.pair ? t.sys.pair.map(lineText).join(', ') : (t.sys ? text(t.sys.layers).replace('x', 'y') + ' = ' + right(t.sys.rhs, t.sys.rx) + ', ' : '') + text(t.layers) + ' = ' + right(t.rhs, t.rx);
-  const opText = o => o.k == 's' ? (o.v < 0 ? '−' : '+') + (o.on ? '↑' : '↓') : o.k == 'x' && o.z ? '→' + o.z : o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'r' ? '1/a' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
+  const opText = o => o.k == 's' ? (o.v < 0 ? '−' : '+') + (o.from != null ? o.from + 1 : o.on ? '↑' : '↓') : o.k == 'x' && o.z ? '→' + o.z : o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'r' ? '1/a' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
 
   // neighbours of one family fold into one layer
   function tidy(L) {
@@ -328,7 +355,7 @@
   // 'neg', 'deep'; or { ok: true, layers, rhs, rx, sys, was, fx } where fx is 'cancel', 'merge', 'share', 'flip' or 'wrap'.
   function apply(st, op, c) {
     const sys = st.sys; if (sys && sys.pair) {
-      const r = pairMove(sys.pair, op, c); return r.ok && r.sys && !plans(r.sys.pair, c) ? { ok: false, why: 'big' } : r;      // a move after which the dial could not finish (11·x = 55 with no ÷11) is not made
+      const r = pairMove(sys.pair, op, c); return r.ok && r.sys && !can(r.sys.pair, c) ? { ok: false, why: 'big' } : r;      // a move after which the dial could not finish (11·x = 55 with no ÷11) is not made
     }
     if (op.k == 'y') return ready(sys) ? { ok: true, layers: put(st.layers, sys), rhs: st.rhs, rx: st.rx || 0, sys: null, was: st.rhs, fx: 'put' } : { ok: false, why: 'deep' };
     if (op.on) {      // what is told by x may be short of a number: y = x − 2
@@ -424,74 +451,114 @@
     L.push({ k: same, v: p }); return 'wrap';
   }
 
-  // ---- a free system ----
-  const LS = { x: 'a', y: 'b' }, RS = { x: 'ra', y: 'rb' }, OTHER = { x: 'y', y: 'x' };
+  // ---- a free system: two or three lines ----
+  // a line with all its numbers written out (one from an old save knows nothing of z), its own to be changed
+  function whole(l) { const o = { w: l.w ? clone(l.w) : [] }; for (const k of NUMS) o[k] = l[k] || 0; return o; }
+  const lefts = l => VARS.filter(z => l[LS[z]]), rights = l => VARS.filter(z => l[RS[z]]), inLine = l => VARS.filter(z => l[LS[z]] || l[RS[z]]);
   // which lock a line says: x = 10 − y, y = 4
-  function tells(l) { for (const z of 'xy') if (l[LS[z]] == 1 && !l[LS[OTHER[z]]] && !l.n && !l[RS[z]]) return z; return null; }
-  // and whether that can go into the other line now
-  function goes(pair, i) { const z = tells(pair[i]), o = pair[1 - i]; return z && (o[LS[z]] || o[RS[z]]) ? z : null; }
+  function tells(l) { const z = lefts(l); return z.length == 1 && l[LS[z[0]]] == 1 && !l.n && !l[RS[z[0]]] && !(l.w && l.w.length) ? z[0] : null; }
+  // and whether that can go into another line now
+  function goes(P, i) { const z = tells(P[i]); return z && P.some((o, j) => j != i && (o[LS[z]] || o[RS[z]])) ? z : null; }
+  // the layers round the locks that say nothing any more: a sum right over them is their own number, a factor over a single lock is its own
+  function settle(l) {
+    while (l.w.length) {
+      const f = l.w[0], one = !l.n && lefts(l).length == 1, all = fn => { for (const k of ['a', 'b', 'c', 'n']) l[k] = fn(l[k]) + 0; };
+      if (f.k == 'a') l.n += f.v; else if (f.k == 'n') all(v => 0 - v); else if (one && f.k == 'm') all(v => v * f.v); else if (one && f.k == 'd' && ['a', 'b', 'c'].every(k => l[k] % f.v == 0)) all(v => v / f.v); else break;
+      l.w.shift();
+    }
+  }
+  // one move. The lines it changes are in to, the first of them is line
   function pairMove(pair, op, c) {
-    const P = pair.map(l => Object.assign({}, l)), i = op.on ? 1 : 0, l = P[i], o = P[1 - i], was = l.r, all = f => { for (const k of ['a', 'b', 'n', 'ra', 'rb', 'r']) l[k] = f(l[k], k) + 0; }; let fx = 'merge', at = i;
-    if (op.k == 'a') { fx = !l.n ? 'wrap' : l.n + op.v ? 'merge' : 'cancel'; l.n += op.v; l.r += op.v; }
+    const P = pair.map(whole), i = +op.on || 0, l = P[i], was = l.r, wrapped = l.w.length > 0, no = why => ({ ok: false, why }), all = f => { for (const k of NUMS) l[k] = f(l[k], k) + 0; }; let fx = 'merge', to = [i];
+    if (wrapped && 'amdn'.includes(op.k)) {      // something stands round the locks: the move meets that, as in any expression
+      if (op.k == 'd' && l.r % op.v) return no('frac');
+      l.r = (op.k == 'a' ? l.r + op.v : op.k == 'm' ? l.r * op.v : op.k == 'd' ? l.r / op.v : -l.r) + 0; fx = act(l.w, op); settle(l); if (l.w.length > 3) return no('deep');
+    }
+    else if (op.k == 'a') { fx = !l.n ? 'wrap' : l.n + op.v ? 'merge' : 'cancel'; l.n += op.v; l.r += op.v; }
     else if (op.k == 'm') all(v => v * op.v);
     else if (op.k == 'n') { fx = 'flip'; all(v => 0 - v); }
-    else if (op.k == 'd') { if (['a', 'b', 'n', 'ra', 'rb', 'r'].some(k => l[k] % op.v)) return { ok: false, why: 'frac' }; fx = 'cancel'; all(v => v / op.v); }
+    else if (op.k == 'd') { if (NUMS.some(k => l[k] % op.v)) return no('frac'); fx = 'cancel'; all(v => v / op.v); }
     else if (op.k == 'x') {      // away from here and from there
-      const v = l[op.side == 'r' ? RS[op.z] : LS[op.z]]; if (!v || op.side != 'r' && !l[LS[OTHER[op.z]]]) return { ok: false, why: 'deep' };      // the last locks stay at the left
+      const v = l[op.side == 'r' ? RS[op.z] : LS[op.z]]; if (!v || wrapped || op.side != 'r' && lefts(l).length < 2) return no('deep');      // the last locks stay at the left
       l[LS[op.z]] -= v; l[RS[op.z]] -= v; fx = 'takeaway';
     }
-    else if (op.k == 's') { if (!c.sum) return { ok: false, why: 'deep' }; all((v, k) => v + op.v * o[k]); fx = 'fuse'; }
-    else if (op.k == 'y') {      // what line i says goes into the other one
-      const z = goes(P, i), w = OTHER[z]; if (!z) return { ok: false, why: 'deep' };
-      for (const S of [[LS, 'n'], [RS, 'r']]) { const k = o[S[0][z]]; o[S[0][z]] = 0; o[S[0][w]] += k * l[RS[w]]; o[S[1]] += k * l.r; }
-      if (!o.a && !o.b && !o.n) Object.assign(o, { a: o.ra, b: o.rb, n: 0, ra: 0, rb: 0, r: 0 }); fx = 'put'; at = 1 - i;
+    else if (op.k == 's') {      // another line is added to this one, or taken away
+      const o = P[fromOf(op, P)]; if (!c.sum || !o || o == l || wrapped || o.w.length) return no('deep'); all((v, k) => v + op.v * o[k]); fx = 'fuse';
     }
-    else return { ok: false, why: 'deep' };
-    const t = P[at]; if (!t.a && !t.b) Object.assign(t, { a: t.ra, b: t.rb, n: t.r, ra: 0, rb: 0, r: t.n });      // no locks at the left: the sides change places
-    // a lock found and a number beside it are only written the usual way round
-    if ([t.a, t.b, t.ra, t.rb].some(v => Math.abs(v) > KMAX) || Math.abs(t.n) > c.lim || Math.abs(t.r) > c.lim) return { ok: false, why: 'big' };
-    const open = P.find(l => tells(l) == 'x' && !l.rb);
-    return open ? { ok: true, layers: [], rhs: open.r, rx: 0, sys: null, was, fx, line: at } : { ok: true, layers: [], rhs: 0, rx: 0, sys: { pair: P }, was, fx, line: at };
-  }
-  // A way through a free system: every way to begin is tried (which line, which lock, by putting one
-  // into the other or by adding the lines) and carried on in the plain manner. Each is a list of moves that do work
-  const planMemo = new Map(), wayMemo = new Map(), keyOf = (pair, c) => pair.map(l => [l.a, l.b, l.n, l.ra, l.rb, l.r].join()).join('|') + '|' + c.segs.length + ',' + c.primes.length + ',' + (c.sum ? 1 : 0), keep = (memo, key, w) => { if (memo.size > 20000) memo.clear(); memo.set(key, w); return w; };
-  function plans(pair, c) {
-    const key = keyOf(pair, c); if (planMemo.has(key)) return planMemo.get(key);
-    const good = v => { const f = factors(Math.abs(v)); return f && f.every(p => c.primes.includes(p)) ? f : null; }; let best = null;
-    function go(plan) {      // plan(st): does its moves on st; a move that is refused ends it
-      const st = { P: pair, out: [], open: false }, say = { do(op) { if (st.open) return true; const r = pairMove(st.P, op, c); if (!r.ok) return false; st.out.push(op); if (!r.sys) st.open = true; else st.P = r.sys.pair; return true; }, line: i => st.P[i], get open() { return st.open; } };
-      if (plan(say) !== false && st.open && (!best || st.out.length < best.length)) best = st.out;
-    }
-    const alone = (s, i, z, early) => {      // z by itself at the left of line i
-      const w = OTHER[z], L = () => s.line(i), run = (k, on) => { for (const op of k) if (s.open) return true; else if (!s.do(Object.assign(op, { on }))) return false; return true; };
-      const share = () => { const k = L()[LS[z]]; if (!k) return false; if (k < 0 && !run([{ k: 'n', v: -1 }], i)) return false; const f = good(k); return !!f && run(f.map(v => ({ k: 'd', v })), i); };
-      if (s.open) return true;
-      if (L()[RS[z]] && !run([{ k: 'x', z, side: 'r' }], i)) return false;
-      if (!s.open && L()[LS[w]] && !run([{ k: 'x', z: w, side: 'l' }], i)) return false;
-      if (!s.open && early && !share()) return false;
-      if (!s.open && L().n && !run(addPath(-L().n, c.segs).map(v => ({ k: 'a', v })), i)) return false;
-      return s.open || share();
-    };
-    const rest = (s, j, w, early) => alone(s, j, w, early) && (s.open || s.do({ k: 'y', on: j }) && (s.open || alone(s, 1 - j, 'x', early)));      // line j has only w in it: it is found, and put into the other when it was not x
-    for (const early of [false, true]) for (const i of [0, 1]) for (const z of 'xy') {
-      go(s => alone(s, i, z, early) && (s.open || s.do({ k: 'y', on: i }) && rest(s, 1 - i, OTHER[z], early)));
-      if (tells(pair[i]) == z && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));
-      if (!pair[i][LS[OTHER[z]]] && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));      // one lock left in it
-      if (c.sum) go(s => {      // z goes away when the lines are added up in line i
-        for (const j of [0, 1]) for (const q of 'xy') if (s.line(j)[RS[q]] && !s.do({ k: 'x', z: q, side: 'r', on: j })) return false;
-        const p = s.line(1 - i)[LS[z]], q = s.line(i)[LS[z]]; if (!p || !q) return false; const g = gcd(p, q), A = good(q / g), B = good(p / g); if (!A || !B) return false;
-        for (const v of A) if (!s.do({ k: 'm', v, on: 1 - i })) return false; for (const v of B) if (!s.do({ k: 'm', v, on: i })) return false;
-        return s.do({ k: 's', v: p * q > 0 ? -1 : 1, on: i }) && (s.open || rest(s, i, OTHER[z], early));
+    else if (op.k == 'y') {      // what line i says goes into every other line where its lock stands
+      const z = goes(P, i); if (!z) return no('deep'); fx = 'put'; to = [];
+      P.forEach((o, j) => {
+        if (j == i || !o[LS[z]] && !o[RS[z]]) return; to.push(j);
+        for (const [side, n] of [[LS, 'n'], [RS, 'r']]) { const k = o[side[z]]; o[side[z]] = 0; for (const w of VARS) if (w != z) o[side[w]] += k * l[RS[w]]; o[n] += k * l.r; }
+        settle(o); if (!lefts(o).length && !o.n && !o.w.length) { for (const w of VARS) { o[LS[w]] = o[RS[w]]; o[RS[w]] = 0; } o.n = o.r; o.r = 0; }
       });
     }
-    return keep(planMemo, key, best);
+    else return no('deep');
+    for (const j of to) {
+      const t = P[j]; if (!lefts(t).length && !t.w.length) { for (const w of VARS) { t[LS[w]] = t[RS[w]]; t[RS[w]] = 0; } [t.n, t.r] = [t.r, t.n]; }      // no locks at the left: the sides change places
+      if (!lefts(t).length) return no('deep');
+      if (VARS.some(w => Math.abs(t[LS[w]]) > KMAX || Math.abs(t[RS[w]]) > KMAX) || Math.abs(t.n) > c.lim || Math.abs(t.r) > c.lim || t.w.some(q => q.k != 'a' && Math.abs(q.v) > KMAX || Math.abs(q.v) > c.lim)) return no('big');
+    }
+    const open = P.find(q => tells(q) == 'x' && !rights(q).length);
+    return Object.assign({ ok: true, layers: [], rx: 0, was, fx, line: to[0], to }, open ? { rhs: open.r, sys: null } : { rhs: 0, sys: { pair: P } });
   }
+  const fromOf = (op, P) => op.from == null ? P.length == 2 ? 1 - (+op.on || 0) : -1 : op.from;      // the line that is added: with two of them there is no choice
+
+  // Ways through a free system. Every way to begin is tried: which line, which lock, by putting one into the others or by
+  // adding lines up, and what is left is a smaller system of the same kind. Each way is a list of moves that do work.
+  // first: the first way that is found will do, and the search is a short one: what it does not find is taken as not there
+  const planMemo = new Map(), wayMemo = new Map(), canMemo = new Map(), keep = (memo, key, w) => { if (memo.size > 20000) memo.clear(); memo.set(key, w); return w; };
+  const keyOf = (pair, c) => pair.map(l => NUMS.map(k => l[k] || 0).join() + (l.w && l.w.length ? l.w.map(q => q.k + q.v).join() : '')).join('|') + '|' + c.segs.length + ',' + c.primes.length + ',' + (c.sum ? 1 : 0);
+  function plans(pair, c, first) {
+    const key = keyOf(pair, c); if (planMemo.has(key)) return planMemo.get(key);
+    const good = v => { const f = factors(Math.abs(v)); return f && f.every(p => c.primes.includes(p)) ? f : null; }, seen = new Map(); let best = null, left = first ? 2000 : 30000;
+    // st: { P, n, last }, last being a chain of the moves so far; run() does more of them, and gives null when one is refused
+    const run = (st, ops) => { for (const op of ops) { if (!st || st.open) return st; const r = left-- > 0 && st.n + 1 < (best ? best.length : 1e9) && pairMove(st.P, op, c); st = r && r.ok ? { P: r.sys ? r.sys.pair : null, n: st.n + 1, op, last: st, open: !r.sys } : null; } return st; };
+    const done = st => { if (!st || !st.open) return false; if (!best || st.n < best.length) { best = []; for (let s = st; s.last; s = s.last) best.unshift(s.op); } return true; };
+    const bare = (st, i) => st.P[i].w && st.P[i].w.length ? run(st, solve(st.P[i].w, c).map(o => Object.assign(o, { on: i }))) : st;
+    const alone = (st, i, z, early) => {      // z by itself at the left of line i. early: its number goes before the plain one does
+      const line = () => st.P[i], go = ops => { st = run(st, ops.map(o => Object.assign(o, { on: i }))); return st && !st.open; };
+      const share = () => { const k = line()[LS[z]]; if (!k || k < 0 && !go([{ k: 'n', v: -1 }])) return false; const f = good(k); if (!f) return st = null; return go(f.map(v => ({ k: 'd', v }))); };
+      st = bare(st, i); if (!st || st.open) return st;
+      if (line()[RS[z]] && !go([{ k: 'x', z, side: 'r' }])) return st;
+      for (const w of lefts(line())) if (w != z && !go([{ k: 'x', z: w, side: 'l' }])) return st;
+      if (!line()[LS[z]]) return null;
+      if (early && !share()) return st;
+      if (line().n && !go(addPath(-line().n, c.segs).map(v => ({ k: 'a', v })))) return st;
+      if (line()[LS[z]] != 1) share(); return st;
+    };
+    const both = (st, i, z) => Math.abs(st.P[i][LS[z]] - st.P[i][RS[z]]) == 1 || !st.P[i].n && !(st.P[i].w && st.P[i].w.length) ? [false] : [false, true];
+    // rest: the lines that have not been used up yet
+    function go(st, rest) {
+      if (!st || done(st) || first && best || left < 0) return;
+      const key = st.P.length > 2 && keyOf(st.P, c) + rest; if (key) { if (seen.get(key) <= st.n) return; seen.set(key, st.n); }
+      const told = i => tells(st.P[i]) && !rights(st.P[i]).length;
+      const single = st.P.map((l, i) => i).filter(i => inLine(st.P[i]).length == 1 && !(told(i) && !goes(st.P, i))), mine = single.find(i => inLine(st.P[i])[0] == 'x');
+      if (mine != null) { for (const e of both(st, mine, 'x')) go(alone(st, mine, 'x', e), rest); if (first && best) return; }
+      for (const i of single) if (i != mine) { const z = inLine(st.P[i])[0]; for (const e of both(st, i, z)) { const q = alone(st, i, z, e); if (!q) continue; if (c.sum && !q.open) for (const j of rest) if (j != i) go(sum(q, j, i, z), rest); go(run(q, [{ k: 'y', on: i }]), rest.filter(j => j != i)); } }      // found, and put where it stands, or added
+      if (single.length && (mine != null || st.P.length > 2)) return;
+      if (rest.length < 2) return;
+      for (const i of rest) for (const z of inLine(st.P[i])) if (rest.some(j => j != i && inLine(st.P[j]).includes(z))) for (const e of both(st, i, z)) { const q = alone(st, i, z, e); if (q) go(q.open ? q : run(q, [{ k: 'y', on: i }]), rest.filter(j => j != i)); }
+      if (c.sum) for (const i of rest) for (const j of rest) if (i != j) for (const z of VARS) go(sum(st, i, j, z), rest);
+    }
+    function sum(st, i, j, z) {      // z goes away from line i when line j is added to it
+      for (const k of [i, j]) { st = bare(st, k); if (!st || st.open) return st; for (const w of rights(st.P[k])) if (!(st = run(st, [{ k: 'x', z: w, side: 'r', on: k }])) || st.open) return st; }
+      const p = st.P[j][LS[z]], q = st.P[i][LS[z]]; if (!p || !q) return null;
+      if (lefts(st.P[j]).some(w => w != z && !st.P[i][LS[w]]) && st.P.length > 2) return null;      // another lock would come in for the one that goes
+      const g = gcd(p, q), A = good(q / g), B = good(p / g); if (!A || !B) return null;
+      return run(st, A.map(v => ({ k: 'm', v, on: j })).concat(B.map(v => ({ k: 'm', v, on: i })), Object.assign({ k: 's', v: p * q > 0 ? -1 : 1, on: i }, st.P.length > 2 ? { from: j } : {})));
+    }
+    const all = pair.map((l, i) => i), st = { P: pair.map(whole), n: 0 }; all.sort((i, j) => inLine(pair[i]).length - inLine(pair[j]).length); go(st, all);
+    return first ? best : keep(planMemo, key, best);
+  }
+  // whether there is any way on: asked of every number on the dial, so it has to be quick
+  function can(pair, c) { const key = keyOf(pair, c); return !!(wayMemo.get(key) || quick(pair, c, key)); }
+  function quick(pair, c, key) { return canMemo.has(key) ? canMemo.get(key) : keep(canMemo, key, plans(pair, c, true)); }
   // The shortest one: from every place on the way it is asked again if there is a shorter one from there. What is left of a
   // way is known at the places it goes through, so a player who follows it never hears that it has become longer
   function ways(pair, c) {
     const key = keyOf(pair, c); if (wayMemo.has(key)) return wayMemo.get(key);
-    let best = plans(pair, c), P = pair; if (!best) return null;
+    let best = plans(pair, c) || quick(pair, c, key), P = pair; if (!best) return null;
     const note = (k, w) => { const was = wayMemo.get(k); return was && was.length <= w.length ? was : keep(wayMemo, k, w); }; note(key, best);
     for (let j = 0; j < best.length - 1; j++) {
       const r = pairMove(P, best[j], c); if (!r.ok || !r.sys) break; P = r.sys.pair;
@@ -555,6 +622,15 @@
     const sumsBy = [], timesBy = [];      // the sums and the factors of this level by the moves they take
     for (let n = 1; n <= Math.ceil(top * (k.acts > 2 ? 2.7 : 2) * (.6 + .4 * k.size)) || n <= 2; n++) { const a = addCost(n, c.segs); if (a <= k.acts) (sumsBy[a] = sumsBy[a] || []).push(n); }
     for (let a = 1; a <= k.acts && c.primes.length; a++) timesBy[a] = a == 1 ? c.primes : products(c.primes, a).filter((v, i) => i < 2 || v <= 16 + 32 * k.size);
+    // something is put round the locks of some lines: 2·(x + y), (x + y) / 3, 2·(x + y) + 5
+    const boxed = (P, at) => {
+      for (const l of P.filter(l => lefts(l).length > 1).sort(() => R() - .5).slice(0, c.box)) {
+        const v = lineAt(l, at).r, p = pick(c.primes.slice(0, 2)), w = R() < .4 && v % p == 0 && v > p ? [{ k: 'd', v: p }] : [{ k: 'm', v: p }];
+        if (c.round > 1 && R() < .7) w.push({ k: 'a', v: sum() * (R() < .5 ? -1 : 1) });
+        if (l.n) return false; l.w = w; l.r = value(w, v); if (l.r <= 0 || l.r % 1) return false;
+      }
+      return true;
+    };
     const sums = sumsBy.flat(), easy = c.d[0] > 3 ? Math.ceil(k.acts / 2) : k.acts, some = () => R() < (c.d[0] > 3 ? .35 : .7) ? k.acts : ri(1, easy), sum = () => pick(sumsBy[some()] || sums);
     if (c.kinds == 'bunch' || c.kinds == 'both') for (let tries = 0; tries < 400; tries++) {
       const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), wide = c.kinds == 'both' && (c.wide || q > .6 && R() < .5);
@@ -590,10 +666,24 @@
         if (c.sum > 1 && P.some(l => Math.abs(l.a) == 1 || Math.abs(l.b) == 1)) continue;
       } else { const lone = R() < .5; P.push(lineOf(co(), co(), 0, x, y), lone ? lineOf(1, sg() * co(), 0, x, y) : lineOf(co(), sg(), 0, x, y)); }
       if (c.free && k.acts > 1) { const i = R() < .5 ? 0 : 1, n = sum() * sg(); P[i] = lineOf(P[i].a, P[i].b, n, x, y); }
+      if (c.box && !boxed(P, { x, y })) continue;
       if (R() < .5) P.reverse();
       const [e, f] = P; if (x == y || P.some(l => l.r <= 0 || l.r > c.cap || tells(l)) || e.a * f.b == f.a * e.b) continue;
-      const t = twin(x, y, P), way = ways(P, c); if (!way || way.length < 2 + k.acts || way.length > 4 + 2 * k.acts) continue;
+      const t = twin(x, y, P), way = ways(P, c); if (!way || way.length < 2 + k.acts || way.length > 4 + 2 * k.acts + (c.box ? 2 * c.round : 0)) continue;
       return Object.assign(t, { par: way.length });
+    }
+    // and three of them, with three locks
+    if (c.kinds == 'trio') for (let tries = 0; tries < 3000; tries++) {
+      const at = { x: ri(c.x[0], c.x[1]), y: ri(c.x[0], c.x[1]), z: ri(c.x[0], c.x[1]) }, far = Math.max(2, Math.ceil(c.co.length * (.4 + .6 * k.size))), co = () => pick(c.co.slice(0, far)), sg = () => R() < .4 ? -1 : 1, one = q > .4 ? co : () => 1;
+      const C = c.shape == 'steps' ? [[0, 0, pick([1, 2, 3])], [0, 1, sg() * co()], [1, one(), sg() * one()]] : c.shape == 'full' ? [[1, 1, 1], [1, sg() * co(), 0], [0, 1, sg() * one()]]
+        : c.shape == 'ring' ? [[1, sg() * one(), 0], [0, 1, sg() * co()], [co(), 0, 1]] : [[one(), 1, one()], [one(), sg() * co(), sg() * one()], [co(), sg() * one(), sg() * co()]];
+      if (c.shape == 'steps') { if (C[0][2] == 1) C[0].push(sum() * sg()); } else if (R() < .5) for (const l of C) [l[1], l[2]] = [l[2], l[1]];      // y and z change places
+      const P = C.map(([a, b, c, n]) => lineAt({ a, b, c, n: n || 0 }, at)); if (c.box && !boxed(P, at)) continue;
+      for (let i = 2; i > 0; i--) { const j = ri(0, i); [P[i], P[j]] = [P[j], P[i]]; }
+      const [e, f, g] = C, det = e[0] * (f[1] * g[2] - f[2] * g[1]) - e[1] * (f[0] * g[2] - f[2] * g[0]) + e[2] * (f[0] * g[1] - f[1] * g[0]);
+      if (!det || new Set(Object.values(at)).size < 3 || P.some(l => l.r <= 0 || l.r > c.cap || tells(l))) continue;
+      const way = can(P, c) && ways(P, c); if (!way || way.length < (c.shape == 'all' && k.size < .5 ? 2 : 3 + k.acts) || way.length > 6 + 2 * k.acts + (c.box ? 2 * c.round : 0)) continue;
+      return Object.assign(twin(at.x, at.y, P, at.z), { par: way.length });
     }
     // the lock divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
     if (c.kinds == 'over') for (let tries = 0; tries < 2000; tries++) {
@@ -741,7 +831,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, LATE, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, clock, paceOf, grade, feel, EASIER, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, lineOf, lineText, twin, ways, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, LATE, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, clock, paceOf, grade, feel, EASIER, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, fromOf, VARS, LS, RS, lineOf, lineAt, lineText, twin, ways, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);

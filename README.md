@@ -138,7 +138,7 @@ new number flies into place. When the lock stands alone, the number on the right
 - Division is written in the line (`x ÷ 2`); the pause screen switches it to a fraction bar and back.
 - The lock's clock shows minutes and seconds and ticks. The time is generous and fitted to the player: about three
   times their own usual time for a task of that length, between one and three minutes; a newcomer gets two minutes.
-- Nine topics (`TOPICS`), each a ladder of numbered rounds, the first one free and the others bought with coins (`price`, `save.own`): sums, products, brackets, below zero, many locks, fractions, systems, odd dials,
+- Ten topics (`TOPICS`), each a ladder of numbered rounds, the first one free and the others bought with coins (`price`, `save.own`): sums, products, brackets, below zero, many locks, fractions, systems, three equations, odd dials,
   long ones. `7.2` is the second round of the seventh topic. The map has two floors, topics and the rounds of one; the badge in the top bar
   shows each as a sheet with an example of its own difficulty, the joystick numbers that are new in it, its stars and
   how far through it the player is. Within a round the game follows the player: it starts with small
@@ -182,7 +182,10 @@ new number flies into place. When the lock stands alone, the number on the right
 - Topic 7 is systems of two equations with two locks, `S.sys` being the second one (`🔴 + 3 = 8`, `2·🔒 + 🔴 = 11`).
   The dial works on the lit line, a tap on the other line lights it. When a line says what the red lock is, a tap puts
   that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black lock.
-- In rounds 7.5 to 7.8 both equations are open (`S.sys.pair`, `math/model.js`, "a free system"): a tap on a lock of the lit line
+- Topic 10 is three equations with three locks (dark, red, green), the same free system with one line more: one tap puts what a
+  line says into every line that needs it, and `from` names the line that is added. A line may have layers round its locks
+  (`w`: `2·(x + y) + 3`), also in rounds 7.7 and 7.9; they come off with the dial before a lock can be taken over.
+- In rounds 7.5 to 7.10 both equations are open (`S.sys.pair`, `math/model.js`, "a free system"): a tap on a lock of the lit line
   takes it over to the other side, a line that says what a lock is can be put into the other one and stays where it is, and in
   7.7 and 7.8 the green + and − add the other line to the lit one or take it away. A move after which the dial could not finish
   is dimmed, so there is no dead end; the price is counted from the shortest of all the ways (`ways`).
