@@ -142,9 +142,9 @@ new number flies into place. When the lock stands alone, the number on the right
   long ones. `7.2` is the second round of the seventh topic. The map has two floors, topics and the rounds of one; the badge in the top bar
   shows each as a sheet with an example of its own difficulty, the joystick numbers that are new in it, its stars and
   how far through it the player is. Within a round the game follows the player: it starts with small
-  numbers and they grow while the answers keep coming at the player's usual pace and by the short way. A blast brings
+  numbers and they grow while the answers keep coming at the player's usual pace and by the short way. A lock that opened by itself brings
   them back down, and the same task is opened move by move as a worked answer; it never throws the player out of the
-  round, but after two blasts in a row the map offers the round before.
+  round, but after two of them in a row the map offers the round before.
 - Up to six saves with names of their own (the name on the map or on the pause screen). A save is a whole player:
   rounds and stars, pace, coins, capsules, the way division is written. With more than one the game asks who plays.
   Kept in the browser: the first under `noid_math`, others under `noid_math_<id>`, the list under `noid_math_saves`.
