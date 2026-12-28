@@ -1,4 +1,7 @@
 [
+  { "v": "1.33", "date": "2026-12-28",
+    "en": ["In systems you guess every lock: a note for each one stands on the sheet, tap it and dial", "Each lock has its own share of the coins, kept from the moment you guess it; a wrong guess loses only its own share", "A lock that your moves have found opens at once and its guess is checked"],
+    "ru": ["В системах угадывается каждый замок: для каждого на листе своя записка, тапни по ней и набирай", "У каждого замка своя доля монет, она замирает в момент догадки; ошибка в одном теряет только его долю", "Замок, который найден ходами, сразу открывается, и его догадка проверяется"] },
   { "v": "1.32", "date": "2026-12-28",
     "en": ["Locks with a code: as many wheels as the answer has digits, and your guess is dialled right on them. The three locks differ in colour and in shape", "When the time runs out the digits turn to their places one by one and the lock opens green. The clock is now at the top", "The coins of the reward lie on their side: how much it is worth is seen by the length, and the sword cuts the right end"],
     "ru": ["Кодовые замки: сколько цифр в ответе, столько окошек, и догадка набирается прямо на них. Три замка различаются цветом и формой", "Когда время выходит, цифры по одной встают на место, и замок открывается зеленым. Часы теперь наверху", "Монеты награды лежат на боку: сколько можно выиграть, видно по длине, а меч отрубает правый конец"] },

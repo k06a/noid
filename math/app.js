@@ -98,20 +98,21 @@
   }
   // The lock on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ v: M.LEVELS.length, lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && S.task.sys.pair ? { pair: S.task.sys.pair, y: S.task.y, z: S.task.z } : S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ v: M.LEVELS.length, lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && S.task.sys.pair ? { pair: S.task.sys.pair, y: S.task.y, z: S.task.z } : S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, g: S.g.slice(1), draft: pick.draft ? [pick.neg, pick.s, pick.k] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept lock back; false when there is none, or it does not fit the rules any more
     const r = save.run;
     try {
       if (!r || r.lv != round() || !(r.t > 0) || !(r.T >= r.t)) return false;
-      const c = M.cfg(r.lv), layers = r.L.map(([k, v]) => ({ k, v })), task = r.sys && r.sys.pair ? M.twin(r.x, r.sys.y, r.sys.pair, r.sys.z) : M.task(layers, r.x, r.rx, r.sys && { layers: r.sys.L.map(([k, v]) => ({ k, v })), y: r.sys.y, rx: r.sys.rx }), hist = [];
+      const c = M.cfg(r.lv), seen = new Set(), layers = r.L.map(([k, v]) => ({ k, v })), task = r.sys && r.sys.pair ? M.twin(r.x, r.sys.y, r.sys.pair, r.sys.z) : M.task(layers, r.x, r.rx, r.sys && { layers: r.sys.L.map(([k, v]) => ({ k, v })), y: r.sys.y, rx: r.sys.rx }), hist = [];
       task.par = M.par(layers, c, task.rx, task.sys);
       let st = { layers: M.clone(layers), rhs: task.rhs, rx: task.rx, sys: M.copySys(task.sys) };
-      for (const op of r.ops) { hist.push({ html: past(st, op), op, name: callOf(st, op) }); st = M.apply(st, op, c); if (!st.ok) return false; }
+      for (const op of r.ops) { hist.push({ html: past(st, op), op, name: callOf(st, op) }); st = M.apply(st, op, c); if (!st.ok) return false; found(st).forEach(k => seen.add(k)); }
       if (st.sys && !st.sys.pair) st.sys.shown = st.sys.rhs;
       if (!depth(st) || !M.ratio(st.rhs)) return false;
-      deal(true, { task, more: { layers: st.layers, sys: st.sys, on: st.sys && !M.ready(st.sys) && r.on || 0, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, at0: r.at0 == null ? hist.length : r.at0, over: r.over || 0, was: r.was || null, t: r.t, T: r.T } });
-      if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
+      deal(true, { task, more: { layers: st.layers, sys: st.sys, on: st.sys && !M.ready(st.sys) && r.on || 0, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, at0: r.at0 == null ? hist.length : r.at0, over: r.over || 0, was: r.was || null, t: r.t, T: r.T }, others: S => { S.g.forEach((g, k) => { if (k) Object.assign(g, (r.g || [])[k - 1]); g.open = k > 0 && seen.has(k); g.shown = g.open; }); } });
+      if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; pick.k = Math.min(+r.draft[2] || 0, S.g.length - 1); }
+      noteShow(); stackShow(true);
       return true;
     } catch (e) { return false; }
   }
@@ -119,7 +120,13 @@
   // ---- the state of the table ----
   // phase: 'play' the clock runs, 'won' the lock is open, 'late' it opened by itself, 'demo' the answer is shown move by move
   // sys: the second equation of a system, or null; on: 1 while the dial works on it
-  const S = { phase: 'play', layers: [], sys: null, on: 0, rx: 0, rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, need: 0, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
+  const S = { phase: 'play', layers: [], sys: null, on: 0, rx: 0, rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, full: 0, pot: 0, need: 0, left: 1, due: 0, task: null, cfg: M.cfg(0), paused: false };
+  // Every unknown has a guess of its own (S.g): the number, the stake (bet) for it, fixed after at0 moves and followed by
+  // over wasted ones, how much was still on (ahead), a wiped guess with its price (was). open: the moves have found it.
+  // The guess for the first unknown, the only one outside of systems, is also S.guess, S.bet and so on.
+  const blank = () => ({ guess: null, bet: null, at0: 0, over: 0, ahead: 0, was: null, open: false });
+  S.g = [blank()]; for (const f of ['guess', 'bet', 'at0', 'over', 'ahead', 'was']) Object.defineProperty(S, f, { get: () => S.g[0][f], set: v => { S.g[0][f] = v; } });
+  const lots = t => t.z != null ? 3 : t.sys ? 2 : 1, afresh = t => { S.g = Array.from({ length: lots(t) }, blank); pick.k = 0; };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
 
   // ---- sound: a few synthesised blips ----
@@ -235,7 +242,7 @@
   const codeOf = kind => { const t = cardOf || S.task; return t ? [t.x, t.y, t.z][kind] : null; }, digits = v => v == null ? 1 : ('' + Math.abs(v)).length;
   const lock = (mini, kind = 0) => `<span class="lock u${kind = +kind}"><svg viewBox="0 0 100 112"><g class="arc"><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#5f6675" stroke-width="15"/><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#aab1c0" stroke-width="8"/></g>${BODY[kind]}`
     + `<g class="code"${mini ? '' : ` data-k="${kind}"`}>${wheels(kind, Array(digits(codeOf(kind))).fill('?'))}</g></svg></span>`;
-  $('#note').insertAdjacentHTML('afterbegin', lock(true)); for (const e of document.querySelectorAll('#veil .x')) e.outerHTML = lock(true);
+  for (const e of document.querySelectorAll('#veil .x')) e.outerHTML = lock(true);
   // the sign of multiplication, as the player has chosen it. Two numbers side by side always need one: 2·3 is not 23
   const mul = digit => save.mul == 1 ? '×' : save.mul == 2 && !digit ? '' : '·';
   // some locks together, 3·x. They can be tapped: x is what the tap does, see the moves with locks in model.js
@@ -331,7 +338,7 @@
     eq.innerHTML = allHtml(S); focus(S.on);
     const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${h.name || opHtml(h.op)}</em></div>`).join('');
     if ($('#hist').dataset.n != S.hist.length) { $('#hist').innerHTML = hl; $('#hist').dataset.n = S.hist.length; }
-    fit(); codes(); clockText(true); dims();
+    fit(); reveal(); codes(); clockText(true); dims();
   }
   // which line the dial works on
   function focus(l) {
@@ -618,7 +625,7 @@
     if (P) { const own = 'xys'.includes(op.k); if (r.sys) { if (!own) r.sys.pair[li].shown = r.was; } else S.shown = own ? r.rhs : r.was; }
     else if (r.sys) r.sys.shown = li ? S.sys.shown : r.sys.rhs;
     S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.sys = r.sys; S.on = P ? r.sys ? nextLine(r.sys.pair, r.line) : 0 : r.sys && !M.ready(r.sys) ? li : 0; S.moves++; S.idle = 0;
-    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) { priced(); if (stackNow() < stackN) sword(); } }
+    if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) { priced(); if (S.g.some((g, k) => stackNow(k) < stackN[k])) sword(); } }
     const done = !depth(S);
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
@@ -694,13 +701,14 @@
   // ---- the lock is open: x = the code ----
   function win() {
     const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), at0 = round();
-    const said = S.guess != null, right = said && S.guess == S.rhs;
-    const tier = !right ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = right ? S.bet : 0;      // exactly the stack that stood on the sheet when the guess was fixed, or nothing
-    const feel = M.feel({ layers: depth(S.task), par: S.task.par, moves: S.moves, used: S.used, hinted: S.hinted, said, right, ahead: S.ahead });
+    const T = [S.task.x, S.task.y, S.task.z], hit = S.g.map((g, k) => g.guess == null ? null : g.guess === T[k]), told = hit.filter(h => h != null), good = told.filter(h => h).length;
+    const said = told.length > 0, right = said && good == told.length;      // every guess is paid by itself; all of them count for how the round goes on
+    const tier = !good ? -1 : hooks.tier != null ? hooks.tier : M.roll(M.luck(S.cfg.level)), gain = S.g.reduce((a, g, k) => a + (hit[k] ? g.bet : 0), 0);      // exactly the rolls that stood on the sheet when the right guesses were fixed
+    const feel = M.feel({ layers: depth(S.task), par: S.task.par, moves: S.moves, used: S.used, hinted: S.hinted, said, right, ahead: Math.max(...S.g.map(g => g.ahead)) });
     S.passed = progress(M.gainOf(feel, save.heat, at0), g.stars, feel) ? at0 : null; save.n++; save.lost = 0;
     if (!S.hinted) save.pace = M.paceOf(save.pace, spm);
-    if (right) save.caps[tier]++;
-    save.won += gain; save.last = [...save.last, gain].slice(-20); if (said) { save.g++; if (right) { save.gok++; save.deep += Math.round(S.ahead * depth(S.task)); } }
+    if (good) save.caps[tier]++;
+    save.won += gain; save.last = [...save.last, gain].slice(-20); save.g += told.length; save.gok += good; S.g.forEach((g, k) => { if (hit[k]) save.deep += Math.round(g.ahead * depth(S.task)); });
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
     save.run = null; keep(); pickEnd();
     body.classList.remove('hurry'); body.classList.add('safe');
@@ -713,8 +721,8 @@
       }],
       [270, fast => {      // and it is open
         const c = mid(b); body.classList.add('told'); codes();
-        if (said) note.classList.add(right ? 'ok' : 'bad');
-        const from = stackAt(); $('#stack').classList.add('gone');
+        hit.forEach((h, k) => { if (h != null) NT[k].classList.add(h ? 'ok' : 'bad'); });
+        const from = ST.map((e, k) => stackAt(k)); for (const e of ST) e.classList.add('gone');
         if (fast) return;
         SND.win(); SND.thud(1); buzz([20, 40, 20]);
         FX.blink(.4, '#eafff0'); FX.shock(c[0], c[1], 1.5, 760, '#9dffb8'); FX.shock(c[0], c[1], .8, 620, '#ffd23f', .14); FX.kick(11); FX.punch(c, .06);
@@ -722,12 +730,15 @@
         FX.sparks(c, ['#48e06c', '#ffe27a', '#fff', '#8dffb0'], 130, 900); FX.shards(c, PARTY, 60, 760);
         $('#stars').innerHTML = [0, 1, 2].map(i => `<b class="${i < g.stars ? '' : 'no'}" style="animation-delay:${i * .12}s">★</b>`).join('');
         for (let i = 0; i < g.stars; i++) later(120 + i * 120, () => { const s = $('#stars').children[i]; if (s) FX.sparks(mid(s), ['#ffd23f', '#fff'], 14, 260); });
-        if (right) FX.coins(from, at, S.bet, { life: .5, gap: Math.min(.02, .6 / S.bet), r: 20, each: i => SND.clink(i % 6) });      // the stake goes under the capsule
-        else { const n = S.bet == null ? S.pot : S.bet; FX.coins(from, [from[0] - 40, innerHeight + 40], n, { life: .8, wide: 160, gap: Math.min(.015, .5 / n) }); }      // the stack was not won: it falls off the table
+        S.g.forEach((g, k) => {
+          const n = g.bet == null ? stackN[k] : g.bet; if (!(n > 0)) return;
+          if (hit[k]) FX.coins(from[k], at, n, { life: .5, gap: Math.min(.02, .6 / n), r: 20, each: i => SND.clink(i % 6) });      // the stake goes under the capsule
+          else FX.coins(from[k], [from[k][0] - 40, innerHeight + 40], n, { life: .8, wide: 160, gap: Math.min(.015, .5 / n) });      // what was not won falls off the table
+        });
         hud();
         if (S.passed != null) { const l = $('#lvl'); l.classList.remove('up'); void l.offsetWidth; l.classList.add('up'); FX.rocket(mid(l)[0], mid(l)[1] + 10, '#ffd23f', 1); }
       }],
-      [1000, () => right ? capsule(tier, at, gain) : deal()],
+      [1000, () => gain ? capsule(tier, at, gain) : deal()],
     ]);
   }
 
@@ -799,30 +810,38 @@
   const potAt = moves => M.pot(M.worth(S.task, S.cfg), S.task.par, moves), needs = () => M.solve(S.layers, S.cfg, S.rx, S.sys).length;
   function priced() {
     const now = needs(); S.pot = potAt(S.moves);
-    if (S.bet != null) { S.over += M.detour(S.need, now); if (S.over) S.bet = Math.min(S.bet, potAt(S.at0 + S.over)); }
-    S.need = now;
+    const cost = M.detour(S.need, now);
+    S.g.forEach((g, k) => { if (g.bet != null) { g.over += cost; if (g.over) g.bet = Math.min(g.bet, share(k, potAt(g.at0 + g.over))); } });
+    S.need = now; for (const k of found(S)) S.g[k].open = true;
   }
-  const stackNow = () => S.phase == 'demo' || S.phase == 'late' ? 0 : S.bet != null ? S.bet : S.pot;
-  let stackN = -1;
-  const stackAt = () => { const l = $('#stack').querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid($('#stack')); };
+  // which unknowns the moves have found so far, the first one apart (it ends the task): a line says it is a number. Such a
+  // lock springs open at once, its guess is checked, and without a guess its coins are gone
+  const found = st => { const P = pairOf(st); return P ? P.flatMap(l => { const z = M.tells(l); return z && z != 'x' && !M.VARS.some(v => l[M.RS[v]]) ? [M.VARS.indexOf(z)] : []; }) : st.sys && M.ready(st.sys) && !st.sys.rx ? [1] : []; };
+  // the stack of a system is shared out among its unknowns, a roll for each
+  const share = (k, pot) => S.g.length < 2 ? pot : Math.max(1, Math.floor((pot + S.g.length - 1 - k) / S.g.length));
+  const stackNow = (k = 0) => { const g = S.g[k]; return S.phase == 'demo' || S.phase == 'late' ? 0 : g.bet != null ? g.bet : g.open ? 0 : share(k, S.pot); };
+  const ST = [...document.querySelectorAll('#bet .pot')], stackN = [-1, -1, -1];
+  const stackAt = (k = 0) => { const l = ST[k].querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid(ST[k]); };
   // The coins lie on their side in a roll, from left to right, so what a guess is worth is seen as a length. There is a
   // gap after every ten; many coins lie closer together and in more rows. wide: the room there is, most: rows at the most
   function roll(n, wide, most) {
     if (!n) return '';
     let rows = 1; while (rows < most && wide * rows / n < 3) rows++;
-    const per = Math.ceil(n / rows / 10) * 10, h = most < 3 ? [18, 10][rows - 1] : [26, 18, 13, 10][rows - 1], w = h * .5, tens = Math.ceil(Math.min(n, per) / 10) - 1, gap = Math.min(3, wide / per * .8), p = Math.min(h * .3, (wide - w - tens * gap) / Math.max(1, Math.min(n, per) - 1));
+    const per = Math.ceil(n / rows / 10) * 10, h = most < 2 ? 11 : most < 3 ? [18, 10][rows - 1] : [26, 18, 13, 10][rows - 1], w = h * .5, tens = Math.ceil(Math.min(n, per) / 10) - 1, gap = Math.min(3, wide / per * .8), p = Math.min(h * .3, (wide - w - tens * gap) / Math.max(1, Math.min(n, per) - 1));
     let out = '';
     for (let i = 0; i < n; i += per) out += `<span>${Array.from({ length: Math.min(per, n - i) }, (_, k) => `<i${k ? ` style="margin-left:${(p - w + (k % 10 ? 0 : gap)).toFixed(2)}px"` : ''}></i>`).join('')}</span>`;
     return `<div class="cols" style="--h:${h}px">${out}</div>`;
   }
-  let stackWide = 0;
-  function stackShow(quiet) {
-    const n = stackNow(), el = $('#stack');
-    el.classList.toggle('set', S.bet != null); el.classList.toggle('gone', !n);
-    const b = el.querySelector('b'); b.textContent = n || ''; if (!n) { stackN = n; return; }
-    const wide = Math.max(40, Math.min(190, $('#bet').clientWidth - el.offsetLeft - b.offsetWidth - 10)); if (n == stackN && Math.abs(wide - stackWide) < 4) return;
-    if (!quiet && n < stackN) cutOff([...el.querySelectorAll('i')].slice(n));      // what is cut off flies away, coin by coin
-    el.querySelector('.cols').outerHTML = roll(n, wide, 4); stackN = n; stackWide = wide;
+  function stackShow(quiet) {      // quiet: nothing is cut, and the rolls are measured anew
+    S.g.forEach((g, k) => {
+      const n = stackNow(k), el = ST[k], many = S.g.length > 1; el.classList.toggle('set', g.bet != null); el.classList.toggle('gone', !n);
+      if (n == stackN[k] && !quiet) return;
+      const b = el.querySelector('b'); if (n) b.textContent = n;
+      if (!quiet && n < stackN[k]) cutOff([...el.querySelectorAll('i')].slice(n), k);      // what is cut off flies away, coin by coin
+      stackN[k] = n; if (!n) return;
+      const wide = many ? ($('#bet').clientWidth - 8 * (S.g.length - 1)) / S.g.length - b.offsetWidth - 10 : Math.max(40, Math.min(190, $('#bet').clientWidth - el.offsetLeft - b.offsetWidth - 10));
+      el.querySelector('.cols').outerHTML = roll(n, wide, !many ? 4 : matchMedia('(orientation:portrait) and (max-height:600px)').matches ? 1 : 2);
+    });
   }
   // A move that costs is seen: a hand reaches in from the side with a huge sword and cuts the
   // coins off at the right end. The roll keeps its old length until the blade is there (cutAt). It holds nothing up: a new move
@@ -834,13 +853,13 @@
     + '<rect x="288" y="30" width="60" height="70" rx="26" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="5"/><path d="M290 53h34M290 68h36M292 83h32" stroke="#8a4a1d" stroke-width="4.5" stroke-linecap="round"/><path d="M302 36q24-16 36 6" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="5" stroke-linecap="round"/></svg>';
   function sword() {
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const k = $('#stack .cols').getBoundingClientRect(), c = [...$('#stack').querySelectorAll('i')], end = (c[stackNow()] || c[c.length - 1]).getBoundingClientRect().left, w = Math.min(560, Math.max(210, innerWidth - end + 34)), y = k.top + k.height * .55, el = document.createElement('div');
+    const less = S.g.map((g, k) => k).filter(k => stackNow(k) < stackN[k]), k = ST[less[0]].querySelector('.cols').getBoundingClientRect(), end = Math.min(...less.map(k => { const c = ST[k].querySelectorAll('i'); return (c[stackNow(k)] || c[c.length - 1]).getBoundingClientRect().left; })), w = Math.min(560, Math.max(210, innerWidth - end + 34)), y = k.top + k.height * .55, el = document.createElement('div');
     el.className = 'sword'; el.style.width = w + 'px'; el.style.left = innerWidth - w + 26 + 'px'; el.style.top = y - w * .155 + 'px'; el.innerHTML = SWORD; fx.appendChild(el);
     el.animate([{ transform: 'translateX(105%) rotate(58deg)', easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: 'translateX(4%) rotate(46deg)', offset: .3, easing: 'cubic-bezier(.7,0,.9,.6)' }, { transform: 'translateX(0) rotate(0deg)', offset: .46, easing: 'linear' }, { transform: 'translateX(0) rotate(-15deg)', offset: .56, easing: 'ease-out' }, { transform: 'translateX(2%) rotate(-17deg)', offset: .72, easing: 'ease-in' }, { transform: 'translateX(108%) rotate(-4deg)' }], { duration: 620, delay: 190, fill: 'both' }).onfinish = () => el.remove();      // the layer breaks first, then the stack
     cutAt = performance.now() + 190 + 620 * .46; later(190, () => SND.blade());
   }
-  function cutOff(coins) {
-    const at = coins.map(c => c.getBoundingClientRect()), a = stackAt();
+  function cutOff(coins, k) {
+    const at = coins.map(c => c.getBoundingClientRect()), a = stackAt(k);
     coins.forEach((c, i) => {
       const r = at[i], el = document.createElement('i'), s = getComputedStyle(c); el.className = 'chop';
       Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: s.backgroundImage }); fx.appendChild(el);
@@ -869,38 +888,58 @@
   // stands on the note as a draft; the tick writes it down and stops the stack, and so does the next move, so a guess
   // is never forgotten. At a real keyboard the digits are moves, so there "=" turns them to the note until Enter.
   // The guess opens nothing: the answer is still found by the moves, and only then the note is checked.
-  const pick = { keys: false, draft: false, neg: false, s: '', fresh: false, at: 0 }, note = $('#note'), keysEl = $('#keys');
+  // In a system every unknown has a note with its own roll, all of them side by side; a tap on a note says where the keys
+  // write (pick.k), and after the tick the next empty one is taken.
+  const pick = { keys: false, draft: false, neg: false, s: '', fresh: false, at: 0, k: 0 }, NT = [...document.querySelectorAll('#bet .nt')], keysEl = $('#keys'), gNow = () => S.g[pick.k];
+  const shake = k => { const e = NT[k]; e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); SND.no(); };
   function noteShow() {
-    const d = pick.draft;
-    const v = d ? pick.s : S.guess == null ? '' : '' + Math.abs(S.guess), n = digits(codeOf(0));      // a box for every digit of the answer
-    $('#noteN').innerHTML = ((d ? pick.neg : S.guess < 0) ? '−' : '') + [...v.padEnd(n, '?')].map((c, i) => `<i class="${c != '?' ? '' : d && i == v.length ? 'no now' : 'no'}">${c}</i>`).join('');
-    note.querySelector('.lock').outerHTML = lock(true); if (eq.firstChild) codes();
-    note.classList.toggle('set', d || S.guess != null); note.classList.toggle('draft', d); note.classList.remove('ok', 'bad');
+    const d = pick.draft, T = [S.task.x, S.task.y, S.task.z]; body.classList.toggle('multi', S.g.length > 1); $('#bet').dataset.n = S.g.length;
+    S.g.forEach((g, k) => {
+      const e = NT[k], on = d && k == pick.k, free = g.open && g.guess == null, val = free ? T[k] : g.guess, v = on ? pick.s : val == null ? '' : '' + Math.abs(val), n = digits(codeOf(k));      // a box for every digit of the answer
+      e.querySelector('b').innerHTML = ((on ? pick.neg : val < 0) ? '−' : '') + [...v.padEnd(n, '?')].map((c, i) => `<i class="${c != '?' ? '' : on && i == v.length ? 'no now' : 'no'}">${c}</i>`).join('');
+      e.querySelector('.lock').outerHTML = lock(true, k);
+      e.classList.toggle('set', on || val != null); e.classList.toggle('draft', on); e.classList.toggle('sel', k == pick.k && !g.open); e.classList.toggle('found', free);
+      e.classList.toggle('ok', g.open && g.guess === T[k]); e.classList.toggle('bad', g.open && g.guess != null && g.guess !== T[k]);
+    });
+    if (eq.firstChild) codes();
     keysEl.classList.toggle('pos', !S.cfg.minus); keysEl.classList.toggle('draft', d);
     keysEl.querySelector('[data-k=neg]').classList.toggle('on', d && pick.neg);
   }
   function pickEnd() { pick.draft = false; pickKeys(false); }      // what was typed is dropped
   function pickKeys(on) { on = on && S.phase == 'play'; pick.keys = on; if (on) kbArm(null); body.classList.toggle('picking', on); }
-  const short = () => !!pick.s && pick.s.length < digits(codeOf(0));      // a box is still empty
+  const short = () => !!pick.s && pick.s.length < digits(codeOf(pick.k));      // a box is still empty
   function pickOk(any) {      // a tick on an empty note wipes the guess, on a half-filled one it does nothing yet
     if (!pick.draft) return pickKeys(false);
-    if (!any && short()) { note.classList.remove('no'); void note.offsetWidth; note.classList.add('no'); return SND.no(); }
-    const old = S.guess;
-    S.guess = pick.s == '' ? null : pick.neg && +pick.s ? -pick.s : +pick.s;
-    pickEnd(); noteShow(); SND.merge(); S.idle = 0;
-    note.classList.remove('up'); void note.offsetWidth; note.classList.add('up');
-    if (S.guess === old) return;
+    if (!any && short()) return shake(pick.k);
+    const k = pick.k, g = S.g[k], e = NT[k], old = g.guess;
+    g.guess = pick.s == '' ? null : pick.neg && +pick.s ? -pick.s : +pick.s;
+    pickEnd(); if (g.guess != null) onward(); noteShow(); SND.merge(); S.idle = 0;
+    e.classList.remove('up'); void e.offsetWidth; e.classList.add('up');
+    if (g.guess === old) return;
     // the stake is what the stack is worth at this moment; a guess that is changed later is priced anew. The same number
     // written again is no change, not even when it was wiped in between: it keeps its price
-    if (S.guess == null) S.was = [old, S.ahead, S.bet];
-    const same = S.was && S.guess === S.was[0];
-    S.ahead = S.guess == null ? 0 : same ? S.was[1] : S.left; S.bet = S.guess == null ? null : same ? S.was[2] : S.pot;
-    if (S.guess != null && !same) { S.at0 = S.moves; S.over = 0; }
-    if (S.guess != null) S.was = null;
+    if (g.guess == null) g.was = [old, g.ahead, g.bet];
+    const same = g.was && g.guess === g.was[0];
+    g.ahead = g.guess == null ? 0 : same ? g.was[1] : S.left; g.bet = g.guess == null ? null : same ? g.was[2] : share(k, S.pot);
+    if (g.guess != null && !same) { g.at0 = S.moves; g.over = 0; }
+    if (g.guess != null) g.was = null;
     stackShow(true); keepRun();
-    if (S.bet == null) return;
-    const p = stackAt(), n = mid(note); SND.lock(); buzz(20);
+    if (g.bet == null) return;
+    const p = stackAt(k), n = mid(e); SND.lock(); buzz(20);
     FX.gather(p, ['#ffd23f', '#fff'], 26, 90, .3); FX.shock(p[0], p[1], .55, 520, '#ffd23f'); FX.sparks(n, ['#ffe36b', '#fff'], 22, 320); FX.glow(p, '#ffd23f', 70, .45); FX.kick(3);
+  }
+  // the keys go on to the next unknown that has neither a guess nor an answer yet; if there is none they stay
+  function onward() { const n = S.g.length; for (let i = 1; i < n; i++) { const k = (pick.k + i) % n; if (S.g[k].guess == null && !S.g[k].open) { pick.k = k; return; } } if (gNow().open) pick.k = Math.max(0, S.g.findIndex(g => !g.open)); }
+  // a lock that the moves have found: it springs open, and its note is checked
+  function reveal() {
+    if (S.phase != 'play') return;
+    S.g.forEach((g, k) => {
+      if (!g.open || g.shown) return; g.shown = true;
+      if (pick.k == k) { pickEnd(); onward(); } noteShow();
+      const right = g.guess != null && NT[k].classList.contains('ok'); SND.clack(); if (right) SND.lock(); buzz(20);
+      for (const e of eq.querySelectorAll('.lock.u' + k)) { const c = mid(e); FX.sparks(c, ['#48e06c', '#ffe27a', '#fff'], 30, 340); FX.shock(c[0], c[1], .45, 460, '#9dffb8'); }
+      const n = mid(NT[k]); if (g.guess != null) FX.sparks(n, right ? ['#48e06c', '#fff'] : ['#d5352b', '#fff'], 24, 300);
+    });
   }
   function pickMove() {      // a move is made while something is typed: it counts, at the price before the move
     if (!pick.draft) return;
@@ -912,14 +951,15 @@
     if (k == 'ok') return pickOk();
     if (k == 'bye') { pickEnd(); return noteShow(); }
     if (k == 'neg' && !S.cfg.minus) return;
-    if (!pick.draft) { pick.draft = pick.fresh = true; pick.neg = S.guess < 0; pick.s = S.guess == null ? '' : '' + Math.abs(S.guess); }
+    if (gNow().open) return shake(pick.k);
+    if (!pick.draft) { const g = gNow().guess; pick.draft = pick.fresh = true; pick.neg = g < 0; pick.s = g == null ? '' : '' + Math.abs(g); }
     pick.at = performance.now(); S.idle = 0;
     if (k == 'neg') pick.neg = !pick.neg;
     else if (k == 'del') { if (pick.s) pick.s = pick.s.slice(0, -1); else pick.neg = false; pick.fresh = false; }
     else {
       if (pick.fresh && pick.s) { pick.s = ''; pick.neg = false; }      // the first digit writes over the old guess
       if (pick.s == '0') pick.s = '';
-      if (pick.s.length >= digits(codeOf(0))) pick.s = '';      // all the boxes are full: it begins again
+      if (pick.s.length >= digits(codeOf(pick.k))) pick.s = '';      // all the boxes are full: it begins again
       pick.s += k; pick.fresh = false;
     }
     noteShow(); SND.key();
@@ -929,8 +969,12 @@
     if (k) pickDo(k);
   }
   keysEl.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); wake(); pickDo(b.dataset.k); });
-  // a tap on the note itself shows where its keys are
-  note.addEventListener('pointerdown', e => { wake(); e.stopPropagation(); keysEl.classList.remove('look'); void keysEl.offsetWidth; keysEl.classList.add('look'); });
+  // a tap on a note says that the keys write there, and shows where they are. What was typed on another one is kept if it is a whole code
+  NT.forEach((el, k) => el.addEventListener('pointerdown', e => {
+    wake(); e.stopPropagation(); if (S.phase != 'play' || S.paused) return skipDemo(); if (S.g[k].open) return shake(k);
+    if (k != pick.k) { pickMove(); pick.k = k; noteShow(); SND.key(); }
+    keysEl.classList.remove('look'); void keysEl.offsetWidth; keysEl.classList.add('look');
+  }));
 
   // ---- the time ran out ----
   // Nothing bursts: the lock opens by itself and shows the number. The coins that could be won fall off the table
@@ -938,7 +982,7 @@
     flush();
     S.phase = 'late'; S.t = 0; pickEnd(); noteShow();
     progress(M.LATE, 0, M.EASIER); save.lost++; save.run = null; keep();
-    const at = mid(eq.querySelector('.lock')), coins = stackAt(), lost = stackN;
+    const at = mid(eq.querySelector('.lock')), coins = S.g.map((g, k) => stackAt(k)), lost = [...stackN];
     body.classList.remove('hurry'); hud(); SND.key();
     // the wheels turn to the right digits by themselves, one after the other, and then the lock springs open
     const n = Math.max(...[...eq.querySelectorAll('.lock')].map(e => e.querySelectorAll('.wh').length)), TURN = 420; S.turned = 0; codes();
@@ -949,19 +993,23 @@
     later(300 + n * TURN, () => {
       body.classList.add('told', 'idle'); codes(); SND.clack(); buzz([20, 40, 20]); stackShow(true);
       FX.shock(at[0], at[1], .6, 620, '#cfd6e6'); FX.sparks([at[0], at[1] - 14], ['#cfd6e6', '#fff', '#48e06c'], 34, 340); FX.kick(4);
-      if (lost > 0) FX.coins(coins, [coins[0] - 40, innerHeight + 60], lost, { life: .9, wide: 160, gap: Math.min(.015, .5 / lost), s: 11 });
+      coins.forEach((c, k) => { if (lost[k] > 0) FX.coins(c, [c[0] - 40, innerHeight + 60], lost[k], { life: .9, wide: 160, gap: Math.min(.015, .5 / lost[k]), s: 11 }); });
     });
     play([[1700 + n * TURN, () => demo()]]);
   }
   // What the wheels say: the code when the lock is open (as far as they have turned, when it opens by itself), or else
   // the guess, also while it is typed. A guess that has another number of digits does not go on them
   function codes() {
-    const told = body.classList.contains('told'), typed = pick.draft ? [pick.s, pick.neg] : S.guess == null ? ['', false] : ['' + Math.abs(S.guess), S.guess < 0];
-    for (const g of eq.querySelectorAll('.code')) {
-      const kind = +g.dataset.k, v = codeOf(kind), n = digits(v), late = S.phase == 'late' && !told; let s = '', neg = false, cls = '';
-      if (told || late) { s = ('' + Math.abs(v)).slice(0, told ? n : S.turned); neg = v < 0 && !!s; cls = 'open'; }
-      else if (!kind && typed[0].length <= n) { [s, neg] = typed; cls = pick.draft ? 'typed' : 'set'; }
-      const h = wheels(kind, [...s.padEnd(n, '?')], neg, cls); if (g.innerHTML != h) g.innerHTML = h;
+    const told = body.classList.contains('told');
+    for (const e of eq.querySelectorAll('.code')) {
+      const kind = +e.dataset.k, v = codeOf(kind), n = digits(v), late = S.phase == 'late' && !told, g = S.g[kind] || blank(), done = told || g.open && g.shown; let s = '', neg = false, cls = '';
+      e.closest('.lock').classList.toggle('open', done);
+      if (done || late) { s = ('' + Math.abs(v)).slice(0, done ? n : S.turned); neg = v < 0 && !!s; cls = 'open'; }
+      else {
+        const on = pick.draft && pick.k == kind, [a, b] = on ? [pick.s, pick.neg] : g.guess == null ? ['', false] : ['' + Math.abs(g.guess), g.guess < 0];
+        if (a.length <= n) { s = a; neg = b; cls = on ? 'typed' : 'set'; }
+      }
+      const h = wheels(kind, [...s.padEnd(n, '?')], neg, cls); if (e.innerHTML != h) e.innerHTML = h;
     }
   }
   // then the same task opens by itself, move by move, the way it is done
@@ -1007,10 +1055,10 @@
     for (let i = 0; i < 6 && !kept; i++) { task = M.make(level, null, Math.max(M.least(level), save.heat)); if (M.say(task) != lastText) break; }
     lastText = M.say(task);
     const set = () => {
-      Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
+      afresh(task); Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, started: true, left: 1, due: 0 });
       S.T = S.t = M.clock(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
       twoOf(task); S.full = S.pot = M.stake(M.worth(task, c));
-      if (kept) { Object.assign(S, kept.more); S.pot = potAt(S.moves); }
+      if (kept) { Object.assign(S, kept.more); kept.others(S); S.pot = potAt(S.moves); }
       S.need = needs();
       body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickEnd(); noteShow();
@@ -1229,7 +1277,7 @@
   // decided here: at once over a screen or a lock nobody has touched yet, otherwise between two locks. Until then a
   // green mark stands in the corner. While the card is open the game is held.
   const offer = () => { if (window.NEWS && NEWS.due) NEWS.show(); };
-  const calm = () => !S.naming && (S.paused || S.phase == 'play' && !S.moves && S.guess == null && !pick.draft && S.used < 3);
+  const calm = () => !S.naming && (S.paused || S.phase == 'play' && !S.moves && S.g.every(g => g.guess == null) && !pick.draft && S.used < 3);
   const hold = on => { S.held = on; if (on) pickKeys(false); };
 
   $('#pause').addEventListener('click', () => pause(true));
@@ -1277,27 +1325,27 @@
   document.addEventListener('wheel', e => { if (!zoomed() && (e.ctrlKey || !field(e))) stop(e); }, hard);      // a trackpad pinch comes as a wheel with ctrl
   addEventListener('pointerup', wake, { passive: true });
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); if (S.screen == 'map') { mapFit(); edges(); } }, 120); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); stackShow(true); if (S.screen == 'map') { mapFit(); edges(); } }, 120); });
 
   const hooks = { tier: null };
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
     S, save, model: M, hooks, calm, hold, keepRun, screen: what => pause(!!what, what),
-    guess(n) { pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(true); },
+    guess(n, k = 0) { pick.k = k; pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(true); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started, rx, two) {      // two: [layers, y, rx] of the second equation
       flush(); clearTimeout(dealTimer); sheet.classList.remove('out');
       const L = layers.map(([k, v]) => ({ k, v })), task = M.task(L, x, rx, two && { layers: two[0].map(([k, v]) => ({ k, v })), y: two[1], rx: two[2] }), rhs = task.rhs;
       rx = task.rx; task.par = M.par(L, S.cfg, rx, task.sys); twoOf(task);
-      Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
+      afresh(task); Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, started: started !== false, left: 1, due: 0 });
       S.T = S.t = M.clock(S.task.par, save.pace);
       body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(M.worth(S.task, S.cfg)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     pair(x, y, a, b, started) { NOIDMATH.lines([x, y], [a, b].map(([p, q, n]) => ({ a: p, b: q, n })), started); },      // pair(6, 4, [1, 1], [1, -1, 3]): x + y = 10, x − y + 3 = 5
     lines(at, L, started) {      // lines([6, 5, 4], [{ a: 1, b: 1, w: [['m', 2]] }, { b: 1, c: 1 }, { a: 1, c: 1 }]): 2·(x + y) = 22, y + z = 9, x + z = 10
       NOIDMATH.set([['a', 1]], 1); const [x, y, z] = at, task = M.twin(x, y, L.map(l => M.lineAt(Object.assign({}, l, { w: (l.w || []).map(([k, v]) => ({ k, v })) }), { x, y, z })), z); task.par = M.par([], S.cfg, 0, task.sys);
-      Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(M.worth(task, S.cfg)); S.need = needs(); noteShow(); stackShow(true); render();
+      afresh(task); Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(M.worth(task, S.cfg)); S.need = needs(); noteShow(); stackShow(true); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.say(S),

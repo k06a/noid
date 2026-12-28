@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.32">
+<meta name="version" content="1.33">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -155,7 +155,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #lvl i b{display:block;height:100%;width:0;background:#ffd45e;transition:width .5s}
 svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #hud .grid{width:14px;height:14px;fill:currentColor;stroke:none}
-#lvl.up,#bag.up,#note.up{animation:bump .6s}
+#lvl.up,#bag.up,.nt.up{animation:bump .6s}
 #hud #bag{width:auto;height:36px;border-radius:18px;padding:0 10px 0 8px;display:flex;gap:5px;font-weight:800;font-size:15px;color:#f3dcb8}
 .coin{display:block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#ffd23f 0 46%,#b8760f 48% 54%,#ffe27a 57% 82%,#c98a1a 92%);box-shadow:inset 1px 1px 1px rgba(255,255,240,.9),0 1px 2px rgba(0,0,0,.5)}
 #time{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;text-shadow:0 1px 3px rgba(20,8,0,.9)}
@@ -251,7 +251,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .ln.on .mv:not(.dim){border-radius:.4em;background:var(--card);box-shadow:0 0 0 .05em var(--good),0 .11em 0 .05em var(--good);padding:.04em .12em;cursor:pointer}
 .mv.hint,.mv.nudge{background:#ffe27a!important;animation:nudge .9s ease-in-out infinite}
 .core{display:inline-flex;align-items:center;gap:.02em}
-.pm{display:inline-flex;gap:.22em;margin-left:auto;padding-left:.3em}.pm button{width:1.5em;height:1.5em;border:0;border-radius:.45em;padding:0;font:inherit;font-weight:800;line-height:1;color:#fff;background:#22a550;box-shadow:0 .12em 0 #13702f;cursor:pointer}.pm .dim{opacity:.3}.pm .no{animation:shake .3s}.pm .hint{animation:nudge .9s ease-in-out infinite;box-shadow:0 0 0 .14em #ffe27a}
+.pm{display:inline-flex;gap:.22em;margin-left:auto;padding-left:.3em}.pm button{width:1.8em;height:1.5em;border:0;border-radius:.45em;padding:0;font:inherit;font-weight:800;line-height:1;color:#fff;background:#22a550;box-shadow:0 .12em 0 #13702f;cursor:pointer}.pm .dim{opacity:.3}.pm .no{animation:shake .3s}.pm .hint{animation:nudge .9s ease-in-out infinite;box-shadow:0 0 0 .14em #ffe27a}
 .ln.on .pm,.ln.ready .pm,.demo-on .pm{visibility:hidden}.lines.three .ln{padding:.08em .22em}.lines.three .ln:not(.on,.ready){opacity:.78}.lines.three{gap:.2em}
 #sums{display:none;position:absolute;left:10px;top:50%;transform:translateY(-50%);margin-top:-22px;flex-direction:column;gap:10px;z-index:2}#sums.on{display:flex}
 #sums button{width:42px;height:42px;border:0;border-radius:13px;font:inherit;font-weight:800;font-size:28px;line-height:1;color:#fff;background:#22a550;box-shadow:0 4px 0 #13702f;cursor:pointer;padding:0}#sums button:active{transform:translateY(3px);box-shadow:0 1px 0 #13702f}
@@ -276,41 +276,53 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .wh.set text{fill:#1c2747}.wh.typed text{fill:#a34a00}
 .wh.open rect{fill:#6be892;stroke:#0d5a2b}.wh.open text{fill:#05331a}
 .mn{stroke:#fff;stroke-width:6;stroke-linecap:round;fill:none}
-#note .lock text{display:none}
+.nt .lock text{display:none}
 .lock svg{animation:tk 1s ease-out infinite;transform-origin:50% 60%}
-.idle .lock svg,.safe .lock svg,#hist .lock svg,#note .lock svg{animation:none}
+.idle .lock svg,.safe .lock svg,#hist .lock svg,.nt .lock svg{animation:none}
 .lock .arc{transform-origin:27px 60px;transition:transform .28s cubic-bezier(.3,1.9,.5,1)}
-.told #eq .lock .arc{transform:translateY(-13px) rotate(-16deg)}
+#eq .lock.open .arc{transform:translateY(-13px) rotate(-16deg)}
 .hurry .lock{animation:throb .5s ease-in-out infinite}
 /* one phrase along the bottom of the sheet: guess [note] to win [stack] */
 #bet{position:absolute;left:12px;right:10px;bottom:10px;display:flex;align-items:flex-end;gap:8px;white-space:nowrap}
 #bet>span{flex:none;font-weight:800;font-size:17px;line-height:1;padding-bottom:14px;color:var(--soft)}
 .told #bet .win{visibility:hidden}
-.demo-on #bet{display:none}
-@media (max-width:520px){#bet{gap:6px}#bet>span{font-size:15px}#sheet #note{font-size:21px;padding:0 9px 0 6px;gap:4px}#sheet #stack{gap:5px}#sheet #stack b{font-size:17px}}
-@media (max-width:374px){#bet{gap:4px;left:8px;right:6px}#bet>span{font-size:13px}#sheet #note{font-size:18px;padding:0 6px 0 4px;gap:3px}#sheet #note .lock{font-size:13px}#sheet #stack{gap:3px}#sheet #stack b{font-size:15px}}
-#note{flex:none;height:46px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;border:0;border-radius:3px 3px 12px 3px;background:var(--note);color:#1c2747;font-family:inherit;font-weight:800;font-size:23px;line-height:1;transform:rotate(2.5deg);box-shadow:0 3px 6px rgba(20,8,0,.3);cursor:pointer}
-#note .lock{font-size:15px}
-#note span.q{opacity:.7}
-#note b{min-width:.7em;text-align:center}
-#note:not(.set) b{color:#6b2e00;animation:blink 1.6s ease-in-out infinite}
-#note.ok{background:#8fe6a4}
-#note.ok::after{content:"✓";color:#11863a;margin-left:2px}
-#note.bad{background:#f2c1b8}
-#note.bad b{text-decoration:line-through;color:#b3382c}
-#note.no{animation:shake .3s}
-#note.draft{outline:3px dashed #d08a00;outline-offset:-3px}
-#note b i{display:inline-block;min-width:.86em;margin:0 1px;padding:.12em 0;border-radius:.2em;font-style:normal;background:rgba(255,255,255,.62);box-shadow:inset 0 0 0 1.5px rgba(90,60,0,.38)}#note b .now{animation:blink 1s steps(2,jump-none) infinite;box-shadow:inset 0 0 0 2px #d08a00}#note b{white-space:nowrap}
-.picking #note{box-shadow:0 0 0 3px #f0861f,0 3px 6px rgba(20,8,0,.3)}
-#stack{margin-bottom:4px;display:flex;align-items:center;gap:7px;transition:opacity .15s;min-height:38px}
-#stack.gone{opacity:0}
+.nt:nth-of-type(n+2),.pot~.pot{display:none}
+/* a system: a note for every unknown side by side, under each its own roll of coins */
+.multi #bet{left:10px;right:8px;bottom:7px;display:grid;grid-auto-columns:1fr;grid-template-rows:auto 24px;gap:3px 8px}
+.multi #bet>span{display:none}
+.multi #bet>.nt{display:flex;grid-row:1}.multi #bet>.pot{display:flex;grid-row:2;min-height:0;margin:0 0 0 2px;gap:6px!important}
+.multi #bet>[data-k="0"]{grid-column:1}.multi #bet>[data-k="1"]{grid-column:2}.multi #bet>[data-k="2"]{grid-column:3}.multi #bet[data-n="2"]>[data-k="2"]{display:none}
+.multi #sheet .nt{height:36px;justify-content:center;transform:rotate(1deg);padding:0 6px 0 4px;font-size:20px}.multi #sheet .nt .lock{font-size:13px}.multi #sheet .nt .q{display:none}
+.multi #sheet .pot b{font-size:15px}
+.multi .nt.sel{box-shadow:0 0 0 2.5px #f0861f,0 3px 6px rgba(20,8,0,.3)}.multi .nt.draft{outline-offset:-4px;outline-width:2px}
+.nt.found{opacity:.62}.nt.found b{animation:none!important;color:#1c2747!important}
+.multi #box{margin-bottom:72px!important}
+.multi #sums{margin-top:-37px;gap:6px}
+.demo-on #bet{display:none!important}
+@media (max-width:520px){#bet{gap:6px}#bet>span{font-size:15px}#sheet .nt{font-size:21px;padding:0 9px 0 6px;gap:4px}#sheet .pot{gap:5px}#sheet .pot b{font-size:17px}}
+@media (max-width:374px){#bet{gap:4px;left:8px;right:6px}#bet>span{font-size:13px}#sheet .nt{font-size:18px;padding:0 6px 0 4px;gap:3px}#sheet .nt .lock{font-size:13px}#sheet .pot{gap:3px}#sheet .pot b{font-size:15px}}
+.nt{flex:none;height:46px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;border:0;border-radius:3px 3px 12px 3px;background:var(--note);color:#1c2747;font-family:inherit;font-weight:800;font-size:23px;line-height:1;transform:rotate(2.5deg);box-shadow:0 3px 6px rgba(20,8,0,.3);cursor:pointer}
+.nt .lock{font-size:15px}
+.nt span.q{opacity:.7}
+.nt b{min-width:.7em;text-align:center}
+.nt:not(.set) b{color:#6b2e00;animation:blink 1.6s ease-in-out infinite}
+.nt.ok{background:#8fe6a4}
+.nt.ok::after{content:"✓";color:#11863a;margin-left:2px}
+.nt.bad{background:#f2c1b8}
+.nt.bad b{text-decoration:line-through;color:#b3382c}
+.nt.no{animation:shake .3s}
+.nt.draft{outline:3px dashed #d08a00;outline-offset:-3px}
+.nt b i{display:inline-block;min-width:.86em;margin:0 1px;padding:.12em 0;border-radius:.2em;font-style:normal;background:rgba(255,255,255,.62);box-shadow:inset 0 0 0 1.5px rgba(90,60,0,.38)}.nt b .now{animation:blink 1s steps(2,jump-none) infinite;box-shadow:inset 0 0 0 2px #d08a00}.nt b{white-space:nowrap}
+.picking .nt{box-shadow:0 0 0 3px #f0861f,0 3px 6px rgba(20,8,0,.3)}
+.pot{margin-bottom:4px;display:flex;align-items:center;gap:7px;transition:opacity .15s;min-height:38px}
+.pot.gone{opacity:0}
 .cols{display:flex;flex-direction:column-reverse;gap:2px}
 .cols span{display:flex}
 .cols i{display:block;flex:none;box-sizing:border-box;width:calc(var(--h)*.5);height:var(--h);border-radius:50%;border:solid #a8680c;border-width:.6px 0 .6px 1.3px;background:linear-gradient(180deg,#ffe88a,#ffd23f 35%,#e09a14)}
 .cols i:last-child{background:radial-gradient(ellipse,#ffd23f 0 34%,#c98a1a 42% 52%,#ffe27a 60%);border-right-width:.6px}
-#stack b{font-weight:800;font-size:19px;line-height:1;color:var(--coins)}
-#stack.set{filter:drop-shadow(0 0 7px #ffb300)}
-#stack.set b{color:var(--good)}
+.pot b{font-weight:800;font-size:19px;line-height:1;color:var(--coins)}
+.pot.set{filter:drop-shadow(0 0 7px #ffb300)}
+.pot.set b{color:var(--good)}
 #stars{position:absolute;right:14px;bottom:8px;font-size:30px;letter-spacing:.12em;color:#f5b400;text-shadow:0 1px 0 #a36a00;pointer-events:none;height:36px}
 #stars b{display:inline-block;animation:star .45s backwards cubic-bezier(.2,1.6,.4,1)}
 #stars b.no{color:var(--faint);text-shadow:none}
@@ -578,9 +590,10 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 /* a short screen (Safari with its bars): the dial keeps its size, so of the lines above only the last one stays, and small */
 @media (orientation:portrait) and (max-height:760px){#hist{margin:8px 14px 0;max-height:22px;font-size:11px}#hist .lock{font-size:.9em}#sheet:has(.lines) #hist{display:none}#box{padding:2px 6px;margin-bottom:52px}}
 /* three equations: the dial gives some of its room to the sheet when the screen is short */
-.tri #hist{display:none}.tri #box{margin-bottom:46px}.tri #note{height:38px}.tri #bet>span{padding-bottom:10px}
-@media (orientation:portrait) and (max-height:760px){body.tri{--D:min(92vw,max(236px,100vh - 376px))}.tri #box{padding:2px 4px}.tri #bet{bottom:6px}}
-@supports (height:1dvh){@media (orientation:portrait) and (max-height:760px){body.tri{--D:min(92vw,max(236px,100dvh - 376px))}}}
+.tri #hist{display:none}.tri #box{margin-bottom:46px}.tri #bet>span{padding-bottom:10px}
+@media (orientation:portrait) and (max-height:760px){body.multi{--D:min(92vw,max(236px,100vh - 354px))}body.tri{--D:min(92vw,max(236px,100vh - 380px))}.tri #box{padding:2px 4px}.tri #bet{bottom:6px}}
+@supports (height:1dvh){@media (orientation:portrait) and (max-height:760px){body.multi{--D:min(92vw,max(236px,100dvh - 354px))}body.tri{--D:min(92vw,max(236px,100dvh - 380px))}}}
+@media (orientation:portrait) and (max-height:600px){.multi #bet{grid-template-rows:auto 13px;gap:2px 6px;bottom:5px}.multi #sheet .nt{height:31px;font-size:17px}.multi #sheet .nt .lock{font-size:11px}.multi #sheet .pot b{font-size:13px}.multi #box{margin-bottom:53px!important}}
 @media (prefers-reduced-motion:reduce){.hurry .lock,.hurry #app::after{animation:none}}
 </style>
 </head>
@@ -605,7 +618,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
       <div id="hist"></div>
       <div id="box"><div id="sums"><button data-v="1" aria-label="add the other line">+</button><button data-v="-1" aria-label="subtract the other line">−</button></div><div id="eq"></div></div>
       <div id="stars"></div>
-      <div id="bet"><span>guess</span><button id="note" aria-label="guess"><span class="q">=</span><b id="noteN">?</b></button><span class="win">to win</span><div id="stack"><div class="cols"></div><b></b></div></div>
+      <div id="bet"><span>guess</span><button class="nt" id="note" data-k="0" aria-label="guess"><i class="lock"></i><span class="q">=</span><b id="noteN">?</b></button><span class="win">to win</span><div class="pot" id="stack" data-k="0"><div class="cols"></div><b></b></div><button class="nt" data-k="1" aria-label="guess"><i class="lock"></i><span class="q">=</span><b>?</b></button><div class="pot" data-k="1"><div class="cols"></div><b></b></div><button class="nt" data-k="2" aria-label="guess"><i class="lock"></i><span class="q">=</span><b>?</b></button><div class="pot" data-k="2"><div class="cols"></div><b></b></div></div>
     </section>
   </main>
   <div id="keys"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="0">0</button><button data-k="del" aria-label="erase"><svg viewBox="0 0 60 60"><g transform="rotate(-38 30 30)"><rect x="4" y="18" width="52" height="24" rx="5" fill="#ff7f9f"/><path d="M26 18h25a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H26z" fill="#3f86e0"/><rect x="24" y="18" width="5" height="24" fill="#fff"/><path d="M8 22h44" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/></g></svg></button><button data-k="neg" aria-label="minus">−</button><button data-k="ok" aria-label="ok">✓</button></div>
