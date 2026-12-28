@@ -15,7 +15,7 @@
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const keyOf = id => id ? KEY + '_' + id : KEY, RU = /^(ru|uk|be)/.test(navigator.language || ''), PLAYER = RU ? 'Игрок ' : 'Player ';
-  // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; lost: blasts
+  // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; mul: 1 writes multiplication as ×, 2 leaves it out, 0 as a dot; lost: blasts
   // in a row; caps: capsules opened, by tier; rd: the rounds, see step() in model.js (p of the round in play is in s)
   // rev: how many times it was written. Every write goes to two places, and what is read is the two together, see blend()
   const spare = id => KEY + '_spare_' + id;
@@ -223,8 +223,10 @@
   // the second bomb of a system: a red box, so that the shape tells them apart as well as the colour
   const BOX = `<span class="bomb box"><svg viewBox="0 0 100 112"><path d="M50 22C50 7 63 3 73 10" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><g class="sp"><circle cx="75" cy="9" r="7.5" fill="#ff9b1a"/><circle cx="75" cy="9" r="3.6" fill="#fff4c0"/></g>`
     + `<rect x="38" y="16" width="24" height="14" rx="3" fill="#8f1626"/><rect x="11" y="27" width="78" height="80" rx="12" fill="#e2293f" stroke="#8f1626" stroke-width="4"/><path d="M13 48H87M13 86H87" stroke="#8f1626" stroke-width="4"/><path d="M21 37H45" stroke="#ff9aa6" stroke-width="6" stroke-linecap="round"/><path d="M50 54l4.200 8.700 9.600 1.200-7 6.600 1.800 9.500-8.600-4.700-8.600 4.700 1.800-9.500-7-6.600 9.600-1.200z" fill="#ffe27a"/></svg></span>`;
+  // the sign of multiplication, as the player has chosen it. Two numbers side by side always need one: 2·3 is not 23
+  const mul = digit => save.mul == 1 ? '×' : save.mul == 2 && !digit ? '' : '·';
   // some bombs together, 3·x. They can be tapped: x is what the tap does, see the moves with bombs in model.js
-  const term = (n, x, mini, y) => `<span class="term${mini || x == null ? '' : ' tap'}"${mini || x == null ? '' : ` data-x="${x}"`}>${n == 1 ? '' : `<b>${n}</b><i>·</i>`}${bomb(mini, y)}</span>`;
+  const term = (n, x, mini, y) => `<span class="term${mini || x == null ? '' : ' tap'}"${mini || x == null ? '' : ` data-x="${x}"`}>${n == 1 ? '' : `<b>${n}</b><i>${mul()}</i>`}${bomb(mini, y)}</span>`;
   // ---- how much it is ----
   // Under a number stands as much as it says, in dots: every ten is a frame of ten, and past
   // twenty the frames fold into bars. What is taken away is hollow. A product is a pile: as many cards as it
@@ -259,7 +261,8 @@
     for (let i = n - 1; i > 0; i--) b += `<i class="pc" style="transform:translate(${(i * s).toFixed(3)}em,${(-i * s * .55).toFixed(3)}em)"></i>`;
     return `<span class="pile" style="margin-right:${((n - 1) * s).toFixed(2)}em">${b}<span class="pf">${h}</span></span>`;
   }
-  function lhsHtml(L, mini, y) {      // y: the bomb of this side is the second one
+  function lhsHtml(L, mini, y) {
+    const figure = i => { let j = i - 1; while (j >= 0 && L[j].k == 'd' && !save.frac) j--; return j >= 0 && (L[j].k == 'm' || L[j].k == 'r'); };      // does what is multiplied begin with a number      // y: the bomb of this side is the second one
     let h = bomb(mini, y), under = '', deepIn = false; const over = i => i && 'aby'.includes(L[i - 1].k);      // a product over a sum needs brackets
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
@@ -273,7 +276,7 @@
       }
       else if (l.k == 'a') h = `<span class="sh a${t}">${h}<span class="chip"${room(l.v, mini)}><i>${l.v < 0 ? '−' : '+'}</i><b>${Math.abs(l.v)}</b>${dots(l.v, mini)}</span></span>`;
       else if (l.k == 'n') h = `<span class="sh n${t}"><span class="chip"><b>−</b></span>${over(i) ? `<span class="par">${h}</span>` : h}</span>`;
-      else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>·</i></span>${pile(l.v, over(i) ? `<span class="par">${h}</span>` : h, mini)}</span>`;
+      else if (l.k == 'm') h = `<span class="sh m${t}"><span class="chip"><b>${l.v}</b><i>${mul(figure(i))}</i></span>${pile(l.v, over(i) ? `<span class="par">${h}</span>` : h, mini)}</span>`;
       else if (save.frac) h = `<span class="sh d${t}"><span class="num">${h}</span><span class="bar"></span><span class="chip"><b>${l.v}</b></span></span>`;
       else h = `<span class="sh d row${t}">${over(i) ? `<span class="par">${h}</span>` : h}<span class="chip"><i>÷</i><b>${l.v}</b></span></span>`;
     });
@@ -305,7 +308,7 @@
     if (op.k == 's') return (op.v < 0 ? '−' : '+') + ` (${lineHtml(P[op.on ? 0 : 1], true)})`;
     const v = l[(op.side == 'r' ? 'r' : '') + (op.z == 'y' ? 'b' : 'a')]; return (v < 0 ? '+' : '−') + term(Math.abs(v), null, true, op.z == 'y');
   }
-  const opHtml = op => op.k == 's' ? (op.v < 0 ? '−' : '+') : op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + '·') + bomb(true) : bomb(true) + '+' + bomb(true);
+  const opHtml = op => op.k == 's' ? (op.v < 0 ? '−' : '+') : op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + mul()) + bomb(true) : bomb(true) + '+' + bomb(true);
 
   function render() {
     eq.innerHTML = allHtml(S); focus(S.on);
@@ -570,8 +573,8 @@
   }
 
   // ---- one move ----
-  const toldIn = (P, i) => { const z = M.goes(P, i) == 'y' ? 'b' : 'a', v = Math.abs(P[1 - i][z] || P[1 - i]['r' + z]), h = lineHtml(P[i], true).split('<span class="eqs">=</span>')[1]; return v == 1 ? h : `${v}·` + (P[i].ra || P[i].rb ? `(${h})` : h); };
-  const times = h => { const v = Math.abs((S.layers.find(l => l.k == 'y') || { v: 1 }).v); return v == 1 ? h : `${v}·` + (S.sys.rx ? `(${h})` : h); };      // three red ones are three times all that a red one is
+  const toldIn = (P, i) => { const z = M.goes(P, i) == 'y' ? 'b' : 'a', v = Math.abs(P[1 - i][z] || P[1 - i]['r' + z]), h = lineHtml(P[i], true).split('<span class="eqs">=</span>')[1]; return v == 1 ? h : P[i].ra || P[i].rb ? `${v}${mul()}(${h})` : `${v}${mul(true)}${h}`; };
+  const times = h => { const v = Math.abs((S.layers.find(l => l.k == 'y') || { v: 1 }).v); return v == 1 ? h : S.sys.rx ? `${v}${mul()}(${h})` : `${v}${mul(true)}${h}`; };      // three red ones are three times all that a red one is
   function doOp(op, auto) {
     flush();
     if (S.phase != (auto ? 'demo' : 'play')) return;
@@ -1062,7 +1065,7 @@
   function newIn(k) {      // the buttons and the signs that no earlier round had
     const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = bomb(true), Y = bomb(true, 1);
     return c.segs.filter(v => not(o => o.segs, v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => not(o => o.primes, v)).map(v => ch('m', '×' + v)), first(o => o.flip) ? ch('n', '±') : [], first(o => o.recip) ? ch('r', '1/a') : [],
-      c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2·(' + B + '+' + Y + ')') : c.many ? ch('y', '3·' + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
+      c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2' + mul() + '(' + B + '+' + Y + ')') : c.many ? ch('y', '3' + mul() + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
   }
   const money = n => `<i class="coin"></i>${n.toLocaleString('ru')}`;
   const near = () => { const R = M.TOPICS[Math.max(0, M.topicOf(round()))].rounds; return R.slice(R.indexOf(round())).some(k => !mine(k) && M.price(k) <= purse(save) - S.due); };      // is there a round further on that the coins are enough for
@@ -1188,10 +1191,11 @@
   $('#pause').addEventListener('click', () => pause(true));
   $('#bag').addEventListener('click', () => pause(true, 'vault'));      // the game waits while the player looks at the coins
   $('#veil').addEventListener('pointerdown', () => { wake(); pause(false); });
-  // the one setting, on the pause screen: division in the line (x ÷ 2) or as a fraction bar
-  const optShow = () => { for (const b of document.querySelectorAll('#opt button')) b.classList.toggle('on', b.dataset.dots ? !save.plain : +b.dataset.frac == (save.frac ? 1 : 0)); };
-  for (const b of document.querySelectorAll('#opt button')) b.addEventListener('pointerdown', e => {
-    e.stopPropagation(); if (b.dataset.dots) save.plain = save.plain ? 0 : 1; else save.frac = +b.dataset.frac; keep(); optShow(); $('#hist').dataset.n = -1;
+  // the settings on the pause screen: division in the line (x ÷ 2) or as a fraction bar, dots under the numbers, and the
+  // sign of multiplication: 3·x, 3 × x or 3x
+  const optShow = () => { for (const b of document.querySelectorAll('#opt button,#mulo button')) b.classList.toggle('on', b.dataset.dots ? !save.plain : b.dataset.mul ? +b.dataset.mul == (save.mul || 0) : +b.dataset.frac == (save.frac ? 1 : 0)); };
+  for (const b of document.querySelectorAll('#opt button,#mulo button')) b.addEventListener('pointerdown', e => {
+    e.stopPropagation(); if (b.dataset.dots) save.plain = save.plain ? 0 : 1; else if (b.dataset.mul) save.mul = +b.dataset.mul; else save.frac = +b.dataset.frac; keep(); optShow(); $('#hist').dataset.n = -1;
     for (const h of S.hist) h.html = '';      // lines written the other way are dropped, the next ones follow the new way
     S.hist = []; render();
   });

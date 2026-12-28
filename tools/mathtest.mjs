@@ -451,6 +451,13 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   await sleep(1200); eq([await much(), await page.evaluate(() => document.querySelectorAll('.arr,.pc.gone').length)], [['2 6', 0, 0], 0], 'what is left of it');
   await page.evaluate(() => { NOIDMATH.level(7.2); NOIDMATH.set([['a', 13], ['m', 3]], 2); }); eq(await much(), ['', 0, 0], 'not in the high rounds'); await page.evaluate(() => { NOIDMATH.level(4.2); NOIDMATH.set([['a', 3], ['m', 2]], 2); });
   await tapAt('#pause'); await sleep(120); await tapAt('#opt [data-dots]'); await sleep(80); eq([await much(), await page.evaluate(() => NOIDMATH.save.plain)], [['', 0, 0], 1], 'and it can be switched off'); await tapAt('#opt [data-dots]'); eq((await much())[0], '3 10', 'and on again');
+  {      // the sign of multiplication: a dot, a cross, or none; between two numbers there is always one
+    const read = () => page.evaluate(() => { const c = document.querySelector('#eq').cloneNode(true); for (const e of c.querySelectorAll('svg')) e.replaceWith(e.classList.contains('dots') ? '' : 'b'); return c.textContent.replace(/\s/g, ''); });
+    await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.set([['m', 3], ['d', 4], ['m', 5]], 8); NOIDMATH.screen('veil'); }); const seen = [];
+    for (const k of [0, 1, 2]) { await tapAt(`#mulo [data-mul="${k}"]`); await sleep(60); seen.push(await read()); if (k == 2) await shot('math-17-signs'); }
+    eq(seen, ['5·3·b÷4=30', '5×3×b÷4=30', '5·3b÷4=30'], 'the sign of multiplication');
+    for (const [w, h] of [[320, 568], [844, 340]]) { await page.setViewport({ width: w, height: h, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200); ok(await page.evaluate(() => [...document.querySelectorAll('#veil > *')].filter(e => e.offsetHeight).every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })), `the pause screen fits ${w} by ${h}`); }
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(200); await tapAt('#mulo [data-mul="0"]'); await page.evaluate(() => NOIDMATH.screen('')); }
 
   // one over a, in the middle of the dial beside ±: 12 ÷ x = 3 is turned over
   await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.flush(); NOIDMATH.level(15.2); NOIDMATH.set([['r', 1], ['m', 12]], 4); });

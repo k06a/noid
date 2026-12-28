@@ -1,4 +1,7 @@
 [
+  { "v": "1.29", "date": "2026-12-28",
+    "en": ["The sign of multiplication can be chosen on the pause screen: a dot, a cross, or no sign at all"],
+    "ru": ["Знак умножения выбирается на экране паузы: точка, крестик или совсем без знака"] },
   { "v": "1.28", "date": "2026-12-28",
     "en": ["Seventy rounds instead of thirty: every ladder is longer, and there is a new topic, Odd dials, where the dial has 1, 3, 9 or only 3 and 5", "Rounds are bought with coins: the first in every topic is free, each next one costs more; what you have played stays open, and your coins are yours", "Rounds with harder numbers pay more, up to 256 coins"],
     "ru": ["Семьдесят раундов вместо тридцати: каждая тема стала длиннее, и есть новая, «Хитрый пульт», где на пульте 1, 3, 9 или только 3 и 5", "Раунды покупаются за монеты: первый в каждой теме бесплатный, каждый следующий дороже; всё сыгранное остаётся открытым, монеты сохраняются", "Раунды с трудными числами платят больше, до 256 монет"] },
