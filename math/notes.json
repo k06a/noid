@@ -1,4 +1,7 @@
 [
+  { "v": "1.25", "date": "2026-12-28",
+    "en": ["The map has two floors: eight topics, and in each its rounds from the simple to the hard; stars and progress stay", "Ten new rounds: big sums, big products, x below zero, 24 ÷ (bomb + 2), and more", "Systems are a topic of four rounds: the red bomb now comes with a multiplier and inside brackets"],
+    "ru": ["Карта в два этажа: восемь тем, а внутри каждой раунды от простого к сложному; звезды и прогресс на месте", "Десять новых раундов: большие суммы и произведения, ответ ниже нуля, 24 ÷ (бомба + 2) и другие", "Системы стали темой из четырех раундов: красная бомба теперь бывает с множителем и внутри скобок"] },
   { "v": "1.24", "date": "2026-12-28",
     "en": ["Every move takes its part of the reward: 15 as 16 − 1 is worth more than as 8 + 4 + 2 + 1", "After the guess the shortest way is free, and only wasted moves cost coins", "± turns a difference round: 5 − bomb becomes bomb − 5, and back"],
     "ru": ["Награду уменьшает каждый ход: 15 как 16 − 1 дороже, чем 8 + 4 + 2 + 1", "После догадки кратчайший путь бесплатный, монеты снимают только лишние ходы", "± переворачивает разность: 5 − бомба становится бомба − 5, и обратно"] },
