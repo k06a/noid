@@ -23,6 +23,13 @@
 // a number, or some x and a number, at the right. A move with `on: 1` is done to the second equation. When nothing is
 // left round its y ('ready') it says what y is, and { k: 'y' } puts that in the place of y in the first ('put'):
 // one equation with one bomb is left, and it opens as ever.
+//
+// In a free system (sys: { pair: [line, line] }, no layers) both equations are open and the player chooses: which one to
+// simplify, for which bomb, and what to put where. A line { a, b, n, ra, rb, r } reads a·x + b·y + n = ra·x + rb·y + r. The
+// dial does a line's both sides at once, `on` being the line. { k: 'x', z, side } takes the bombs z of one side away
+// from both, so they turn up at the other. A line that says what z is (z alone at the left) goes to where z stands in the
+// other line: { k: 'y' }, and it stays, for what is found there comes back into it. { k: 's', v } adds the other line to this one, or takes it away for
+// v = -1. It is open when a line says x = a number.
 (function (root) {
   'use strict';
 
@@ -66,6 +73,11 @@
     { d: [4, 4], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) + 5 = 9
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 150, many: true, as: 14 },    // y = x + 2, x + 3·y = 14
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 200, wrap: true, as: 14 },    // y = x + 2, 2·(x + y) + 3 = 19
+    // both equations are open. co: the numbers with the bombs, small ones first; one line at least has a bomb by itself (lone)
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2], lone: true, as: 14 },    // x + y = 10, x − y = 2
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 2, 3, 4], lone: true, free: true, as: 14 },    // 2·x + 3·y = 16, x − y + 4 = 7
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 1, as: 14 },    // 2·x + 3·y = 19, 5·x − 3·y = 16
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 2, as: 14 },    // 3·x + 2·y = 16, 3·x − 4·y = 4
   ];
   // The map has two floors: topics, and the rounds of each from the simple to the hard.
   const TOPICS = [
@@ -75,7 +87,7 @@
     { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 6, 8] },
     { id: 'many',  ru: 'Много бомб',          en: 'Many bombs',        rounds: [11, 20, 12, 21] },
     { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23] },
-    { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25] },
+    { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 28, 29] },
     { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 9, 10] },
   ];
   const ORDER = TOPICS.flatMap(t => t.rounds);
@@ -111,7 +123,11 @@
     [[['a', 2], ['r', 1], ['m', 24], ['a', 5]], 4],
     [[['y', 3]], 2, 0, [[], 4, 1]],
     [[['y', 1], ['m', 2], ['a', 3]], 3, 0, [[], 5, 1]],
-  ].map(([L, x, rx, y]) => task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
+    [[[1, 1], [1, -1]], 6, 4],
+    [[[2, 3], [1, -1, 4]], 5, 2],
+    [[[2, 3], [5, -3]], 5, 3],
+    [[[3, 2], [3, -4]], 4, 2],
+  ].map(([L, x, rx, y]) => Array.isArray(L[0]) && typeof L[0][0] == 'number' ? twin(x, rx, L.map(([a, b, n]) => lineOf(a, b, n || 0, x, rx))) : task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
   const MAXL = LEVELS.length - 1;
   function layersOf(L) { return L.map(([k, v]) => ({ k, v })); }
   // a task from its layers and the codes of its bombs: the right sides are worked out. two: { layers, y, rx }
@@ -120,6 +136,9 @@
     if (two) { t.y = two.y; t.sys = { layers: two.layers, rx: two.rx || 0, rhs: value(two.layers, two.y) - (two.rx || 0) * x }; }
     return t;
   }
+  // a line of a free system that is true for x and y, and a task of two of them
+  function lineOf(a, b, n, x, y, ra, rb) { ra = ra || 0; rb = rb || 0; return { a, b, n, ra, rb, r: a * x + b * y + n - ra * x - rb * y }; }
+  function twin(x, y, pair) { return { layers: [], x, y, rx: 0, rhs: 0, sys: { pair } }; }
   const KMAX = 99;      // no layer carries a number larger than this
 
   function cfg(level) {
@@ -162,12 +181,12 @@
   const clone = L => L.map(l => ({ k: l.k, v: l.k == 'b' ? l.v.slice() : l.v }));
   function total(a) { return a.reduce((s, v) => s + v, 0); }
   const sumlike = l => l.k == 'a' || l.k == 'b' || l.k == 'y';
-  const copySys = s => s && { layers: clone(s.layers), rhs: s.rhs, rx: s.rx };
-  const ready = s => !!s && !s.layers.length;      // the second equation says what y is
+  const copySys = s => s && (s.pair ? { pair: s.pair.map(l => Object.assign({}, l)) } : { layers: clone(s.layers), rhs: s.rhs, rx: s.rx });
+  const ready = s => !!s && !s.pair && !s.layers.length;      // the second equation says what y is
   // how deep the bomb is: what the stake counts. A bunch is two layers, for it is joined first and divided then
   // again. In a system the layers of the second equation count too, putting y in its place is one more, and then
   // comes what the first equation looks like after that
-  const depth = (L, rx, sys) => sys ? sys.layers.length + 1 + depth(put(L, opened(sys))) : L.reduce((n, l) => n + (l.k == 'b' ? 2 : 1), rx ? 1 : 0);
+  const depth = (L, rx, sys) => sys && sys.pair ? 2 + stages(sys.pair) : sys ? sys.layers.length + 1 + depth(put(L, opened(sys))) : L.reduce((n, l) => n + (l.k == 'b' ? 2 : 1), rx ? 1 : 0);
   function value(L, x, y) {
     let v = x;
     for (const l of L) v = l.k == 'a' ? v + l.v : l.k == 'y' ? v + l.v * y : l.k == 'b' ? v * total(l.v) : l.k == 'd' ? v / l.v : l.k == 'r' ? 1 / v : v * l.v;
@@ -200,8 +219,12 @@
   }
   const right = (rhs, rx) => !rx ? num(rhs) : rx < 0 && rhs > 0 ? rhs + ' − ' + right(0, -rx) : (rx == 1 ? 'x' : rx == -1 ? '−x' : rx + '·x') + (!rhs ? '' : rhs < 0 ? ' − ' : ' + ') + (rhs ? Math.abs(rhs) : '');
   // a whole task or state: with a system, "y + 3 = 8, 2·x + y = 11"
-  const say = t => (t.sys ? text(t.sys.layers).replace('x', 'y') + ' = ' + right(t.sys.rhs, t.sys.rx) + ', ' : '') + text(t.layers) + ' = ' + right(t.rhs, t.rx);
-  const opText = o => o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'r' ? '1/a' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
+  const lineText = l => {
+    const one = (a, b, n) => [[a, 'x'], [b, 'y'], [n, '']].filter(t => t[0]).map(([v, z], i) => (v < 0 ? i ? ' − ' : '−' : i ? ' + ' : '') + (z ? (Math.abs(v) == 1 ? '' : Math.abs(v) + '·') + z : Math.abs(v))).join('') || '0';
+    return one(l.a, l.b, l.n) + ' = ' + one(l.ra, l.rb, l.r);
+  };
+  const say = t => t.sys && t.sys.pair ? t.sys.pair.map(lineText).join(', ') : (t.sys ? text(t.sys.layers).replace('x', 'y') + ' = ' + right(t.sys.rhs, t.sys.rx) + ', ' : '') + text(t.layers) + ' = ' + right(t.rhs, t.rx);
+  const opText = o => o.k == 's' ? (o.v < 0 ? '−' : '+') + (o.on ? '↑' : '↓') : o.k == 'x' && o.z ? '→' + o.z : o.k == 'y' ? 'y' : o.k == 'x' ? (o.v ? '−' + (o.v == 1 ? '' : o.v) + 'x' : 'x + x') : o.k == 'n' ? '×(−1)' : o.k == 'r' ? '1/a' : o.k == 'a' ? (o.v < 0 ? '−' : '+') + Math.abs(o.v) : (o.k == 'm' ? '×' : '÷') + o.v;
 
   // neighbours of one family fold into one layer
   function tidy(L) {
@@ -221,7 +244,9 @@
   // st: { layers, rhs, rx, sys }. Returns { ok: false, why } with why 'frac' (the right side does not divide), 'big',
   // 'neg', 'deep'; or { ok: true, layers, rhs, rx, sys, was, fx } where fx is 'cancel', 'merge', 'share', 'flip' or 'wrap'.
   function apply(st, op, c) {
-    const sys = st.sys;
+    const sys = st.sys; if (sys && sys.pair) {
+      const r = pairMove(sys.pair, op, c); return r.ok && r.sys && !plans(r.sys.pair, c) ? { ok: false, why: 'big' } : r;      // a move after which the dial could not finish (11·x = 55 with no ÷11) is not made
+    }
     if (op.k == 'y') return ready(sys) ? { ok: true, layers: put(st.layers, sys), rhs: st.rhs, rx: st.rx || 0, sys: null, was: st.rhs, fx: 'put' } : { ok: false, why: 'deep' };
     if (op.on) {      // what is told by x may be short of a number: y = x − 2
       if (!sys || ready(sys)) return { ok: false, why: 'deep' };
@@ -316,8 +341,90 @@
     L.push({ k: same, v: p }); return 'wrap';
   }
 
+  // ---- a free system ----
+  const LS = { x: 'a', y: 'b' }, RS = { x: 'ra', y: 'rb' }, OTHER = { x: 'y', y: 'x' };
+  // which bomb a line says: x = 10 − y, y = 4
+  function tells(l) { for (const z of 'xy') if (l[LS[z]] == 1 && !l[LS[OTHER[z]]] && !l.n && !l[RS[z]]) return z; return null; }
+  // and whether that can go into the other line now
+  function goes(pair, i) { const z = tells(pair[i]), o = pair[1 - i]; return z && (o[LS[z]] || o[RS[z]]) ? z : null; }
+  function pairMove(pair, op, c) {
+    const P = pair.map(l => Object.assign({}, l)), i = op.on ? 1 : 0, l = P[i], o = P[1 - i], was = l.r, all = f => { for (const k of ['a', 'b', 'n', 'ra', 'rb', 'r']) l[k] = f(l[k], k) + 0; }; let fx = 'merge', at = i;
+    if (op.k == 'a') { fx = !l.n ? 'wrap' : l.n + op.v ? 'merge' : 'cancel'; l.n += op.v; l.r += op.v; }
+    else if (op.k == 'm') all(v => v * op.v);
+    else if (op.k == 'n') { fx = 'flip'; all(v => 0 - v); }
+    else if (op.k == 'd') { if (['a', 'b', 'n', 'ra', 'rb', 'r'].some(k => l[k] % op.v)) return { ok: false, why: 'frac' }; fx = 'cancel'; all(v => v / op.v); }
+    else if (op.k == 'x') {      // away from here and from there
+      const v = l[op.side == 'r' ? RS[op.z] : LS[op.z]]; if (!v || op.side != 'r' && !l[LS[OTHER[op.z]]]) return { ok: false, why: 'deep' };      // the last bombs stay at the left
+      l[LS[op.z]] -= v; l[RS[op.z]] -= v; fx = 'takeaway';
+    }
+    else if (op.k == 's') { if (!c.sum) return { ok: false, why: 'deep' }; all((v, k) => v + op.v * o[k]); fx = 'fuse'; }
+    else if (op.k == 'y') {      // what line i says goes into the other one
+      const z = goes(P, i), w = OTHER[z]; if (!z) return { ok: false, why: 'deep' };
+      for (const S of [[LS, 'n'], [RS, 'r']]) { const k = o[S[0][z]]; o[S[0][z]] = 0; o[S[0][w]] += k * l[RS[w]]; o[S[1]] += k * l.r; }
+      if (!o.a && !o.b && !o.n) Object.assign(o, { a: o.ra, b: o.rb, n: 0, ra: 0, rb: 0, r: 0 }); fx = 'put'; at = 1 - i;
+    }
+    else return { ok: false, why: 'deep' };
+    const t = P[at]; if (!t.a && !t.b) Object.assign(t, { a: t.ra, b: t.rb, n: t.r, ra: 0, rb: 0, r: t.n });      // no bombs at the left: the sides change places
+    // a bomb found and a number beside it are only written the usual way round
+    if ([t.a, t.b, t.ra, t.rb].some(v => Math.abs(v) > KMAX) || Math.abs(t.n) > c.lim || Math.abs(t.r) > c.lim) return { ok: false, why: 'big' };
+    const open = P.find(l => tells(l) == 'x' && !l.rb);
+    return open ? { ok: true, layers: [], rhs: open.r, rx: 0, sys: null, was, fx, line: at } : { ok: true, layers: [], rhs: 0, rx: 0, sys: { pair: P }, was, fx, line: at };
+  }
+  // A way through a free system: every way to begin is tried (which line, which bomb, by putting one
+  // into the other or by adding the lines) and carried on in the plain manner. Each is a list of moves that do work
+  const planMemo = new Map(), wayMemo = new Map(), keyOf = (pair, c) => pair.map(l => [l.a, l.b, l.n, l.ra, l.rb, l.r].join()).join('|') + '|' + c.segs.length + ',' + c.primes.length + ',' + (c.sum ? 1 : 0), keep = (memo, key, w) => { if (memo.size > 20000) memo.clear(); memo.set(key, w); return w; };
+  function plans(pair, c) {
+    const key = keyOf(pair, c); if (planMemo.has(key)) return planMemo.get(key);
+    const good = v => { const f = factors(Math.abs(v)); return f && f.every(p => c.primes.includes(p)) ? f : null; }; let best = null;
+    function go(plan) {      // plan(st): does its moves on st; a move that is refused ends it
+      const st = { P: pair, out: [], open: false }, say = { do(op) { if (st.open) return true; const r = pairMove(st.P, op, c); if (!r.ok) return false; st.out.push(op); if (!r.sys) st.open = true; else st.P = r.sys.pair; return true; }, line: i => st.P[i], get open() { return st.open; } };
+      if (plan(say) !== false && st.open && (!best || st.out.length < best.length)) best = st.out;
+    }
+    const alone = (s, i, z, early) => {      // z by itself at the left of line i
+      const w = OTHER[z], L = () => s.line(i), run = (k, on) => { for (const op of k) if (s.open) return true; else if (!s.do(Object.assign(op, { on }))) return false; return true; };
+      const share = () => { const k = L()[LS[z]]; if (!k) return false; if (k < 0 && !run([{ k: 'n', v: -1 }], i)) return false; const f = good(k); return !!f && run(f.map(v => ({ k: 'd', v })), i); };
+      if (s.open) return true;
+      if (L()[RS[z]] && !run([{ k: 'x', z, side: 'r' }], i)) return false;
+      if (!s.open && L()[LS[w]] && !run([{ k: 'x', z: w, side: 'l' }], i)) return false;
+      if (!s.open && early && !share()) return false;
+      if (!s.open && L().n && !run(addPath(-L().n, c.segs).map(v => ({ k: 'a', v })), i)) return false;
+      return s.open || share();
+    };
+    const rest = (s, j, w, early) => alone(s, j, w, early) && (s.open || s.do({ k: 'y', on: j }) && (s.open || alone(s, 1 - j, 'x', early)));      // line j has only w in it: it is found, and put into the other when it was not x
+    for (const early of [false, true]) for (const i of [0, 1]) for (const z of 'xy') {
+      go(s => alone(s, i, z, early) && (s.open || s.do({ k: 'y', on: i }) && rest(s, 1 - i, OTHER[z], early)));
+      if (tells(pair[i]) == z && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));
+      if (!pair[i][LS[OTHER[z]]] && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));      // one bomb left in it
+      if (c.sum) go(s => {      // z goes away when the lines are added up in line i
+        for (const j of [0, 1]) for (const q of 'xy') if (s.line(j)[RS[q]] && !s.do({ k: 'x', z: q, side: 'r', on: j })) return false;
+        const p = s.line(1 - i)[LS[z]], q = s.line(i)[LS[z]]; if (!p || !q) return false; const g = gcd(p, q), A = good(q / g), B = good(p / g); if (!A || !B) return false;
+        for (const v of A) if (!s.do({ k: 'm', v, on: 1 - i })) return false; for (const v of B) if (!s.do({ k: 'm', v, on: i })) return false;
+        return s.do({ k: 's', v: p * q > 0 ? -1 : 1, on: i }) && (s.open || rest(s, i, OTHER[z], early));
+      });
+    }
+    return keep(planMemo, key, best);
+  }
+  // The shortest one: from every place on the way it is asked again if there is a shorter one from there. What is left of a
+  // way is known at the places it goes through, so a player who follows it never hears that it has become longer
+  function ways(pair, c) {
+    const key = keyOf(pair, c); if (wayMemo.has(key)) return wayMemo.get(key);
+    let best = plans(pair, c), P = pair; if (!best) return null;
+    const note = (k, w) => { const was = wayMemo.get(k); return was && was.length <= w.length ? was : keep(wayMemo, k, w); }; note(key, best);
+    for (let j = 0; j < best.length - 1; j++) {
+      const r = pairMove(P, best[j], c); if (!r.ok || !r.sys) break; P = r.sys.pair;
+      const w = ways(P, c); if (w && w.length < best.length - j - 1) best = best.slice(0, j + 1).concat(w);
+    }
+    best = note(key, best); P = pair;
+    for (let j = 0; j < best.length - 1; j++) { const r = pairMove(P, best[j], c); if (!r.ok || !r.sys) break; P = r.sys.pair; note(keyOf(P, c), best.slice(j + 1)); }
+    return best;
+  }
+  const WIDE = { segs: [1, 2, 4, 8, 16], primes: PRIMES, sum: 1, lim: 999 };
+  // how many thoughts it takes: moves of one kind in one line are one
+  function stages(pair) { const w = ways(pair, WIDE) || []; return w.reduce((n, o, i) => n + (!i || o.k != w[i - 1].k || o.on != w[i - 1].on || 'xys'.includes(o.k) ? 1 : 0), 0); }
+
   // the moves that open the expression from the outside in, one layer after another
   function solve(L, c, rx, sys) {
+    if (sys && sys.pair) return (ways(sys.pair, c) || []).map(o => Object.assign({}, o));
     if (sys) return solve(sys.layers, c).map(o => Object.assign(o, { on: 1 })).concat({ k: 'y' }, solve(put(L, opened(sys)), c));
     const out = rx ? [{ k: 'x', v: rx }] : [];
     if (rx) L = bombs({ layers: L, rhs: 0, rx }, out[0], c).layers || L;
@@ -390,6 +497,20 @@
       if (y <= 0 || y == x || t.rhs <= 0 || t.rhs > c.cap || !told && t.sys.rhs <= 0 || !F.length || F.some(l => l.k == 'a' && !sums.includes(Math.abs(l.v))) || told && !onDial(a + many * kx)) continue;
       if (t.layers.concat(Y, F).every(l => l.k != 'a' || addCost(Math.abs(l.v), c.segs) < k.acts)) continue;
       return Object.assign(t, { par: par(L, c, 0, t.sys) });
+    }
+    // two open equations. The way through is counted, not planned: a task is taken when its shortest way is as long as the heat asks for
+    if (c.kinds == 'pair') for (let tries = 0; tries < 3000; tries++) {
+      const x = ri(c.x[0], c.x[1]), y = ri(c.x[0], c.x[1]), far = Math.max(2, Math.ceil(c.co.length * (.4 + .6 * k.size))), co = () => pick(c.co.slice(0, far)), P = [], sg = () => R() < .5 ? -1 : 1;
+      if (c.sum) {      // one bomb goes away when the lines are added; for sum 2 after one of them is multiplied
+        const z = R() < .5, m = c.sum > 1 ? pick(k.acts > 1 && R() < .4 ? [[2, 3], [3, 2]] : [[1, 2], [2, 1], [1, 3], [3, 1]]) : [1, 1], g = c.sum > 1 ? pick([1, 2]) : co(), s = sg(), u = [co(), co()];
+        const p = [g * m[0], s * g * m[1]]; for (const i of [0, 1]) P.push(z ? lineOf(u[i], p[i], 0, x, y) : lineOf(Math.abs(p[i]), s < 0 && i ? -u[i] : u[i], 0, x, y));
+        if (c.sum > 1 && P.some(l => Math.abs(l.a) == 1 || Math.abs(l.b) == 1)) continue;
+      } else { const lone = R() < .5; P.push(lineOf(co(), co(), 0, x, y), lone ? lineOf(1, sg() * co(), 0, x, y) : lineOf(co(), sg(), 0, x, y)); }
+      if (c.free && k.acts > 1) { const i = R() < .5 ? 0 : 1, n = sum() * sg(); P[i] = lineOf(P[i].a, P[i].b, n, x, y); }
+      if (R() < .5) P.reverse();
+      const [e, f] = P; if (x == y || P.some(l => l.r <= 0 || l.r > c.cap || tells(l)) || e.a * f.b == f.a * e.b) continue;
+      const t = twin(x, y, P), way = ways(P, c); if (!way || way.length < 2 + k.acts || way.length > 4 + 2 * k.acts) continue;
+      return Object.assign(t, { par: way.length });
     }
     // the bomb divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
     if (c.kinds == 'over') for (let tries = 0; tries < 2000; tries++) {
@@ -523,7 +644,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, detour, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, detour, tells, goes, lineOf, lineText, twin, ways, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);

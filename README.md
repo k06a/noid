@@ -182,6 +182,10 @@ new number flies into place. When the bomb stands alone, the number on the right
 - Topic 7 is systems of two equations with two bombs, `S.sys` being the second one (`🟥 + 3 = 8`, `2·💣 + 🟥 = 11`).
   The dial works on the lit line, a tap on the other line lights it. When a line says what the red bomb is, a tap puts
   that in its place in the other line, which is an ordinary equation from then on. The guess is always about the black bomb.
+- In rounds 7.5 to 7.8 both equations are open (`S.sys.pair`, `math/model.js`, "a free system"): a tap on a bomb of the lit line
+  takes it over to the other side, a line that says what a bomb is can be put into the other one and stays where it is, and in
+  7.7 and 7.8 the green + and − add the other line to the lit one or take it away. A move after which the dial could not finish
+  is dimmed, so there is no dead end; the price is counted from the shortest of all the ways (`ways`).
 - The vault (tap the coins in the top bar): every coin is drawn as a coin of its own (`vault.js`). What was there stands
   in stacks, a prize is thrown in by the handful and lies before them until the next visit; all coins are of one size.
   Above them each player's statistics: coins for a bomb, the last twenty prizes, right guesses, layers still on.
