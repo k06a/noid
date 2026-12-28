@@ -89,17 +89,17 @@
   }
   // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
-  const runOf = () => ({ v: M.LEVELS.length, lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
+  const runOf = () => ({ v: M.LEVELS.length, lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && S.task.sys.pair ? { pair: S.task.sys.pair, y: S.task.y } : S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
   function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
     const r = save.run;
     try {
       if (!r || r.lv != round() || !(r.t > 0) || !(r.T >= r.t)) return false;
-      const c = M.cfg(r.lv), layers = r.L.map(([k, v]) => ({ k, v })), task = M.task(layers, r.x, r.rx, r.sys && { layers: r.sys.L.map(([k, v]) => ({ k, v })), y: r.sys.y, rx: r.sys.rx }), hist = [];
+      const c = M.cfg(r.lv), layers = r.L.map(([k, v]) => ({ k, v })), task = r.sys && r.sys.pair ? M.twin(r.x, r.sys.y, r.sys.pair) : M.task(layers, r.x, r.rx, r.sys && { layers: r.sys.L.map(([k, v]) => ({ k, v })), y: r.sys.y, rx: r.sys.rx }), hist = [];
       task.par = M.par(layers, c, task.rx, task.sys);
       let st = { layers: M.clone(layers), rhs: task.rhs, rx: task.rx, sys: M.copySys(task.sys) };
-      for (const op of r.ops) { hist.push({ html: past(st, op), op }); st = M.apply(st, op, c); if (!st.ok) return false; }
-      if (st.sys) st.sys.shown = st.sys.rhs;
+      for (const op of r.ops) { hist.push({ html: past(st, op), op, name: callOf(st, op) }); st = M.apply(st, op, c); if (!st.ok) return false; }
+      if (st.sys && !st.sys.pair) st.sys.shown = st.sys.rhs;
       if (!depth(st) || !M.ratio(st.rhs)) return false;
       deal(true, { task, more: { layers: st.layers, sys: st.sys, on: st.sys && !M.ready(st.sys) && r.on ? 1 : 0, rx: st.rx, rhs: st.rhs, shown: st.rhs, moves: hist.length, hist, ops: r.ops, used: r.used, hinted: r.hinted, guess: r.guess, ahead: r.ahead, left: r.left, bet: r.bet, at0: r.at0 == null ? hist.length : r.at0, over: r.over || 0, was: r.was || null, t: r.t, T: r.T } });
       if (Array.isArray(r.draft)) { pick.draft = true; pick.neg = !!r.draft[0]; pick.s = '' + r.draft[1]; noteShow(); }
@@ -270,33 +270,50 @@
     });
     return `<span class="lhs">${h}</span>`;
   }
-  const colOf = op => op.k == 'r' ? 'var(--rec)' : op.k == 'y' ? 'var(--box)' : op.k == 'x' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
+  const colOf = op => op.k == 'r' ? 'var(--rec)' : op.k == 'y' ? 'var(--box)' : op.k == 'x' || op.k == 's' ? 'var(--good)' : op.k == 'a' ? 'var(--add)' : op.k == 'n' ? 'var(--neg)' : 'var(--mul)';
   const BRACE = '<svg class="brace" viewBox="0 0 12 100" preserveAspectRatio="none"><path d="M11 1C5 1 7 12 7 30 7 44 6 49 1 50 6 51 7 56 7 70 7 88 5 99 11 99" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
   // y: this is the second equation of a system
   const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx < 0 && n > 0 ? `<span class="rhs">${n}</span><i class="sgn">−</i>` + term(-rx, y ? null : rx, mini) : (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs"${room(n, mini || y)}>${rx ? n ? Math.abs(n) : '' : fmt(n)}${dots(n, mini || y)}</span>`);
   const sysHtml = (s, n, mini) => eqHtml(s.layers, n, mini, s.rx, 1);
+  // A line of a free system: the bombs of both kinds and a number at either side, what is not taken away first. Every bomb
+  // can be tapped (.mv): it goes over to the other side. shown: the number that still stands there while the next one flies in
+  function lineHtml(l, mini) {
+    const side = (a, b, n, s) => {
+      const T = [['x', a], ['y', b], ['', n]].filter(t => t[1]), at = T.findIndex(t => t[1] > 0); if (at > 0) T.unshift(...T.splice(at, 1));
+      return T.map(([z, v], i) => (i || v < 0 ? `<i class="sgn">${v < 0 ? '−' : '+'}</i>` : '') + (z ? `<span class="${mini ? 'mvs' : 'mv'}" data-z="${z}" data-side="${s}">${term(Math.abs(v), null, mini, z == 'y')}</span>` : s == 'r' ? `<span class="rhs">${Math.abs(v)}</span>` : `<b class="nn">${Math.abs(v)}</b>`)).join('');
+    };
+    const r = l.shown == null || l.ra || l.rb ? l.r : l.shown;
+    return `<span class="lhs">${side(l.a, l.b, l.n, 'l')}</span><span class="eqs">=</span>` + (l.ra || l.rb ? side(l.ra, l.rb, r, 'r') + (r ? '' : '<span class="rhs"></span>') : `<span class="rhs">${fmt(r)}</span>`);
+  }
+  const pairOf = t => t.sys && t.sys.pair, pairHtml = (P, mini) => `<span class="lines two">${BRACE}${P.map((l, i) => `<span class="ln${!mini && M.goes(P, i) ? ' ready' : ''}" data-l="${i}">${lineHtml(l, mini)}</span>`).join('')}</span>`;
   // a system is two lines, the second bomb above: it is found first. The line the dial works on is lit
-  const allHtml = (t, mini) => { const one = eqHtml(t.layers, mini ? t.rhs : S.shown, mini, t.rx); return t.sys ? `<span class="lines">${BRACE}<span class="ln${M.ready(t.sys) ? ' ready' : ''}" data-l="1">${sysHtml(t.sys, mini ? t.sys.rhs : t.sys.shown, mini)}</span><span class="ln" data-l="0">${one}</span></span>` : one; };
-  const past = (st, op) => op.on || op.k == 'y' ? sysHtml(st.sys, st.sys.rhs, true) : eqHtml(st.layers, st.rhs, true, st.rx);      // the line a move was done to, as it was
+  const allHtml = (t, mini) => { if (pairOf(t)) return pairHtml(pairOf(t), mini); const one = eqHtml(t.layers, mini ? t.rhs : S.shown, mini, t.rx); return t.sys ? `<span class="lines">${BRACE}<span class="ln${M.ready(t.sys) ? ' ready' : ''}" data-l="1">${sysHtml(t.sys, mini ? t.sys.rhs : t.sys.shown, mini)}</span><span class="ln" data-l="0">${one}</span></span>` : one; };
+  const past = (st, op) => pairOf(st) ? lineHtml(pairOf(st)[op.on || 0], true) : op.on || op.k == 'y' ? sysHtml(st.sys, st.sys.rhs, true) : eqHtml(st.layers, st.rhs, true, st.rx);      // the line a move was done to, as it was
   const row = l => S.sys && eq.querySelector(`.ln[data-l="${l}"]`) || eq;
-  const opHtml = op => op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + '·') + bomb(true) : bomb(true) + '+' + bomb(true);
+  // what a move is called. In a free system it depends on where it is made: the bombs that go over, the line that is added
+  function callOf(st, op) {
+    const P = pairOf(st), l = P && P[op.on || 0]; if (!P || !'xs'.includes(op.k)) return opHtml(op);
+    if (op.k == 's') return (op.v < 0 ? '−' : '+') + ` (${lineHtml(P[op.on ? 0 : 1], true)})`;
+    const v = l[(op.side == 'r' ? 'r' : '') + (op.z == 'y' ? 'b' : 'a')]; return (v < 0 ? '+' : '−') + term(Math.abs(v), null, true, op.z == 'y');
+  }
+  const opHtml = op => op.k == 's' ? (op.v < 0 ? '−' : '+') : op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + '·') + bomb(true) : bomb(true) + '+' + bomb(true);
 
   function render() {
     eq.innerHTML = allHtml(S); focus(S.on);
-    const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${opHtml(h.op)}</em></div>`).join('');
+    const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${h.name || opHtml(h.op)}</em></div>`).join('');
     if ($('#hist').dataset.n != S.hist.length) { $('#hist').innerHTML = hl; $('#hist').dataset.n = S.hist.length; }
     fit(); clockText(true); dims();
   }
   // which of two lines the dial works on
   function focus(l) {
-    S.on = l && S.sys && !M.ready(S.sys) ? 1 : 0;
+    S.on = l && S.sys && !M.ready(S.sys) ? 1 : 0; $('#sums').classList.toggle('on', !!(pairOf(S) && S.cfg.sum)); $('#sums').dataset.to = S.on;
     for (const e of eq.querySelectorAll('.ln')) e.classList.toggle('on', +e.dataset.l == S.on);
   }
   // the equation takes as much of the sheet as it can
   const BASE = 54;
   function fit(smooth) {      // smooth: the letters grow or shrink to their new size instead of jumping
-    const box = $('#box'), w = box.clientWidth - 22, h = box.clientHeight - 20, was = eq.style.fontSize;
-    eq.style.transition = 'none'; eq.style.fontSize = BASE + 'px';
+    const box = $('#box'), off = pairOf(S) && S.cfg.sum ? 46 : 0, w = box.clientWidth - 22 - off, h = box.clientHeight - 20, was = eq.style.fontSize;
+    eq.style.marginLeft = off + 'px'; eq.style.transition = 'none'; eq.style.fontSize = BASE + 'px';
     const k = Math.min(1, w / eq.offsetWidth, h / eq.offsetHeight), size = Math.max(11, BASE * k).toFixed(1) + 'px';
     eq.style.fontSize = smooth ? was : size;
     void eq.offsetWidth; eq.style.transition = ''; eq.style.fontSize = size;
@@ -312,10 +329,10 @@
   const RINGS = [[], [1], [1, 1], [1, 1, 1], [1, 1, 2], [1, 2, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3]];      // how many numbers lie in each ring, from the hub out
   const SPAN = { '+': [-135, 1], '-': [135, -1], '*': [-45, 1], '/': [-135, -1] };      // where an arm begins and which way it is read: from the left to the right, or from the top down
   const nums = arm => arm == '+' || arm == '-' ? S.cfg.segs : S.cfg.primes;
-  const toOp = (arm, v) => arm == 'y' ? { k: 'y' } : arm == 'x' ? { k: 'x', v } : S.on ? Object.assign(dialOp(arm, v), { on: 1 }) : dialOp(arm, v);
+  const toOp = (arm, v) => arm == 'y' ? pairOf(S) ? { k: 'y', on: v || 0 } : { k: 'y' } : arm == 's' ? { k: 's', v, on: S.on } : arm == 'x' ? v.z ? Object.assign({ k: 'x' }, v) : { k: 'x', v } : S.on ? Object.assign(dialOp(arm, v), { on: 1 }) : dialOp(arm, v);
   const dialOp = (arm, v) => arm == 'r' ? { k: 'r', v: 1 } : arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
-  const armOf = op => 'xyr'.includes(op.k) ? op.k : op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
-  const segEl = (arm, v) => arm == 'y' ? eq.querySelector('.ln.ready') : arm == 'x' ? eq.querySelector(`.tap[data-x="${v}"]`) : arm == 'n' || arm == 'r' ? dial.querySelector(arm == 'n' ? '.flip' : '.rec') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
+  const armOf = op => 'xyrs'.includes(op.k) ? op.k : op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
+  const segEl = (arm, v, op) => arm == 's' ? $(`#sums [data-v="${v}"]`) : op && pairOf(S) && (arm == 'x' || arm == 'y') ? eq.querySelector(`.ln[data-l="${op.on || 0}"]` + (arm == 'x' ? ` .mv[data-z="${op.z}"][data-side="${op.side}"]` : '')) : arm == 'y' ? eq.querySelector('.ln.ready') : arm == 'x' ? eq.querySelector(`.tap[data-x="${v}"]`) : arm == 'n' || arm == 'r' ? dial.querySelector(arm == 'n' ? '.flip' : '.rec') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
   const pt = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
   function cells(arm) {      // the numbers of an arm with their places: ring, middle and half width in degrees
     const list = nums(arm), [from, way] = SPAN[arm], res = []; let i = 0;
@@ -356,8 +373,10 @@
       if (el) el.classList.toggle('dim', live && !M.apply(S, toOp(arm, v), S.cfg).ok);
     }
     for (const el of eq.querySelectorAll('.tap')) el.classList.toggle('dim', live && !M.apply(S, toOp('x', +el.dataset.x), S.cfg).ok);
+    if (pairOf(S)) { for (const el of eq.querySelectorAll('.ln.ready')) if (!M.apply(S, { k: 'y', on: +el.dataset.l }, S.cfg).ok) el.classList.remove('ready'); for (const el of eq.querySelectorAll('.mv')) el.classList.toggle('dim', live && !M.apply(S, mvOp(el), S.cfg).ok); for (const v of [1, -1]) segEl('s', v).classList.toggle('dim', live && !M.apply(S, toOp('s', v), S.cfg).ok); }
     for (const w of ['n', 'r']) { const hub = segEl(w); if (hub) hub.classList.toggle('dim', live && !M.apply(S, toOp(w), S.cfg).ok); }
   }
+  const mvOp = el => ({ k: 'x', z: el.dataset.z, side: el.dataset.side, on: +el.closest('.ln').dataset.l });
   // which number is under the finger: [arm, value], 'hub', or null
   function segAt(e) {
     const r = dial.getBoundingClientRect(), u = (2 * D.R + 6) / r.width, x = (e.clientX - r.left - r.width / 2) * u, y = (e.clientY - r.top - r.height / 2) * u, d = Math.hypot(x, y);
@@ -393,6 +412,7 @@
   };
   dial.addEventListener('pointerup', e => lift(e, true));
   dial.addEventListener('pointercancel', e => lift(e, false));
+  for (const b of document.querySelectorAll('#sums button')) b.addEventListener('pointerdown', e => { e.stopPropagation(); wake(); kbArm(null); press('s', +b.dataset.v); });
   function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) { pickMove(); doOp(toOp(arm, v)); } }
 
   // bombs are tapped where they stand: at the right they are taken from both sides, in a bunch they are put together
@@ -401,6 +421,12 @@
     // stands in the other line, is put in its place
     const l = e.target.closest('.ln'); if (!l || S.phase != 'play' || S.paused || S.held) return;
     wake(); kbArm(null);
+    if (pairOf(S)) {      // a line that says what its bomb is goes to where that bomb stands. In any other the first tap is for the dial, and in the lit one a bomb goes over
+      const n = +l.dataset.l, m = e.target.closest('.mv'), z = M.goes(pairOf(S), 1 - n); if (l.classList.contains('ready')) return press('y', n);
+      if (m && m.dataset.z == z) return press('y', 1 - n);
+      if (m && S.on == n) { const { z, side, on } = mvOp(m); return press('x', { z, side, on }); }
+      if (S.on != n) { flush(); focus(n); dims(); keepRun(); SND.key(); } return;
+    }
     if (M.ready(S.sys)) { if (l.dataset.l == 1 || e.target.closest('.box')) press('y'); return; }
     if (S.on != +l.dataset.l) { flush(); focus(+l.dataset.l); dims(); keepRun(); SND.key(); }
   });
@@ -455,6 +481,12 @@
     if (S.cfg.flip && /^([±~nNтТ]|F9)$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('n', 1); }
     if (/^[bBиИ]$/.test(e.key) && eq.querySelector('.tap')) { e.preventDefault(); kbArm(null); return press('x', S.rx); }
     if (S.cfg.recip && /^[rRкКiI]$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('r', 1); }
+    if (pairOf(S) && /^[yYнН]$/.test(e.key)) { const n = [0, 1].find(i => M.goes(pairOf(S), i)); e.preventDefault(); kbArm(null); return n == null ? nope(eq) : press('y', n); }
+    if (pairOf(S) && /^[bBиИrRкК]$/.test(e.key)) {      // b, r: the black or the red bomb of the lit line goes over
+      const z = /[bBиИ]/.test(e.key) ? 'x' : 'y', el = eq.querySelector(`.ln.on .mv[data-side="r"][data-z="${z}"]`) || eq.querySelector(`.ln.on .mv[data-z="${z}"]`);
+      e.preventDefault(); kbArm(null); return el ? press('x', { z, side: el.dataset.side, on: S.on }) : nope(eq);
+    }
+    if (pairOf(S) && S.cfg.sum && /^[sSыЫaAфФ]$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('s', /[aAфФ]/.test(e.key) ? 1 : -1); }      // a: add the other line, s: subtract it
     if (S.sys && (/^[yYнН]$/.test(e.key) || M.ready(S.sys) && /^[bBиИ]$/.test(e.key))) { e.preventDefault(); kbArm(null); return press('y'); }
     if (S.sys && e.key == 'Tab') { e.preventDefault(); kbArm(null); focus(1 - S.on); return dims(); }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); return kbDigit(e.key); }
@@ -475,7 +507,7 @@
     return el;
   }
   // the colours of the operations as the light show knows them, and how deep into the task the player is: 0 .. 1
-  const HUE = { r: '#19c2b0', y: '#ff4a5e', x: '#48e06c', a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
+  const HUE = { r: '#19c2b0', y: '#ff4a5e', x: '#48e06c', s: '#48e06c', a: '#3f93ff', m: '#ff9a2e', d: '#ff9a2e', n: '#a56bff' };
   const depth = o => M.depth(o.layers, o.rx, o.sys), deep = () => 1 - depth(S) / Math.max(1, depth(S.task));
   const spot = (on, at) => { const d = $('#dim'); if (at) { d.style.setProperty('--x', at[0] + 'px'); d.style.setProperty('--y', at[1] + 'px'); } body.classList.toggle('dark', on); };
   // the little card under the right side where the sum is done: "÷2 = 5"
@@ -529,32 +561,34 @@
   }
 
   // ---- one move ----
+  const toldIn = (P, i) => { const z = M.goes(P, i) == 'y' ? 'b' : 'a', v = Math.abs(P[1 - i][z] || P[1 - i]['r' + z]), h = lineHtml(P[i], true).split('<span class="eqs">=</span>')[1]; return v == 1 ? h : `${v}·` + (P[i].ra || P[i].rb ? `(${h})` : h); };
   const times = h => { const v = Math.abs((S.layers.find(l => l.k == 'y') || { v: 1 }).v); return v == 1 ? h : `${v}·` + (S.sys.rx ? `(${h})` : h); };      // three red ones are three times all that a red one is
   function doOp(op, auto) {
     flush();
     if (S.phase != (auto ? 'demo' : 'play')) return;
-    if (op.k != 'y' && S.sys && S.on != (op.on || 0)) focus(op.on);
-    const told = op.k == 'y' && M.ready(S.sys) && times(sysHtml(S.sys, S.sys.rhs, true).split('<span class="eqs">=</span>')[1]), li = op.on ? 1 : 0, at = row(li), arm = armOf(op), seg = segEl(arm, op.v), col = colOf(op), r = M.apply(S, op, S.cfg);
-    for (const el of document.querySelectorAll('#dial .hint,#dial .new,#eq .ln.hint')) el.classList.remove('hint', 'new');
+    const P = pairOf(S); if (S.sys && (P || op.k != 'y') && S.on != (op.on || 0)) focus(op.on);
+    const told = P ? op.k == 'y' && M.goes(P, op.on || 0) && toldIn(P, op.on || 0) : op.k == 'y' && M.ready(S.sys) && times(sysHtml(S.sys, S.sys.rhs, true).split('<span class="eqs">=</span>')[1]), li = op.on ? 1 : 0, at = row(li), arm = armOf(op), seg = segEl(arm, op.v, op), name = callOf(S, op), col = colOf(op), r = M.apply(S, op, S.cfg);
+    for (const el of document.querySelectorAll('#dial .hint,#dial .new,#eq .hint,#sums .hint')) el.classList.remove('hint', 'new');
     if (!r.ok) {      // the move cannot be made: say where it breaks
       nope(seg); buzz(30); FX.kick(3); FX.sparks(seg ? mid(seg) : mid(dial), ['#ff4a36', '#ff9a7a'], 10, 200);
       const n = at.querySelector(r.why == 'deep' ? '.lhs' : '.rhs'); n.classList.remove('no'); void n.offsetWidth; n.classList.add('no');
-      if (r.why != 'deep') {      // what the right side would have become, in red: 5 ÷ 2 is not whole, 3 − 8 is below zero
-        const u = (li ? S.sys : S).rhs, v = op.k == 'a' ? u + op.v : op.k == 'n' ? -u : op.k == 'r' ? 1 / u : op.k == 'm' ? u * op.v : u / op.v, bad = card(at, col, opHtml(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
+      if (r.why != 'deep' && !'xys'.includes(op.k)) {      // what the right side would have become, in red: 5 ÷ 2 is not whole, 3 − 8 is below zero
+        const u = P ? P[li].r : (li ? S.sys : S).rhs, v = op.k == 'a' ? u + op.v : op.k == 'n' ? -u : op.k == 'r' ? 1 / u : op.k == 'm' ? u * op.v : u / op.v, bad = card(at, col, opHtml(op), (v < 0 ? '−' : '') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 }), true);
         setTimeout(() => bad.remove(), 800);
       }
       return;
     }
     const hue = HUE[op.k];
-    S.hist.push({ html: past(S, op), op }); if (!auto) S.ops.push(op);
-    if (r.sys) r.sys.shown = li ? S.sys.shown : r.sys.rhs;
-    S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.sys = r.sys; S.on = r.sys && !M.ready(r.sys) ? li : 0; S.moves++; S.idle = 0;
+    S.hist.push({ html: past(S, op), op, name }); if (!auto) S.ops.push(op);
+    if (P) { const own = 'xys'.includes(op.k); if (r.sys) { if (!own) r.sys.pair[li].shown = r.was; } else S.shown = own ? r.rhs : r.was; }
+    else if (r.sys) r.sys.shown = li ? S.sys.shown : r.sys.rhs;
+    S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.sys = r.sys; S.on = P ? r.sys ? M.goes(r.sys.pair, r.line) ? 1 - r.line : r.line : 0 : r.sys && !M.ready(r.sys) ? li : 0; S.moves++; S.idle = 0;
     if (!auto) { S.started = true; body.classList.remove('idle'); S.left = Math.min(S.left, depth(S) / depth(S.task)); if (depth(S)) { priced(); if (stackNow() < stackN) sword(); } }
     const done = !depth(S);
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
-    const from = seg ? mid(seg) : mid(dial), putIn = op.k == 'y', main = putIn ? eq.querySelector('.ln[data-l="0"]') : at, topChip = putIn ? main.querySelector('.box') : at.querySelector('.sh.top>.chip') || at.querySelector('.bomb'), num = main.querySelector('.rhs');
-    const lt = mid(topChip), topBox = (main.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), own = op.k == 'x' || putIn, label = told || opHtml(op);      // own: a move with bombs, the number stays as it is
+    const putIn = op.k == 'y', far = P && op.k == 's' ? row(1 - li) : null, from = far ? mid(far) : seg ? mid(seg) : mid(dial), main = P ? row(r.line) : putIn ? eq.querySelector('.ln[data-l="0"]') : at, topChip = P ? putIn ? main.querySelector(`.mv[data-z="${M.tells(P[li])}"]`) : op.k == 'x' ? op.side == 'l' ? at.querySelector('.rhs') : at.querySelector('.lhs') : at.querySelector('.lhs') : putIn ? main.querySelector('.box') : at.querySelector('.sh.top>.chip') || at.querySelector('.bomb'), num = main.querySelector('.rhs');
+    const lt = mid(topChip), topBox = (main.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), own = 'xs'.includes(op.k) || putIn, label = told || name;      // own: a move with bombs, the number stays as it is
     const cards = op.k == 'd' && r.fx != 'wrap' ? [...at.querySelectorAll('.pile')].slice(0, 1).flatMap(p => [...p.querySelectorAll(':scope>.pc')]).map(c => c.getBoundingClientRect()) : [];
     let calc = null, run = null; const parts = L => [L.querySelector('.sh.top>.chip'), [...L.querySelectorAll('.sh.top>:not(.chip)')].map(e => e.matches('.sh.n') ? e.lastElementChild : e)[0]], sat = r.fx == 'flip' ? parts(at).map(e => e && mid(e)) : null;
     play([
@@ -567,7 +601,7 @@
       [240, fast => {      // the operation lands: the left side changes its shape, the right side shows the sum being done
         if (fast) return;
         render(); SND[r.fx](); buzz(8);
-        const at = row(li), top = at.querySelector('.sh.top');
+        const at = P ? row(r.line) : row(li), top = at.querySelector('.sh.top');
         // the deeper into the bomb, the harder every layer breaks
         const k = deep(), wide = Math.max(40, topBox.width / 2);
         if (r.fx == 'wrap') { top && top.classList.add('born'); FX.gather(lt, [hue, '#fff'], 22, 130, .3); FX.shock(lt[0], lt[1], -.5, 520, hue); }
@@ -585,7 +619,7 @@
           FX.glow(lt, hue, 52 + k * 34, .3); FX.shock(lt[0], lt[1], .75 + k * .5, 640, hue); FX.kick(4 + k * 6); FX.punch(lt, .015 + k * .025);
         }
         if (own) return;
-        const now = li ? r.sys : r; if (cards.length) { const n = cards.length + 1; thin(cards.slice(0, n - n / op.v)); }
+        const now = P ? r.sys ? { rhs: r.sys.pair[li].r, rx: r.sys.pair[li].ra || r.sys.pair[li].rb } : r : li ? r.sys : r; if (cards.length) { const n = cards.length + 1; thin(cards.slice(0, n - n / op.v)); }
         if (now.rx) calc = card(at, col, label, fmt(now.rhs)); else { run = runIn(at, col, label, fmt(now.rhs)); lay(at, op, r.was, now.rhs); }
       }],
       [own ? 0 : 200, fast => { if (!fast && run) { run.classList.add('done'); SND.key(); } }],      // "= 5" is written after it
@@ -603,7 +637,7 @@
         for (const el of calc.querySelectorAll('u,span')) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
       }],
       [230, fast => {
-        S.shown = S.rhs; if (S.sys) S.sys.shown = S.sys.rhs;
+        S.shown = S.rhs; if (pairOf(S)) for (const l of S.sys.pair) delete l.shown; else if (S.sys) S.sys.shown = S.sys.rhs;
         if (calc) calc.remove();
         if (fast || own) render(); else { render(); const n = row(li).querySelector('.rhs'); n.classList.add('bump'); const p = mid(n); FX.sparks(p, [hue, '#fff'], 14, 240); FX.glow(p, hue, 40, .3); }
         if (done) auto ? endDemo() : win();
@@ -874,7 +908,7 @@
     play([[1500, () => demo()]]);
   }
   // then the same task opens by itself, move by move, the way it is done
-  const twoOf = t => { S.sys = M.copySys(t.sys) || null; if (S.sys) S.sys.shown = S.sys.rhs; S.on = S.sys && !M.ready(S.sys) ? 1 : 0; };      // the second equation of a task as it begins
+  const twoOf = t => { S.sys = M.copySys(t.sys) || null; if (S.sys) S.sys.shown = S.sys.rhs; S.on = S.sys && !pairOf(S) && !M.ready(S.sys) ? 1 : 0; };      // the second equation of a task as it begins
   let demoQ = [], demoTimer = 0;
   function demo() {
     S.phase = 'demo'; S.layers = M.clone(S.task.layers); S.rx = S.task.rx || 0; S.rhs = S.shown = S.task.rhs; S.hist = []; twoOf(S.task);
@@ -886,8 +920,8 @@
   function demoNext() {
     const op = demoQ.shift();
     if (S.phase != 'demo' || !op) return;
-    if (S.sys && op.k != 'y') focus(op.on);
-    const seg = segEl(armOf(op), op.v);
+    if (S.sys && (pairOf(S) || op.k != 'y')) focus(op.on);
+    const seg = segEl(armOf(op), op.v, op);
     if (seg) { seg.classList.add('hot'); setTimeout(() => seg.classList.remove('hot'), 320); }
     doOp(op, true);
   }
@@ -978,10 +1012,10 @@
       if (!pick.draft || now - pick.at > 4000) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
       const fresh = save.n < 2, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
-      if (S.phase == 'play' && S.idle > a) { const top = S.sys && M.ready(S.sys) ? eq.querySelector('.ln.ready') : S.sys ? row(1).querySelector('.sh.top') : (S.rx || S.layers.length && S.layers[S.layers.length - 1].k == 'b') && eq.querySelector(`.tap[data-x="${S.rx}"]`) || eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
-      if (S.phase == 'play' && S.idle > b && !document.querySelector('#dial .hint,#eq .ln.hint')) {
-        const op = M.solve(S.layers, S.cfg, S.rx, S.sys)[0]; if (op && op.on && !S.on) { focus(1); dims(); }
-        const el = op && segEl(armOf(op), op.v);
+      if (S.phase == 'play' && S.idle > a) { const top = S.sys && (M.ready(S.sys) || pairOf(S)) ? eq.querySelector('.ln.ready') || eq.querySelector('.ln.on .mv:not(.dim)') : S.sys ? row(1).querySelector('.sh.top') : (S.rx || S.layers.length && S.layers[S.layers.length - 1].k == 'b') && eq.querySelector(`.tap[data-x="${S.rx}"]`) || eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
+      if (S.phase == 'play' && S.idle > b && !document.querySelector('#dial .hint,#sums .hint,#eq .hint')) {
+        const op = M.solve(S.layers, S.cfg, S.rx, S.sys)[0]; if (op && (pairOf(S) ? S.on != (op.on || 0) : op.on && !S.on)) { focus(op.on); dims(); }
+        const el = op && segEl(armOf(op), op.v, op);
         if (el) { el.classList.add('hint'); S.hinted = true; }
       }
     }
@@ -1017,7 +1051,7 @@
   function newIn(k) {      // the buttons and the signs that no earlier round had
     const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = bomb(true), Y = bomb(true, 1);
     return c.segs.filter(v => not(o => o.segs, v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => not(o => o.primes, v)).map(v => ch('m', '×' + v)), first(o => o.flip) ? ch('n', '±') : [], first(o => o.recip) ? ch('r', '1/a') : [],
-      c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2·(' + B + '+' + Y + ')') : c.many ? ch('y', '3·' + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
+      c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2·(' + B + '+' + Y + ')') : c.many ? ch('y', '3·' + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
   }
   function mapShow({ done, ease, all: up, topic }) {
     const r = round(), lit = done != null ? done : ease != null ? ease : r, t = up ? -1 : topic != null ? topic : M.topicOf(lit), box = $('#rounds'), T = M.TOPICS[t]; save.rd[r].p = save.s % 1;
@@ -1183,6 +1217,10 @@
       Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(depth(S.task)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+    },
+    pair(x, y, a, b, started) {      // pair(6, 4, [1, 1], [1, -1, 3]): x + y = 10, x − y + 3 = 5
+      NOIDMATH.set([['a', 1]], 1); const task = M.twin(x, y, [a, b].map(([p, q, n]) => M.lineOf(p, q, n || 0, x, y))); task.par = M.par([], S.cfg, 0, task.sys);
+      Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(depth(task)); S.need = needs(); stackShow(true); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.say(S),
