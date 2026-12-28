@@ -1,4 +1,4 @@
-// NOID Math: the screen. A wooden table, a sheet of squared paper with the equation, a bomb where x stands, and a
+// NOID Math: the screen. A wooden table, a sheet of squared paper with the equation, a lock where x stands, and a
 // round joystick: sums up and down (powers of two), products right and left (primes). The rules are in model.js.
 (function () {
   'use strict';
@@ -15,20 +15,20 @@
   const read = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const keyOf = id => id ? KEY + '_' + id : KEY, RU = /^(ru|uk|be)/.test(navigator.language || ''), PLAYER = RU ? 'Игрок ' : 'Player ';
-  // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; mul: 1 writes multiplication as ×, 2 leaves it out, 0 as a dot; lost: blasts
+  // s: the round and how far through it; frac: 1 writes division as a fraction bar, 0 in the line with ÷; mul: 1 writes multiplication as ×, 2 leaves it out, 0 as a dot; lost: times in a row that the clock ran out
   // in a row; caps: capsules opened, by tier; rd: the rounds, see step() in model.js (p of the round in play is in s)
   // rev: how many times it was written. Every write goes to two places, and what is read is the two together, see blend()
   const spare = id => KEY + '_spare_' + id;
-  // A tab of an older version does not know the rounds added since and deals a bomb of its own over the one there is. So a
-  // bomb of a newer round is kept in one more place, and taken from there when the one in the save is by such a tab
+  // A tab of an older version does not know the rounds added since and deals a lock of its own over the one there is. So a
+  // lock of a newer round is kept in one more place, and taken from there when the one in the save is by such a tab
   const table = id => KEY + '_table_' + id;
   function open(id) {
     const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0, rev: 0 }, blend(read(keyOf(id)), read(spare(id)))), had = Array.isArray(o.rd) ? o.rd : null;
     if (!Array.isArray(o.caps) || o.caps.length != 9) o.caps = Array(9).fill(0);
-    // won: coins earned ever, whatever becomes of them; last: the prizes of the last bombs; g, gok: guesses written and
+    // won: coins earned ever, whatever becomes of them; last: the prizes of the last locks; g, gok: guesses written and
     // right ones; deep: the layers that were still on at the right ones, added up. From before they were counted: coins
     // had nowhere to go, so all that is there was earned
-    if (o.heat == null) o.heat = Math.min(2, o.n / 8);      // how hard the bombs are made, see model.js; from before it was kept: a calm start
+    if (o.heat == null) o.heat = Math.min(2, o.n / 8);      // how hard the locks are made, see model.js; from before it was kept: a calm start
     if (o.won == null) o.won = o.coins;
     if (!Array.isArray(o.last)) o.last = [];
     const past = !o.own; if (past) o.own = {};
@@ -44,8 +44,8 @@
     return o;
   }
   // The same save can be open in several tabs, and a tab left behind knows only what there was when it was opened. So a
-  // save is never written over one that has gone further: the two are joined. What is earned (bombs, coins, capsules,
-  // stars) never goes down; the rest is taken from the one with more bombs opened, then from the one written more times.
+  // save is never written over one that has gone further: the two are joined. What is earned (locks, coins, capsules,
+  // stars) never goes down; the rest is taken from the one with more locks opened, then from the one written more times.
   // Versions before 1.14 write without looking: the spare copy, which they do not know, is what their write is joined to.
   const ahead = (a, b) => (a.n || 0) - (b.n || 0) || (a.rev || 0) - (b.rev || 0);
   function blend(a, b) {
@@ -71,7 +71,7 @@
   const keepAll = () => write(KEY + '_saves', all);
   // the list as it is now: another tab may have added, renamed or deleted a player
   function listNow() { const o = read(KEY + '_saves'); if (o && Array.isArray(o.list) && o.list.length) { all.list = o.list; all.mute = o.mute; } return all.list.some(a => a.id == all.cur); }
-  // joins what another tab has written since; true when that tab has gone further, so the bomb on this table is an old one
+  // joins what another tab has written since; true when that tab has gone further, so the lock on this table is an old one
   function look() {
     const now = raw(); if (now == seen) return behind;
     seen = now; const o = now && read(keyOf(all.cur)); if (!o) return behind;
@@ -91,16 +91,16 @@
   function catchUp(rest) {      // rest: the other tab is the one being played, this one waits
     if (!listNow()) { useSave(all.list[0].id); return pause(true, 'saves'); }
     if (!look()) return;
-    if (rest || document.hidden) return pause(true, S.screen || 'veil');      // the other tab is being played: this one waits and writes nothing, or it would push out the bomb over there
+    if (rest || document.hidden) return pause(true, S.screen || 'veil');      // the other tab is being played: this one waits and writes nothing, or it would push out the lock over there
     behind = false; const at = S.screen, on = S.paused;
     S.passed = null; optShow(); if (!resume()) deal(true);
     hud(); if (on) pause(true, at || 'veil');
   }
-  // The bomb on the table is kept too, with every move and every second, so a reload or an update puts it back as it
+  // The lock on the table is kept too, with every move and every second, so a reload or an update puts it back as it
   // was. What is written is the task and the moves done on it; the rest is worked out again by the rules.
   const runOf = () => ({ v: M.LEVELS.length, lv: S.cfg.level, L: S.task.layers.map(l => [l.k, l.v]), rx: S.task.rx, x: S.task.x, sys: S.task.sys && S.task.sys.pair ? { pair: S.task.sys.pair, y: S.task.y } : S.task.sys && { L: S.task.sys.layers.map(l => [l.k, l.v]), rx: S.task.sys.rx, y: S.task.y }, on: S.on, ops: S.ops, t: S.t, T: S.T, used: S.used, hinted: S.hinted, guess: S.guess, ahead: S.ahead, left: S.left, bet: S.bet, at0: S.at0, over: S.over, was: S.was, draft: pick.draft ? [pick.neg, pick.s] : null, screen: S.screen || '', at: Date.now() });
   const keepRun = () => { if (S.phase == 'play' && S.task) keep(); };
-  function resume() {      // puts the kept bomb back; false when there is none, or it does not fit the rules any more
+  function resume() {      // puts the kept lock back; false when there is none, or it does not fit the rules any more
     const r = save.run;
     try {
       if (!r || r.lv != round() || !(r.t > 0) || !(r.T >= r.t)) return false;
@@ -117,7 +117,7 @@
   }
 
   // ---- the state of the table ----
-  // phase: 'play' the fuse burns, 'won' the bomb is open, 'boom', 'demo' the answer is shown move by move
+  // phase: 'play' the clock runs, 'won' the lock is open, 'late' it opened by itself, 'demo' the answer is shown move by move
   // sys: the second equation of a system, or null; on: 1 while the dial works on it
   const S = { phase: 'play', layers: [], sys: null, on: 0, rx: 0, rhs: 0, shown: 0, moves: 0, hist: [], T: 1, t: 1, started: false, hinted: false, idle: 0, used: 0, guess: null, ahead: 0, full: 0, pot: 0, need: 0, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0, task: null, cfg: M.cfg(0), paused: false };
   const eq = $('#eq'), sheet = $('#sheet'), dial = $('#dial'), fx = $('#fx'), body = document.body;
@@ -180,7 +180,8 @@
     blade() { hiss(.3, .13, 700, 5200); tone(2600, .3, 'triangle', .035, 3400, .2); tone(3900, .22, 'sine', .02, 0, .22); },
     key() { tone(900, .03, 'square', .03); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'triangle', .13, 0, i * .08)); },
-    boom() { noise(1.3, .9); tone(130, 1.1, 'sine', .5, 28); tone(70, .5, 'sawtooth', .12, 30); hiss(.5, .2, 2400, 200); },
+    key() { tone(900, .04, 'square', .05); tone(700, .04, 'square', .05, 0, .09); tone(520, .05, 'square', .06, 0, .18); },
+    clack() { noise(.06, .3); tone(1500, .05, 'square', .06, 700); tone(210, .16, 'sine', .3, 120); tone(440, .25, 'triangle', .1, 330, .1); },
   };
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -215,18 +216,19 @@
   }
 
   // ---- the equation as it is written on the sheet ----
-  const bomb = (mini, y) => y ? BOX : `<span class="bomb"><svg viewBox="0 0 100 112"><path d="M50 18C50 5 63 1 73 8" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/>`
-    + `<g class="sp"><circle cx="75" cy="8" r="7.5" fill="#ff9b1a"/><circle cx="75" cy="8" r="3.6" fill="#fff4c0"/></g>`
-    + `<rect x="38" y="13" width="24" height="15" rx="3" fill="#3d414d"/><circle cx="50" cy="67" r="42" fill="url(#bombBody)"/>`
-    + `<ellipse cx="31" cy="43" rx="12" ry="6" fill="rgba(255,255,255,.2)" transform="rotate(-38 31 43)"/>`
-    + (mini ? '' : `<rect class="scr" x="19" y="52" width="62" height="32" rx="7" fill="#170707" stroke="#5c606b" stroke-width="2.5"/><text class="tm" x="50" y="68.5"></text>`) + `</svg></span>`;
-  // the second bomb of a system: a red box, so that the shape tells them apart as well as the colour
-  const BOX = `<span class="bomb box"><svg viewBox="0 0 100 112"><path d="M50 22C50 7 63 3 73 10" fill="none" stroke="#a8875a" stroke-width="4.5" stroke-linecap="round"/><g class="sp"><circle cx="75" cy="9" r="7.5" fill="#ff9b1a"/><circle cx="75" cy="9" r="3.6" fill="#fff4c0"/></g>`
-    + `<rect x="38" y="16" width="24" height="14" rx="3" fill="#8f1626"/><rect x="11" y="27" width="78" height="80" rx="12" fill="#e2293f" stroke="#8f1626" stroke-width="4"/><path d="M13 48H87M13 86H87" stroke="#8f1626" stroke-width="4"/><path d="M21 37H45" stroke="#ff9aa6" stroke-width="6" stroke-linecap="round"/><path d="M50 54l4.200 8.700 9.600 1.200-7 6.600 1.800 9.500-8.600-4.700-8.600 4.700 1.800-9.500-7-6.600 9.600-1.200z" fill="#ffe27a"/></svg></span>`;
+  // Every unknown is a padlock, and this is the only place where one is drawn. kind: which unknown it is; the body tells
+  // them apart by shape as well as by colour. The first one carries the clock, small ones (mini) have a keyhole instead.
+  // The shackle is .arc: it springs up when the lock is open (body.told)
+  const BODY = ['<rect x="9" y="47" width="82" height="62" rx="14" fill="url(#lockBody)"/><path d="M20 55H52" stroke="rgba(255,255,255,.22)" stroke-width="5" stroke-linecap="round"/>',
+    '<circle cx="50" cy="76" r="34" fill="#e2293f" stroke="#8f1626" stroke-width="4"/><path d="M29 62C33 55 39 51 46 50" fill="none" stroke="#ff9aa6" stroke-width="5" stroke-linecap="round"/>'];
+  const HOLE = ['#ffd45e', '#5c0a16'], hole = c => `<circle cx="50" cy="72" r="9" fill="${c}"/><path d="M47 74H53L57 92H43Z" fill="${c}"/>`;
+  const lock = (mini, kind) => `<span class="lock u${+kind || 0}"><svg viewBox="0 0 100 112"><g class="arc"><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#5f6675" stroke-width="15"/><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#aab1c0" stroke-width="8"/></g>${BODY[+kind || 0]}`
+    + (mini || kind ? hole(HOLE[+kind || 0]) : '<rect class="scr" x="19" y="65" width="62" height="33" rx="7" fill="#170707" stroke="#5c606b" stroke-width="2.5"/><text class="tm" x="50" y="82"></text>') + '</svg></span>';
+  $('#note').insertAdjacentHTML('afterbegin', lock(true)); for (const e of document.querySelectorAll('#veil .x')) e.outerHTML = lock(true);
   // the sign of multiplication, as the player has chosen it. Two numbers side by side always need one: 2·3 is not 23
   const mul = digit => save.mul == 1 ? '×' : save.mul == 2 && !digit ? '' : '·';
-  // some bombs together, 3·x. They can be tapped: x is what the tap does, see the moves with bombs in model.js
-  const term = (n, x, mini, y) => `<span class="term${mini || x == null ? '' : ' tap'}"${mini || x == null ? '' : ` data-x="${x}"`}>${n == 1 ? '' : `<b>${n}</b><i>${mul()}</i>`}${bomb(mini, y)}</span>`;
+  // some locks together, 3·x. They can be tapped: x is what the tap does, see the moves with locks in model.js
+  const term = (n, x, mini, y) => `<span class="term${mini || x == null ? '' : ' tap'}"${mini || x == null ? '' : ` data-x="${x}"`}>${n == 1 ? '' : `<b>${n}</b><i>${mul()}</i>`}${lock(mini, y)}</span>`;
   // ---- how much it is ----
   // Under a number stands as much as it says, in dots: every ten is a frame of ten, and past
   // twenty the frames fold into bars. What is taken away is hollow. A product is a pile: as many cards as it
@@ -262,8 +264,8 @@
     return `<span class="pile" style="margin-right:${((n - 1) * s).toFixed(2)}em">${b}<span class="pf">${h}</span></span>`;
   }
   function lhsHtml(L, mini, y) {
-    const figure = i => { let j = i - 1; while (j >= 0 && L[j].k == 'd' && !save.frac) j--; return j >= 0 && (L[j].k == 'm' || L[j].k == 'r'); };      // does what is multiplied begin with a number      // y: the bomb of this side is the second one
-    let h = bomb(mini, y), under = '', deepIn = false; const over = i => i && 'aby'.includes(L[i - 1].k);      // a product over a sum needs brackets
+    const figure = i => { let j = i - 1; while (j >= 0 && L[j].k == 'd' && !save.frac) j--; return j >= 0 && (L[j].k == 'm' || L[j].k == 'r'); };      // does what is multiplied begin with a number      // y: the lock of this side is the second one
+    let h = lock(mini, y), under = '', deepIn = false; const over = i => i && 'aby'.includes(L[i - 1].k);      // a product over a sum needs brackets
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
       if (l.k == 'b') return h = `<span class="sh b${t}">${l.v.map((c, j) => (j || c < 0 ? `<i>${c < 0 ? '−' : '+'}</i>` : '') + term(Math.abs(c), 0, mini)).join('')}</span>`;
@@ -287,7 +289,7 @@
   // y: this is the second equation of a system
   const eqHtml = (L, n, mini, rx, y) => lhsHtml(L, mini, y) + '<span class="eqs">=</span>' + (rx < 0 && n > 0 ? `<span class="rhs">${n}</span><i class="sgn">−</i>` + term(-rx, y ? null : rx, mini) : (rx ? (rx < 0 ? '<i class="sgn">−</i>' : '') + term(Math.abs(rx), y ? null : rx, mini) + (n ? `<i class="sgn">${n < 0 ? '−' : '+'}</i>` : '') : '') + `<span class="rhs"${room(n, mini || y)}>${rx ? n ? Math.abs(n) : '' : fmt(n)}${dots(n, mini || y)}</span>`);
   const sysHtml = (s, n, mini) => eqHtml(s.layers, n, mini, s.rx, 1);
-  // A line of a free system: the bombs of both kinds and a number at either side, what is not taken away first. Every bomb
+  // A line of a free system: the locks of both kinds and a number at either side, what is not taken away first. Every lock
   // can be tapped (.mv): it goes over to the other side. shown: the number that still stands there while the next one flies in
   function lineHtml(l, mini) {
     const side = (a, b, n, s) => {
@@ -298,23 +300,23 @@
     return `<span class="lhs">${side(l.a, l.b, l.n, 'l')}</span><span class="eqs">=</span>` + (l.ra || l.rb ? side(l.ra, l.rb, r, 'r') + (r ? '' : '<span class="rhs"></span>') : `<span class="rhs">${fmt(r)}</span>`);
   }
   const pairOf = t => t.sys && t.sys.pair, pairHtml = (P, mini) => `<span class="lines two">${BRACE}${P.map((l, i) => `<span class="ln${!mini && M.goes(P, i) ? ' ready' : ''}" data-l="${i}">${lineHtml(l, mini)}</span>`).join('')}</span>`;
-  // a system is two lines, the second bomb above: it is found first. The line the dial works on is lit
+  // a system is two lines, the second lock above: it is found first. The line the dial works on is lit
   const allHtml = (t, mini) => { if (pairOf(t)) return pairHtml(pairOf(t), mini); const one = eqHtml(t.layers, mini ? t.rhs : S.shown, mini, t.rx); return t.sys ? `<span class="lines">${BRACE}<span class="ln${M.ready(t.sys) ? ' ready' : ''}" data-l="1">${sysHtml(t.sys, mini ? t.sys.rhs : t.sys.shown, mini)}</span><span class="ln" data-l="0">${one}</span></span>` : one; };
   const past = (st, op) => pairOf(st) ? lineHtml(pairOf(st)[op.on || 0], true) : op.on || op.k == 'y' ? sysHtml(st.sys, st.sys.rhs, true) : eqHtml(st.layers, st.rhs, true, st.rx);      // the line a move was done to, as it was
   const row = l => S.sys && eq.querySelector(`.ln[data-l="${l}"]`) || eq;
-  // what a move is called. In a free system it depends on where it is made: the bombs that go over, the line that is added
+  // what a move is called. In a free system it depends on where it is made: the locks that go over, the line that is added
   function callOf(st, op) {
     const P = pairOf(st), l = P && P[op.on || 0]; if (!P || !'xs'.includes(op.k)) return opHtml(op);
     if (op.k == 's') return (op.v < 0 ? '−' : '+') + ` (${lineHtml(P[op.on ? 0 : 1], true)})`;
     const v = l[(op.side == 'r' ? 'r' : '') + (op.z == 'y' ? 'b' : 'a')]; return (v < 0 ? '+' : '−') + term(Math.abs(v), null, true, op.z == 'y');
   }
-  const opHtml = op => op.k == 's' ? (op.v < 0 ? '−' : '+') : op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? bomb(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + mul()) + bomb(true) : bomb(true) + '+' + bomb(true);
+  const opHtml = op => op.k == 's' ? (op.v < 0 ? '−' : '+') : op.k == 'r' ? '<span class="q"><b>1</b><u></u><b>a</b></span>' : op.k == 'y' ? lock(true, 1) : op.k != 'x' ? M.opText(op) : op.v ? '−' + (op.v == 1 ? '' : op.v + mul()) + lock(true) : lock(true) + '+' + lock(true);
 
   function render() {
     eq.innerHTML = allHtml(S); focus(S.on);
     const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${h.name || opHtml(h.op)}</em></div>`).join('');
     if ($('#hist').dataset.n != S.hist.length) { $('#hist').innerHTML = hl; $('#hist').dataset.n = S.hist.length; }
-    fit(); clockText(true); dims();
+    fit(); body.classList.contains('told') ? codes() : clockText(true); dims();
   }
   // which of two lines the dial works on
   function focus(l) {
@@ -368,7 +370,7 @@
       }
       h += '</g>';
     }
-    // the hub shows the four signs; once the tasks subtract the bomb it is a button of its own: ±, both sides times −1
+    // the hub shows the four signs; once the tasks subtract the lock it is a button of its own: ±, both sides times −1
     const half = (w, cls, text) => `<g class="hub half2 ${cls}${fresh && fresh.includes(w) ? ' new' : ''}"><path d="M${w == 'n' ? -.7 : .7} ${1.5 - D.R0}A${D.R0 - 1.5} ${D.R0 - 1.5} 0 0 ${w == 'n' ? 0 : 1} ${w == 'n' ? -.7 : .7} ${D.R0 - 1.5}Z"/>${text}</g>`;
     h += c.recip ? half('n', 'flip', '<text x="-9.7" y=".5">±</text>') + half('r', 'rec', '<text x="9.7" y="-6.3">1</text><path class="ln1" d="M5 0H14.500"/><text x="9.7" y="7.6">a</text>') + '<circle class="knob" r="9"/>'
       : c.flip ? `<g class="hub flip${fresh && fresh.includes('n') ? ' new' : ''}"><circle r="${D.R0 - 1.5}"/><text y=".5">±</text></g><circle class="knob" r="9"/>`
@@ -427,19 +429,19 @@
   for (const b of document.querySelectorAll('#sums button')) b.addEventListener('pointerdown', e => { e.stopPropagation(); wake(); kbArm(null); press('s', +b.dataset.v); });
   function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) { pickMove(); doOp(toOp(arm, v)); } }
 
-  // bombs are tapped where they stand: at the right they are taken from both sides, in a bunch they are put together
+  // locks are tapped where they stand: at the right they are taken from both sides, in a bunch they are put together
   eq.addEventListener('pointerdown', e => { const t = e.target.closest('.tap'); if (t) { wake(); kbArm(null); return press('x', +t.dataset.x); }
-    // in a system a line is chosen for the dial by a tap; one that says what its bomb is, or that bomb itself where it
+    // in a system a line is chosen for the dial by a tap; one that says what its lock is, or that lock itself where it
     // stands in the other line, is put in its place
     const l = e.target.closest('.ln'); if (!l || S.phase != 'play' || S.paused || S.held) return;
     wake(); kbArm(null);
-    if (pairOf(S)) {      // a line that says what its bomb is goes to where that bomb stands. In any other the first tap is for the dial, and in the lit one a bomb goes over
+    if (pairOf(S)) {      // a line that says what its lock is goes to where that lock stands. In any other the first tap is for the dial, and in the lit one a lock goes over
       const n = +l.dataset.l, m = e.target.closest('.mv'), z = M.goes(pairOf(S), 1 - n); if (l.classList.contains('ready')) return press('y', n);
       if (m && m.dataset.z == z) return press('y', 1 - n);
       if (m && S.on == n) { const { z, side, on } = mvOp(m); return press('x', { z, side, on }); }
       if (S.on != n) { flush(); focus(n); dims(); keepRun(); SND.key(); } return;
     }
-    if (M.ready(S.sys)) { if (l.dataset.l == 1 || e.target.closest('.box')) press('y'); return; }
+    if (M.ready(S.sys)) { if (l.dataset.l == 1 || e.target.closest('.lock.u1')) press('y'); return; }
     if (S.on != +l.dataset.l) { flush(); focus(+l.dataset.l); dims(); keepRun(); SND.key(); }
   });
 
@@ -494,7 +496,7 @@
     if (/^[bBиИ]$/.test(e.key) && eq.querySelector('.tap')) { e.preventDefault(); kbArm(null); return press('x', S.rx); }
     if (S.cfg.recip && /^[rRкКiI]$/.test(e.key)) { e.preventDefault(); kbArm(null); return press('r', 1); }
     if (pairOf(S) && /^[yYнН]$/.test(e.key)) { const n = [0, 1].find(i => M.goes(pairOf(S), i)); e.preventDefault(); kbArm(null); return n == null ? nope(eq) : press('y', n); }
-    if (pairOf(S) && /^[bBиИrRкК]$/.test(e.key)) {      // b, r: the black or the red bomb of the lit line goes over
+    if (pairOf(S) && /^[bBиИrRкК]$/.test(e.key)) {      // b, r: the black or the red lock of the lit line goes over
       const z = /[bBиИ]/.test(e.key) ? 'x' : 'y', el = eq.querySelector(`.ln.on .mv[data-side="r"][data-z="${z}"]`) || eq.querySelector(`.ln.on .mv[data-z="${z}"]`);
       e.preventDefault(); kbArm(null); return el ? press('x', { z, side: el.dataset.side, on: S.on }) : nope(eq);
     }
@@ -553,7 +555,7 @@
       el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${60 + i * 26}px,${-50 - i * 14}px) rotate(${8 + i * 5}deg)`, opacity: 0 }], { duration: 420, delay: i * 40, easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'both' }).onfinish = () => el.remove();
     }
   }
-  const clearFx = () => { for (const t of fxTimers) clearTimeout(t); fxTimers = []; for (const el of [...fx.children]) if (el.id != 'flash') el.remove(); };
+  const clearFx = () => { for (const t of fxTimers) clearTimeout(t); fxTimers = []; fx.textContent = ''; };
 
   // A move plays as a few steps in time. A new move does not wait for them: the steps still due are run at once
   // (fast), so a quick hand is never slowed by the pictures.
@@ -599,8 +601,8 @@
     const done = !depth(S);
     if (done && !auto) S.phase = 'won';      // the clock stops with the move, not with its picture
     if (!auto) keepRun();
-    const putIn = op.k == 'y', far = P && op.k == 's' ? row(1 - li) : null, from = far ? mid(far) : seg ? mid(seg) : mid(dial), main = P ? row(r.line) : putIn ? eq.querySelector('.ln[data-l="0"]') : at, topChip = P ? putIn ? main.querySelector(`.mv[data-z="${M.tells(P[li])}"]`) : op.k == 'x' ? op.side == 'l' ? at.querySelector('.rhs') : at.querySelector('.lhs') : at.querySelector('.lhs') : putIn ? main.querySelector('.box') : at.querySelector('.sh.top>.chip') || at.querySelector('.bomb'), num = main.querySelector('.rhs');
-    const lt = mid(topChip), topBox = (main.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), own = 'xs'.includes(op.k) || putIn, label = told || name;      // own: a move with bombs, the number stays as it is
+    const putIn = op.k == 'y', far = P && op.k == 's' ? row(1 - li) : null, from = far ? mid(far) : seg ? mid(seg) : mid(dial), main = P ? row(r.line) : putIn ? eq.querySelector('.ln[data-l="0"]') : at, topChip = P ? putIn ? main.querySelector(`.mv[data-z="${M.tells(P[li])}"]`) : op.k == 'x' ? op.side == 'l' ? at.querySelector('.rhs') : at.querySelector('.lhs') : at.querySelector('.lhs') : putIn ? main.querySelector('.lock.u1') : at.querySelector('.sh.top>.chip') || at.querySelector('.lock'), num = main.querySelector('.rhs');
+    const lt = mid(topChip), topBox = (main.querySelector('.sh.top') || topChip).getBoundingClientRect(), nr = num.getBoundingClientRect(), own = 'xs'.includes(op.k) || putIn, label = told || name;      // own: a move with locks, the number stays as it is
     const cards = op.k == 'd' && r.fx != 'wrap' ? [...at.querySelectorAll('.pile')].slice(0, 1).flatMap(p => [...p.querySelectorAll(':scope>.pc')]).map(c => c.getBoundingClientRect()) : [];
     let calc = null, run = null; const parts = L => [L.querySelector('.sh.top>.chip'), [...L.querySelectorAll('.sh.top>:not(.chip)')].map(e => e.matches('.sh.n') ? e.lastElementChild : e)[0]], sat = r.fx == 'flip' ? parts(at).map(e => e && mid(e)) : null;
     play([
@@ -614,10 +616,10 @@
         if (fast) return;
         render(); SND[r.fx](); buzz(8);
         const at = P ? row(r.line) : row(li), top = at.querySelector('.sh.top');
-        // the deeper into the bomb, the harder every layer breaks
+        // the deeper into the lock, the harder every layer breaks
         const k = deep(), wide = Math.max(40, topBox.width / 2);
         if (r.fx == 'wrap') { top && top.classList.add('born'); FX.gather(lt, [hue, '#fff'], 22, 130, .3); FX.shock(lt[0], lt[1], -.5, 520, hue); }
-        else if (r.fx == 'fuse') { const p = mid(eq.querySelector('.bomb')); eq.querySelector('.lhs').classList.add('settle'); SND.thud(k); FX.gather(p, [hue, '#fff'], 40, 170, .3); FX.shock(p[0], p[1], .7, 560, hue); FX.sparks(p, [hue, '#fff'], 34, 420); FX.kick(4); }
+        else if (r.fx == 'fuse') { const p = mid(eq.querySelector('.lock')); eq.querySelector('.lhs').classList.add('settle'); SND.thud(k); FX.gather(p, [hue, '#fff'], 40, 170, .3); FX.shock(p[0], p[1], .7, 560, hue); FX.sparks(p, [hue, '#fff'], 34, 420); FX.kick(4); }
         else if (putIn) { at.querySelector('.lhs').classList.add('settle'); SND.thud(k); FX.gather(lt, [hue, '#fff'], 40, 170, .3); FX.shock(lt[0], lt[1], .9, 600, hue); FX.sparks(lt, [hue, '#ffe27a', '#fff'], 60, 520); FX.kick(6); }
         else if (r.fx == 'flip') {      // the two of a difference change places, one over the other
           parts(at).forEach((e, i) => { if (!e || !sat[i]) return; const q = mid(e), x = sat[i][0] - q[0], y = sat[i][1] - q[1], h = i ? 26 : -46; e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: `translate(${x * .5}px,${y + h}px) scale(1.12)` }, { transform: 'none' }], { duration: 560, easing: 'ease-in-out' }); });
@@ -667,7 +669,7 @@
     return done;
   }
 
-  // ---- the bomb is open: x = the code ----
+  // ---- the lock is open: x = the code ----
   function win() {
     const spm = S.used / Math.max(1, S.task.par), g = M.grade(S.task.par, S.moves, spm, save.pace, S.hinted), at0 = round();
     const said = S.guess != null, right = said && S.guess == S.rhs;
@@ -680,15 +682,15 @@
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
     save.run = null; keep(); pickEnd();
     body.classList.remove('hurry'); body.classList.add('safe');
-    const num = eq.querySelector('.rhs'), b = eq.querySelector('.bomb'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
+    const num = eq.querySelector('.rhs'), b = eq.querySelector('.lock'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
     play([
       [120, fast => { if (!fast) fly(code, 'tok', '#1f9d49', mid(num), mid(b), 300, '#48e06c'); }],
-      [260, fast => {      // the light goes down and everything is drawn into the bomb
+      [260, fast => {      // the light goes down and everything is drawn into the lock
         if (fast) return;
         const c = mid(b); spot(true, c); SND.suck(); FX.gather(c, ['#48e06c', '#ffe27a', '#fff'], 60, 210, .28); FX.shock(c[0], c[1], -1.1, 700, '#9dffb8');
       }],
       [270, fast => {      // and it is open
-        const t = eq.querySelector('.tm'), c = mid(b); if (t) { t.textContent = code; t.style.fontSize = '25px'; }
+        const c = mid(b); body.classList.add('told'); codes();
         if (said) note.classList.add(right ? 'ok' : 'bad');
         const from = stackAt(); $('#stack').classList.add('gone');
         if (fast) return;
@@ -778,7 +780,7 @@
     if (S.bet != null) { S.over += M.detour(S.need, now); if (S.over) S.bet = Math.min(S.bet, potAt(S.at0 + S.over)); }
     S.need = now;
   }
-  const stackNow = () => S.phase == 'demo' || S.phase == 'boom' ? 0 : S.bet != null ? S.bet : S.pot;
+  const stackNow = () => S.phase == 'demo' || S.phase == 'late' ? 0 : S.bet != null ? S.bet : S.pot;
   let stackN = -1;
   const stackAt = () => { const l = $('#stack').querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid($('#stack')); };
   function stackShow(quiet) {
@@ -896,29 +898,23 @@
   // a tap on the note itself shows where its keys are
   note.addEventListener('pointerdown', e => { wake(); e.stopPropagation(); keysEl.classList.remove('look'); void keysEl.offsetWidth; keysEl.classList.add('look'); });
 
-  // ---- the fuse ran out ----
-  function boom() {
+  // ---- the time ran out ----
+  // Nothing bursts: the lock opens by itself and shows the number. The coins that could be won fall off the table
+  function late() {
     flush();
-    S.phase = 'boom'; S.t = 0; pickEnd(); noteShow();
-    progress(M.BLAST, 0, M.BANG); save.lost++; save.run = null; keep();
-    const b = eq.querySelector('.bomb'), at = mid(b), fl = $('#flash'), coins = stackAt(), lost = stackN;
-    fl.style.setProperty('--x', at[0] + 'px'); fl.style.setProperty('--y', at[1] + 'px'); sheet.style.setProperty('--bx', b.offsetLeft + b.offsetWidth / 2 + 'px'); sheet.style.setProperty('--by', b.offsetTop + b.offsetHeight / 2 + 'px');
-    body.classList.remove('hurry'); hud();
-    FX.gather(at, ['#ff6a1a', '#ffd24a', '#fff'], 50, 260, .16); FX.shock(at[0], at[1], -1.6, 1100, '#ff6a1a'); SND.suck();
-    later(170, () => {
-      fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); for (const x of eq.querySelectorAll('.bomb')) x.classList.add('gone'); sheet.classList.add('burnt');
-      SND.boom(); buzz([60, 30, 120]); stackShow(true);
-      const far = Math.max(innerWidth, innerHeight);
-      FX.blink(.6, '#fff3d0'); FX.kick(26); FX.punch(at, .12);
-      FX.shock(at[0], at[1], 2.2, 900, '#ffb04a'); FX.shock(at[0], at[1], 1.5, 700, '#ff6a1a', .13); FX.shock(at[0], at[1], .9, 560, '#ffd24a', .3);
-      FX.burst(at, { n: 46, c: ['#ff6a1a', '#ffb02e', '#ff3a1a'], v: [60, far * .55], s: [26, 62], e: 1.6, life: [.35, .85], g: -60, dr: 3.4, a: .9 });
-      FX.smoke(at, 34, far * .6);
-      FX.sparks(at, ['#ffd24a', '#ff8a1f', '#fff'], 220, far * 1.5, { life: [.5, 1.6], g: 620, dr: 1.4 });
-      FX.shards(at, ['#22252d', '#3d414d', '#5c606b', '#ff7a2a'], 46, far * 1.1, { s: [5, 14], life: [.8, 1.6] });
-      if (lost > 0) FX.coins(coins, [coins[0], innerHeight + 60], lost, { life: .9, wide: innerWidth, up: 260, gap: 0, s: 11 });
+    S.phase = 'late'; S.t = 0; pickEnd(); noteShow();
+    progress(M.LATE, 0, M.EASIER); save.lost++; save.run = null; keep();
+    const at = mid(eq.querySelector('.lock')), coins = stackAt(), lost = stackN;
+    body.classList.remove('hurry'); hud(); SND.key();
+    later(260, () => {
+      body.classList.add('told', 'idle'); codes(); SND.clack(); buzz([20, 40, 20]); stackShow(true);
+      FX.shock(at[0], at[1], .6, 620, '#cfd6e6'); FX.sparks([at[0], at[1] - 14], ['#cfd6e6', '#fff', '#ffd45e'], 34, 340); FX.kick(4);
+      if (lost > 0) FX.coins(coins, [coins[0] - 40, innerHeight + 60], lost, { life: .9, wide: 160, gap: Math.min(.015, .5 / lost), s: 11 });
     });
-    play([[1500, () => demo()]]);
+    play([[1700, () => demo()]]);
   }
+  // an open lock shows its number where the clock was
+  function codes() { for (const t of eq.querySelectorAll('.tm')) { t.textContent = fmt(S.task.x); t.style.fontSize = '25px'; } }
   // then the same task opens by itself, move by move, the way it is done
   const twoOf = t => { S.sys = M.copySys(t.sys) || null; if (S.sys) S.sys.shown = S.sys.rhs; S.on = S.sys && !pairOf(S) && !M.ready(S.sys) ? 1 : 0; };      // the second equation of a task as it begins
   let demoQ = [], demoTimer = 0;
@@ -939,16 +935,15 @@
   }
   function endDemo() {
     body.classList.add('safe');
-    const t = eq.querySelector('.tm'); if (t) t.textContent = fmt(S.rhs);
-    SND.cancel(); const c = mid(eq.querySelector('.bomb')); FX.sparks(c, ['#48e06c', '#fff'], 40, 420); FX.shock(c[0], c[1], .7, 560, '#9dffb8');
+    SND.cancel(); const c = mid(eq.querySelector('.lock')); FX.sparks(c, ['#48e06c', '#fff'], 40, 420); FX.shock(c[0], c[1], .7, 560, '#9dffb8');
     demoTimer = setTimeout(deal, 1300);
   }
   function skipDemo() { if (S.phase == 'demo') { clearTimeout(demoTimer); steps = []; clearTimeout(stepTimer); clearFx(); deal(); } }
   sheet.addEventListener('pointerdown', () => { wake(); skipDemo(); });
 
-  // ---- the next bomb ----
+  // ---- the next lock ----
   let lastText = '', dealTimer = 0;
-  // Between two bombs: a round that is finished opens the map, and so do two blasts in a row, with the round before
+  // Between two locks: a round that is finished opens the map, and so does running out of time twice in a row, with the round before
   // lit up. It is an offer: the player stays where they are by tapping their own round.
   function lower(k) { do k = M.prevOf(k); while (k != null && !mine(k)); return k; }      // the open round before this one
   function after() {
@@ -956,7 +951,7 @@
     if (done != null) pause(true, 'map', { done });
     else if (save.lost > 1 && lower(r) != null) { save.lost = 0; keep(); pause(true, 'map', { ease: lower(r) }); }
   }
-  function deal(first, kept) {      // kept: a bomb from before a reload, see resume()
+  function deal(first, kept) {      // kept: a lock from before a reload, see resume()
     flush();
     const level = round(), old = S.cfg, c = M.cfg(level);
     let task = kept && kept.task;
@@ -964,11 +959,11 @@
     lastText = M.say(task);
     const set = () => {
       Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
-      S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
+      S.T = S.t = M.clock(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
       twoOf(task); S.full = S.pot = M.stake(M.worth(task, c));
       if (kept) { Object.assign(S, kept.more); S.pot = potAt(S.moves); }
       S.need = needs();
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
+      body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); stackShow(true);
       $('#stars').innerHTML = ''; pickEnd(); noteShow();
       if (first || c.level != old.level) {
         const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : [], c.recip && !old.recip ? ['r'] : []);
@@ -984,27 +979,26 @@
     }, 270);
   }
 
-  // ---- the clock, the fuse, the nudges ----
+  // ---- the clock, the nudges ----
   let lastSec = -1;
   function clockText(force) {
     const sec = Math.ceil(S.t);
     if (!force && sec == lastSec) return;
     if (S.phase == 'play') for (const t of eq.querySelectorAll('.tm')) t.innerHTML = Math.floor(sec / 60) + '<tspan class="col">:</tspan>' + ('' + sec % 60).padStart(2, '0');
-    if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) {      // it ticks every second, louder at the end, and the fuse spits
+    if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) {      // it ticks every second, louder at the end, 
       sec <= 10 ? SND.tick() : SND.tock();
-      const p = mid($('#spark')), hot = sec <= 10; FX.sparks(p, ['#ffd23e', '#ff7a1a', '#fff'], hot ? 26 : 7, hot ? 340 : 190, { life: [.25, .6] });
-      if (hot) { const c = mid(eq.querySelector('.bomb')); FX.shock(c[0], c[1], .3, 420, '#ff4a36'); FX.kick(1.5 + (10 - sec) * .3); }
+      if (sec <= 10) { const c = mid(eq.querySelector('.lock')); FX.shock(c[0], c[1], .3, 420, '#ffb04a'); }
     }
     if (!force && sec != lastSec) keepRun();
     lastSec = sec;
   }
   const one = v => v >= 100 ? Math.round(v).toLocaleString('ru') : (Math.round(v * 10) / 10).toLocaleString(RU ? 'ru' : 'en');
-  const avg = o => o.n ? o.won / o.n : 0;      // coins for a bomb, on average
+  const avg = o => o.n ? o.won / o.n : 0;      // coins for a lock, on average
   function stat() {
     if (!save.n) return '';
     const L = save.last, top = Math.max(...L, 1), c = '<i class="coin"></i>', t = (a, b) => RU ? a : b;
     const box = (v, name) => `<div><b>${v}</b><small>${name}</small></div>`;
-    return box(one(avg(save)) + c, t('за бомбу в среднем', 'for a bomb, on average'))
+    return box(one(avg(save)) + c, t('за замок в среднем', 'for a lock, on average'))
       + (L.length > 1 ? `<div><span class="bars">${L.map(v => `<i style="height:${Math.max(6, 100 * v / top)}%"></i>`).join('')}</span><small>${t('последние ' + L.length + ': ', 'last ' + L.length + ': ')}${one(L.reduce((a, b) => a + b) / L.length)}</small></div>` : '')
       + (save.g ? box(Math.round(100 * save.gok / save.g) + '%', t(`верно: ${save.gok} из ${save.g}`, `guesses right: ${save.gok} of ${save.g}`)) : '')
       + (save.gok ? box(one(save.deep / save.gok), t('слоёв при догадке', 'layers still on at a guess')) : '');
@@ -1020,7 +1014,7 @@
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
     if (S.phase == 'play' && !S.paused && !S.held) {
-      if (S.started) { S.t -= dt; if (S.t <= 0) boom(); else melt(); }
+      if (S.started) { S.t -= dt; if (S.t <= 0) late(); else melt(); }
       S.idle += dt;
       if (!pick.draft || now - pick.at > 4000) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
@@ -1032,8 +1026,8 @@
         if (el) { el.classList.add('hint'); S.hinted = true; }
       }
     }
-    const k = S.phase == 'demo' ? 1 : clamp(S.t / S.T, 0, 1), fuse = $('#fuse').clientWidth - 14;
-    $('#rope').style.transform = `scaleX(${k.toFixed(4)})`; $('#spark').style.transform = `translateX(${(4 + fuse * k).toFixed(1)}px)`;
+    const k = S.phase == 'demo' ? 1 : clamp(S.t / S.T, 0, 1);
+    $('#time i').style.transform = `scaleX(${k.toFixed(4)})`;
     body.classList.toggle('hurry', S.phase == 'play' && S.started && S.t <= 10);
     clockText(false);
     requestAnimationFrame(frame);
@@ -1057,25 +1051,25 @@
   // every round of it. Inside a topic its rounds, from the simple to the hard: numbered sheets with an example of their own
   // difficulty and the buttons that are new in them. The first round of a topic is open, the others are bought with the coins that were won:
   // on a locked one the example is there to choose by, and its price. A round
-  // is a run of bombs of one kind; within it the clock and the size of the numbers follow the player, and when it is
+  // is a run of locks of one kind; within it the clock and the size of the numbers follow the player, and when it is
   // finished the next one is set, or the first of the next topic.
   const stars3 = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('');
   const HUES = [212, 24, 262, 300, 150, 176, 352, 40, 90], titleOf = t => RU ? M.TOPICS[t].ru : M.TOPICS[t].en;
   const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = k => `<span class="pv"><span class="pe">${allHtml(M.SHOW[k], true)}</span></span>`;
   function newIn(k) {      // the buttons and the signs that no earlier round had
-    const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = bomb(true), Y = bomb(true, 1);
+    const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = lock(true), Y = lock(true, 1);
     return c.segs.filter(v => not(o => o.segs, v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => not(o => o.primes, v)).map(v => ch('m', '×' + v)), first(o => o.flip) ? ch('n', '±') : [], first(o => o.recip) ? ch('r', '1/a') : [],
       c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2' + mul() + '(' + B + '+' + Y + ')') : c.many ? ch('y', '3' + mul() + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
   }
   const money = n => `<i class="coin"></i>${n.toLocaleString('ru')}`;
   const near = () => { const R = M.TOPICS[Math.max(0, M.topicOf(round()))].rounds; return R.slice(R.indexOf(round())).some(k => !mine(k) && M.price(k) <= purse(save) - S.due); };      // is there a round further on that the coins are enough for
   let wish = null;      // the locked round that was tapped once: it asks if it is to be bought
-  const lockHtml = k => { const p = M.price(k), left = purse(save); return `<span class="lock"><b>${money(p)}</b>${k === wish ? left >= p ? `<u>${RU ? 'Открыть' : 'Open'}</u>` : `<small>${RU ? 'ещё' : 'more:'} ${money(p - left)}</small>` : ''}</span>`; };
-  function tapLock(k, card) {      // the first tap asks, the second one pays
+  const priceHtml = k => { const p = M.price(k), left = purse(save); return `<span class="price"><b>${money(p)}</b>${k === wish ? left >= p ? `<u>${RU ? 'Открыть' : 'Open'}</u>` : `<small>${RU ? 'ещё' : 'more:'} ${money(p - left)}</small>` : ''}</span>`; };
+  function tapPrice(k, card) {      // the first tap asks, the second one pays
     const p = M.price(k), left = purse(save), from = mid($('#mcoins .coin'));
-    if (left < p || k !== wish) { wish = k; for (const c of document.querySelectorAll('#rounds .rc.lkd')) { const n = +c.dataset.r; c.classList.toggle('ask', n === k && left >= p); c.querySelector('.lock').outerHTML = lockHtml(n); } if (left < p) { nope(card); return; } return SND.key(); }
+    if (left < p || k !== wish) { wish = k; for (const c of document.querySelectorAll('#rounds .rc.lkd')) { const n = +c.dataset.r; c.classList.toggle('ask', n === k && left >= p); c.querySelector('.price').outerHTML = priceHtml(n); } if (left < p) { nope(card); return; } return SND.key(); }
     wish = null; save.own[k] = p; keep(); hud(); $('#mcoins b').textContent = purse(save).toLocaleString('ru');
-    card.classList.remove('ask'); card.classList.add('opening'); const n = Math.min(p, 40), to = mid(card.querySelector('.lock .coin'));
+    card.classList.remove('ask'); card.classList.add('opening'); const n = Math.min(p, 40), to = mid(card.querySelector('.price .coin'));
     FX.coins(from, to, n, { life: .5, gap: .45 / n, r: 16, s: 8, each: i => SND.clink(i % 7) });
     later(780, () => { if (S.screen != 'map' || !card.isConnected) return; SND.win(); FX.sparks(to, ['#ffd23f', '#fff', '#48e06c'], 70, 520); FX.shock(to[0], to[1], .5, 460, '#ffe27a'); card.classList.add('open'); });
     later(1500, () => { if (S.screen == 'map' && card.isConnected) mapShow({ topic: M.topicOf(k), look: k }); });
@@ -1088,7 +1082,7 @@
     $('#msum').textContent = got(T ? T.rounds : M.ORDER) + '/' + 3 * (T ? T.rounds : M.ORDER).length;
     box.innerHTML = !T ? M.TOPICS.map((o, k) => topicCard(o, k, o.rounds.includes(r))).join('') : T.rounds.map((k, i) => {
       const d = save.rd[k], open = mine(k);
-      return `<button class="rc${open ? '' : ' lkd' + (M.price(k) <= left ? ' can' : '')}${k === seek ? ' new' : ''}${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span>${open ? `<span class="st">${stars3(d.best)}</span>` : ''}</span>${sample(k)}${open ? `<span class="go"><u style="width:${d.p * 100}%"></u></span>` : lockHtml(k)}</button>`;
+      return `<button class="rc${open ? '' : ' lkd' + (M.price(k) <= left ? ' can' : '')}${k === seek ? ' new' : ''}${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span>${open ? `<span class="st">${stars3(d.best)}</span>` : ''}</span>${sample(k)}${open ? `<span class="go"><u style="width:${d.p * 100}%"></u></span>` : priceHtml(k)}</button>`;
     }).join('') + (done != null && M.topicOf(r) != t ? topicCard(M.TOPICS[M.topicOf(r)], M.topicOf(r), true) : '');      // the last round of a topic: the next topic stands after it
     box.style.setProperty('--n', Math.min(4, box.children.length)); mapFit();
     const el = box.querySelector(T ? `[data-r="${seek != null ? seek : lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0; edges();
@@ -1107,10 +1101,10 @@
     }
   }
   function goRound(k, card) {
-    if (!mine(k)) return tapLock(k, card);
+    if (!mine(k)) return tapPrice(k, card);
     if (k == round()) return pause(false);
     keep(); save.heat = M.warm(save.heat, 0, k); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
-    pause(false); S.phase = 'won'; deal();      // 'won': the old bomb is out of play while its sheet leaves
+    pause(false); S.phase = 'won'; deal();      // 'won': the old lock is out of play while its sheet leaves
   }
   $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (!b) return; wake(); SND.key(); b.dataset.t ? mapShow({ topic: +b.dataset.t }) : goRound(+b.dataset.r, b); });
   $('#mback').addEventListener('click', () => { wake(); SND.key(); mapShow({ all: true }); });
@@ -1182,7 +1176,7 @@
   $('#nbye').addEventListener('click', () => nameShow(null));
   // ---- a newer version ----
   // The top of index.html finds it and has the card with its number, its changes and the button. When to show it is
-  // decided here: at once over a screen or a bomb nobody has touched yet, otherwise between two bombs. Until then a
+  // decided here: at once over a screen or a lock nobody has touched yet, otherwise between two locks. Until then a
   // green mark stands in the corner. While the card is open the game is held.
   const offer = () => { if (window.NEWS && NEWS.due) NEWS.show(); };
   const calm = () => !S.naming && (S.paused || S.phase == 'play' && !S.moves && S.guess == null && !pick.draft && S.used < 3);
@@ -1247,8 +1241,8 @@
       const L = layers.map(([k, v]) => ({ k, v })), task = M.task(L, x, rx, two && { layers: two[0].map(([k, v]) => ({ k, v })), y: two[1], rx: two[2] }), rhs = task.rhs;
       rx = task.rx; task.par = M.par(L, S.cfg, rx, task.sys); twoOf(task);
       Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
-      S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(M.worth(S.task, S.cfg)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+      S.T = S.t = M.clock(S.task.par, save.pace);
+      body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(M.worth(S.task, S.cfg)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     pair(x, y, a, b, started) {      // pair(6, 4, [1, 1], [1, -1, 3]): x + y = 10, x − y + 3 = 5
       NOIDMATH.set([['a', 1]], 1); const task = M.twin(x, y, [a, b].map(([p, q, n]) => M.lineOf(p, q, n || 0, x, y))); task.par = M.par([], S.cfg, 0, task.sys);
@@ -1258,7 +1252,7 @@
     flush, text: () => M.say(S),
   };
 
-  // A reload comes back to where the player was: to the screen that was open, or to the bomb under the pause. After a
+  // A reload comes back to where the player was: to the screen that was open, or to the lock under the pause. After a
   // longer break who plays is asked first, when there is more than one save; a lone player starts from the map.
   paintWood();
   const back = save.run && Date.now() - save.run.at < 2 * 3600e3 ? save.run.screen : null, kept = resume();

@@ -42,13 +42,13 @@ async function site(v) {
 // ---------- what a player does ----------
 const ready = p => p.waitForFunction(() => window.NOIDMATH && NOIDMATH.S.task && document.querySelector('#eq').innerHTML, { timeout: 9000 }).then(() => sleep(150));
 const play = p => p.evaluate(() => NOIDMATH.screen ? NOIDMATH.screen('') : document.querySelector('#veil').dispatchEvent(new Event('pointerdown')));
-async function win(p, times) {      // opens some bombs, and lets the reward be paid
+async function win(p, times) {      // opens some locks, and lets the reward be paid
   for (let i = 0; i < times; i++) {
     await play(p); await p.evaluate(() => { NOIDMATH.set([['a', 2]], 3); NOIDMATH.op('-', 2); }); await sleep(60);
     await p.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); }); await sleep(420);
   }
 }
-async function half(p) { await play(p); await p.evaluate(() => { const l = NOIDMATH.S.layers.at(-1); NOIDMATH.op(l.k == 'a' ? l.v > 0 ? '+' : '-' : l.k == 'm' ? '*' : '+', l.k == 'm' ? 2 : 1); }); await sleep(900); }      // one move on the bomb that was dealt: it is not opened
+async function half(p) { await play(p); await p.evaluate(() => { const l = NOIDMATH.S.layers.at(-1); NOIDMATH.op(l.k == 'a' ? l.v > 0 ? '+' : '-' : l.k == 'm' ? '*' : '+', l.k == 'm' ? 2 : 1); }); await sleep(900); }      // one move on the lock that was dealt: it is not opened
 const earned = p => p.evaluate(() => { const s = NOIDMATH.save; return { n: s.n, coins: s.coins, s: +s.s.toFixed(4), pace: s.pace, frac: s.frac, caps: s.caps, won: s.won == null ? s.coins : s.won, best: (s.rd || []).map(r => r.best).join('').replace(/0+$/, '') }; });
 const table = p => p.evaluate(() => { const S = NOIDMATH.S; return [NOIDMATH.text(), S.moves, S.guess, S.bet, Math.ceil(S.T)]; });
 const update = async (p, v, o) => { o.v = v; await sleep(200); await Promise.all([p.waitForNavigation(), p.evaluate(() => window.NEWS && NEWS.get ? NEWS.get() : location.replace(location.pathname + '?' + Date.now()))]); await ready(p); };
@@ -57,19 +57,19 @@ const update = async (p, v, o) => { o.v = v; await sleep(200); await Promise.all
 const stored = p => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => k.startsWith('noid_math')).sort().map(k => [k, localStorage.getItem(k)])));
 const settle = async (p, q) => { for (let i = 0; i < 100; i++) { const [a, b] = await Promise.all([stored(p), stored(q)]); if (a == b) { await sleep(60); if (await stored(p) == a && await stored(q) == a) return; } await sleep(40); } throw new Error('two tabs never read the same'); };
 const start = async (v) => { const o = await site(v), g = await open(o.url, { w: 390, h: 844, dsf: 1 }); await ready(g.page); return { o, g, p: g.page, end: async () => { eq(g.errors.filter(e => !/404/.test(e)), [], 'errors on the page'); await g.browser.close(); o.close(); } }; };
-const RUN = num('1.10');      // from here on the bomb on the table is kept too
+const RUN = num('1.10');      // from here on the lock on the table is kept too
 const done = [];
 
-// 1. every version, updated straight to this one, with a bomb begun and a guess written
+// 1. every version, updated straight to this one, with a lock begun and a guess written
 async function straight(v) {
   const { o, p, end } = await start(v);
   await win(p, 2); await half(p); if (num(v) >= RUN) { await p.evaluate(() => NOIDMATH.guess(7)); await sleep(100); }
   const a = [await earned(p), await table(p)]; await update(p, 'now', o); const b = [await earned(p), await table(p)];
   if (!a[0].best) a[0].best = b[0].best;      // no rounds to count stars in yet
-  eq(b[0], a[0], `${v} to ${now}: what is earned`); if (num(v) >= RUN) eq(b[1], a[1], `${v} to ${now}: the bomb on the table`);
+  eq(b[0], a[0], `${v} to ${now}: what is earned`); if (num(v) >= RUN) eq(b[1], a[1], `${v} to ${now}: the lock on the table`);
   await end(); done.push(v);
 }
-// 2. all the versions one after another, a bomb opened in each
+// 2. all the versions one after another, a lock opened in each
 async function chain() {
   const { o, p, end } = await start(old[0]); let want = 0;
   for (const v of [...old.slice(1), 'now']) {
@@ -104,7 +104,7 @@ async function twoTabs() {
 async function midway() {
   const { o, p, end } = await start(old.at(-1)); await win(p, 1); await half(p);
   await p.evaluate(() => NOIDMATH.screen('map')); let a = [await earned(p), await table(p)]; await update(p, 'now', o);
-  eq([await earned(p), await table(p), await p.evaluate(() => NOIDMATH.S.screen)], [...a, 'map'], 'updated on the map: the map again, and the bomb under it');
+  eq([await earned(p), await table(p), await p.evaluate(() => NOIDMATH.S.screen)], [...a, 'map'], 'updated on the map: the map again, and the lock under it');
   await play(p); await p.keyboard.press('='); await p.keyboard.press('4'); await sleep(50); await update(p, 'now', o);
   eq(await p.evaluate(() => document.querySelector('#noteN').textContent), '4', 'a digit typed and not yet confirmed');
   await play(p); await p.evaluate(() => { NOIDMATH.set([['a', 2]], 3); NOIDMATH.op('-', 2); }); await p.waitForFunction(n => NOIDMATH.save.n > n, { polling: 50 }, a[0].n); await sleep(600); a = await earned(p); await update(p, 'now', o);

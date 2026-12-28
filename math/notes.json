@@ -1,4 +1,7 @@
 [
+  { "v": "1.30", "date": "2026-12-28",
+    "en": ["Locks instead of bombs. The clock is still there: when it runs out nothing bursts, the lock opens by itself, shows the number and then the way to it", "The second unknown of a system is a round red lock"],
+    "ru": ["Замки вместо бомб. Часы остались: когда время выходит, ничего не взрывается, замок сам открывается, показывает число, а потом путь к нему", "Второе неизвестное в системах теперь круглый красный замок"] },
   { "v": "1.29", "date": "2026-12-28",
     "en": ["The sign of multiplication can be chosen on the pause screen: a dot, a cross, or no sign at all"],
     "ru": ["Знак умножения выбирается на экране паузы: точка, крестик или совсем без знака"] },

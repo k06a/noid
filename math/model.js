@@ -1,32 +1,32 @@
-// NOID Math: a bomb sealed inside an expression. The model: no DOM, runs in the page and in node.
+// NOID Math: a lock sealed inside an expression. The model: no DOM, runs in the page and in node.
 //
-// The left side is the bomb (x) wrapped in layers, listed innermost first:
+// The left side is the lock (x) wrapped in layers, listed innermost first:
 //   { k: 'a', v }   the layer adds v (v < 0 subtracts)
 //   { k: 'm', v }   the layer multiplies by v
 //   { k: 'd', v }   the layer divides by v
 //   { k: 'n', v: -1 }   the layer changes the sign: [n, a 5] reads 5 − x
 //   { k: 'r', v: 1 }    one over what is inside: [r, m 12] reads 12 / x
-//   { k: 'b', v: [2, 1] }   only innermost: a bunch of bombs, 2·x + x
+//   { k: 'b', v: [2, 1] }   only innermost: a bunch of locks, 2·x + x
 // so [m 3, a 4, m 2, a -5] reads 2·(3·x + 4) − 5. The right side is a whole number, after 1/a a fraction for a move or two
-// (12 / x = 3, then x / 12 = 1/3), and in the later rounds some bombs
+// (12 / x = 3, then x / 12 = 1/3), and in the later rounds some locks
 // with it: rx of them, rx·x + rhs.
 //
 // A move is an operation of the same shape and it is done to both sides at once. On the left it meets the outermost
 // layer: its inverse takes the layer off ('cancel'), an operation of the same family changes the layer's number
 // ('merge'), a common factor goes through a sum ('share': (2·x + 4) / 2 is x + 2), anything else becomes one more
 // layer ('wrap'). Nothing is ever simplified for the player beyond that: the way in is from the outside, layer by layer.
-// Bombs have a move of their own, { k: 'x', v }: v bombs are taken from both sides ('takeaway'), and with v = 0 a bunch
+// Locks have a move of their own, { k: 'x', v }: v locks are taken from both sides ('takeaway'), and with v = 0 a bunch
 // becomes one product ('fuse'): 2·x + x is 3·x.
 //
-// A system is two equations about two bombs, x and y. The first one is the expression above with a layer { k: 'y', v }
-// in it, which adds v of the other bombs. The second one, sys: { layers, rhs, rx }, is about y alone at the left and has
+// A system is two equations about two locks, x and y. The first one is the expression above with a layer { k: 'y', v }
+// in it, which adds v of the other locks. The second one, sys: { layers, rhs, rx }, is about y alone at the left and has
 // a number, or some x and a number, at the right. A move with `on: 1` is done to the second equation. When nothing is
 // left round its y ('ready') it says what y is, and { k: 'y' } puts that in the place of y in the first ('put'):
-// one equation with one bomb is left, and it opens as ever.
+// one equation with one lock is left, and it opens as ever.
 //
 // In a free system (sys: { pair: [line, line] }, no layers) both equations are open and the player chooses: which one to
-// simplify, for which bomb, and what to put where. A line { a, b, n, ra, rb, r } reads a·x + b·y + n = ra·x + rb·y + r. The
-// dial does a line's both sides at once, `on` being the line. { k: 'x', z, side } takes the bombs z of one side away
+// simplify, for which lock, and what to put where. A line { a, b, n, ra, rb, r } reads a·x + b·y + n = ra·x + rb·y + r. The
+// dial does a line's both sides at once, `on` being the line. { k: 'x', z, side } takes the locks z of one side away
 // from both, so they turn up at the other. A line that says what z is (z alone at the left) goes to where z stands in the
 // other line: { k: 'y' }, and it stays, for what is found there comes back into it. { k: 's', v } adds the other line to this one, or takes it away for
 // v = -1. It is open when a line says x = a number.
@@ -38,9 +38,9 @@
   // What a level is made of. d: how many layers. kinds: 'a' sums only, 'md' products only, 'flat' a product then a
   // sum (no brackets yet), 'any' free order. segs and primes are the joystick: sums go by powers of two, products by
   // primes. acts: the most moves one layer may take (13 is 8 + 4 + 1 and 12 is 2·2·3, three moves). nest: brackets the task must have.
-  // cap: the largest right side. neg: the right side may go below zero on the way. flip: tasks may subtract the bomb
-  // (5 − x) and the joystick has ± in its middle, both sides times −1. recip: tasks may divide by the bomb (12 / x), and
-  // 1/a stands beside the ±. minus: the bomb and the task go below zero too.
+  // cap: the largest right side. neg: the right side may go below zero on the way. flip: tasks may subtract the lock
+  // (5 − x) and the joystick has ± in its middle, both sides times −1. recip: tasks may divide by the lock (12 / x), and
+  // 1/a stands beside the ±. minus: the lock and the task go below zero too.
   // The place of a level in this list is its name in the saves, so new ones are added at the end; in which topic and in what order they
   // are played is told by TOPICS. as: the old level a new one is as hard as.
   const LEVELS = [
@@ -55,13 +55,13 @@
     { d: [4, 5], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [-9, 12], acts: 4, nest: 2, cap: 400, neg: true, flip: true, minus: true },
     { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], acts: 4, nest: 2, cap: 600, neg: true, flip: true, recip: true, minus: true },
     { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], acts: 4, nest: 3, cap: 999, neg: true, flip: true, recip: true, minus: true },
-    // a new thought begins with small numbers again: the same bomb several times, first at the left, then on both sides
+    // a new thought begins with small numbers again: the same lock several times, first at the left, then on both sides
     { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // x + x + 3 = 11
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // 3·x + 2 = x + 10
-    // systems, simple at first: the second bomb turns out to be a number, then it is told by the first bomb
+    // systems, simple at first: the second lock turns out to be a number, then it is told by the first lock
     { d: [2, 3], kinds: 'sys',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y + 3 = 8, 2·x + y = 11
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y = x + 2, x + y = 10
-    // the bomb divides: 1/a turns both sides over
+    // the lock divides: 1/a turns both sides over
     { d: [2, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true },    // 12 / x = 3
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8, 16],  primes: [],                    x: [1, 20],  acts: 3, nest: 0, cap: 60, as: 2 },     // x + 21 = 34
     { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 150, as: 3 },    // 30·x = 120
@@ -73,7 +73,7 @@
     { d: [4, 4], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) + 5 = 9
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 150, many: true, as: 14 },    // y = x + 2, x + 3·y = 14
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 200, wrap: true, as: 14 },    // y = x + 2, 2·(x + y) + 3 = 19
-    // both equations are open. co: the numbers with the bombs, small ones first; one line at least has a bomb by itself (lone)
+    // both equations are open. co: the numbers with the locks, small ones first; one line at least has a lock by itself (lone)
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2], lone: true, as: 14, rich: 1 },    // x + y = 10, x − y = 2
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 2, 3, 4], lone: true, free: true, as: 14 },    // 2·x + 3·y = 16, x − y + 4 = 7
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 1, as: 14, rich: 2 },    // 2·x + 3·y = 19, 5·x − 3·y = 16
@@ -127,7 +127,7 @@
     { id: 'times', ru: 'Умножить, разделить', en: 'Times and divide',  rounds: [2, 35, 36, 17, 37, 18, 38, 39] },
     { id: 'nest',  ru: 'Скобки',              en: 'Brackets',          rounds: [3, 40, 4, 41, 5, 42, 43, 44] },
     { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 45, 46, 47, 48, 6, 8, 49, 50] },
-    { id: 'many',  ru: 'Много бомб',          en: 'Many bombs',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
+    { id: 'many',  ru: 'Много бомб',          en: 'Many locks',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
     { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23, 55, 56, 57] },
     { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 28, 29] },
     { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 58, 9, 59, 10, 60] },
@@ -213,7 +213,7 @@
   ].map(([L, x, rx, y]) => Array.isArray(L[0]) && typeof L[0][0] == 'number' ? twin(x, rx, L.map(([a, b, n]) => lineOf(a, b, n || 0, x, rx))) : task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
   const MAXL = LEVELS.length - 1;
   function layersOf(L) { return L.map(([k, v]) => ({ k, v })); }
-  // a task from its layers and the codes of its bombs: the right sides are worked out. two: { layers, y, rx }
+  // a task from its layers and the codes of its locks: the right sides are worked out. two: { layers, y, rx }
   function task(layers, x, rx, two) {
     rx = rx || 0; const t = { layers, x, rx, rhs: value(layers, x, two && two.y) - rx * x };
     if (two) { t.y = two.y; t.sys = { layers: two.layers, rx: two.rx || 0, rhs: value(two.layers, two.y) - (two.rx || 0) * x }; }
@@ -266,7 +266,7 @@
   const sumlike = l => l.k == 'a' || l.k == 'b' || l.k == 'y';
   const copySys = s => s && (s.pair ? { pair: s.pair.map(l => Object.assign({}, l)) } : { layers: clone(s.layers), rhs: s.rhs, rx: s.rx });
   const ready = s => !!s && !s.pair && !s.layers.length;      // the second equation says what y is
-  // how deep the bomb is: what the stake counts. A bunch is two layers, for it is joined first and divided then
+  // how deep the lock is: what the stake counts. A bunch is two layers, for it is joined first and divided then
   // again. In a system the layers of the second equation count too, putting y in its place is one more, and then
   // comes what the first equation looks like after that
   const depth = (L, rx, sys) => sys && sys.pair ? 2 + stages(sys.pair) : sys ? sys.layers.length + 1 + depth(put(L, opened(sys))) : L.reduce((n, l) => n + (l.k == 'b' ? 2 : 1), rx ? 1 : 0);
@@ -354,7 +354,7 @@
   const back = (l, v, sum) => l.k == 'a' ? v - (sum ? l.v : 0) : l.k == 'm' ? v / l.v : l.k == 'd' ? v * l.v : -v;      // one layer undone on a part of the right side
   function one(st, op, c) {
     const on = st.rx || 0; let rhs, rx = on;
-    if (op.k == 'x') return bombs(st, op, c);
+    if (op.k == 'x') return locks(st, op, c);
     const q = Number.isInteger(st.rhs) ? null : ratio(st.rhs);      // the right side is a fraction: it is multiplied back to a whole number, sums wait
     if (q && op.k == 'a') return { ok: false, why: 'frac' };
     if (op.k == 'a') rhs = st.rhs + op.v;
@@ -369,8 +369,8 @@
     if (L.length > c.deep && L.length > st.layers.length) return { ok: false, why: 'deep' };
     return { ok: true, layers: L, rhs, rx: rx || 0, was: st.rhs, fx };
   }
-  // the moves with bombs. Taking bombs away needs them to stand free at the left: nothing but a sum over them
-  function bombs(st, op, c) {
+  // the moves with locks. Taking locks away needs them to stand free at the left: nothing but a sum over them
+  function locks(st, op, c) {
     const L = clone(st.layers), f = L[0], res = { ok: true, rhs: st.rhs, was: st.rhs };
     if (!op.v) {
       if (!f || f.k != 'b') return { ok: false, why: 'deep' };
@@ -396,7 +396,7 @@
       if (top && top.k == 'a') { top.v += p; if (top.v) return 'merge'; L.pop(); return 'cancel'; }
       L.push({ k: 'a', v: p }); return 'wrap';
     }
-    if (op.k == 'r') {      // 1/(12 / x) is x / 12: when the bomb is under the line already, every factor over it changes sides
+    if (op.k == 'r') {      // 1/(12 / x) is x / 12: when the lock is under the line already, every factor over it changes sides
       if (top && top.k == 'r') { L.pop(); return 'cancel'; }
       if (top && top.k == 'n') { L.pop(); const fx = act(L, op); L.push(top); return fx; }
       let at = n - 1; while (at >= 0 && (L[at].k == 'm' || L[at].k == 'd')) at--;
@@ -426,7 +426,7 @@
 
   // ---- a free system ----
   const LS = { x: 'a', y: 'b' }, RS = { x: 'ra', y: 'rb' }, OTHER = { x: 'y', y: 'x' };
-  // which bomb a line says: x = 10 − y, y = 4
+  // which lock a line says: x = 10 − y, y = 4
   function tells(l) { for (const z of 'xy') if (l[LS[z]] == 1 && !l[LS[OTHER[z]]] && !l.n && !l[RS[z]]) return z; return null; }
   // and whether that can go into the other line now
   function goes(pair, i) { const z = tells(pair[i]), o = pair[1 - i]; return z && (o[LS[z]] || o[RS[z]]) ? z : null; }
@@ -437,7 +437,7 @@
     else if (op.k == 'n') { fx = 'flip'; all(v => 0 - v); }
     else if (op.k == 'd') { if (['a', 'b', 'n', 'ra', 'rb', 'r'].some(k => l[k] % op.v)) return { ok: false, why: 'frac' }; fx = 'cancel'; all(v => v / op.v); }
     else if (op.k == 'x') {      // away from here and from there
-      const v = l[op.side == 'r' ? RS[op.z] : LS[op.z]]; if (!v || op.side != 'r' && !l[LS[OTHER[op.z]]]) return { ok: false, why: 'deep' };      // the last bombs stay at the left
+      const v = l[op.side == 'r' ? RS[op.z] : LS[op.z]]; if (!v || op.side != 'r' && !l[LS[OTHER[op.z]]]) return { ok: false, why: 'deep' };      // the last locks stay at the left
       l[LS[op.z]] -= v; l[RS[op.z]] -= v; fx = 'takeaway';
     }
     else if (op.k == 's') { if (!c.sum) return { ok: false, why: 'deep' }; all((v, k) => v + op.v * o[k]); fx = 'fuse'; }
@@ -447,13 +447,13 @@
       if (!o.a && !o.b && !o.n) Object.assign(o, { a: o.ra, b: o.rb, n: 0, ra: 0, rb: 0, r: 0 }); fx = 'put'; at = 1 - i;
     }
     else return { ok: false, why: 'deep' };
-    const t = P[at]; if (!t.a && !t.b) Object.assign(t, { a: t.ra, b: t.rb, n: t.r, ra: 0, rb: 0, r: t.n });      // no bombs at the left: the sides change places
-    // a bomb found and a number beside it are only written the usual way round
+    const t = P[at]; if (!t.a && !t.b) Object.assign(t, { a: t.ra, b: t.rb, n: t.r, ra: 0, rb: 0, r: t.n });      // no locks at the left: the sides change places
+    // a lock found and a number beside it are only written the usual way round
     if ([t.a, t.b, t.ra, t.rb].some(v => Math.abs(v) > KMAX) || Math.abs(t.n) > c.lim || Math.abs(t.r) > c.lim) return { ok: false, why: 'big' };
     const open = P.find(l => tells(l) == 'x' && !l.rb);
     return open ? { ok: true, layers: [], rhs: open.r, rx: 0, sys: null, was, fx, line: at } : { ok: true, layers: [], rhs: 0, rx: 0, sys: { pair: P }, was, fx, line: at };
   }
-  // A way through a free system: every way to begin is tried (which line, which bomb, by putting one
+  // A way through a free system: every way to begin is tried (which line, which lock, by putting one
   // into the other or by adding the lines) and carried on in the plain manner. Each is a list of moves that do work
   const planMemo = new Map(), wayMemo = new Map(), keyOf = (pair, c) => pair.map(l => [l.a, l.b, l.n, l.ra, l.rb, l.r].join()).join('|') + '|' + c.segs.length + ',' + c.primes.length + ',' + (c.sum ? 1 : 0), keep = (memo, key, w) => { if (memo.size > 20000) memo.clear(); memo.set(key, w); return w; };
   function plans(pair, c) {
@@ -477,7 +477,7 @@
     for (const early of [false, true]) for (const i of [0, 1]) for (const z of 'xy') {
       go(s => alone(s, i, z, early) && (s.open || s.do({ k: 'y', on: i }) && rest(s, 1 - i, OTHER[z], early)));
       if (tells(pair[i]) == z && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));
-      if (!pair[i][LS[OTHER[z]]] && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));      // one bomb left in it
+      if (!pair[i][LS[OTHER[z]]] && !pair[i][RS[OTHER[z]]]) go(s => rest(s, i, z, early));      // one lock left in it
       if (c.sum) go(s => {      // z goes away when the lines are added up in line i
         for (const j of [0, 1]) for (const q of 'xy') if (s.line(j)[RS[q]] && !s.do({ k: 'x', z: q, side: 'r', on: j })) return false;
         const p = s.line(1 - i)[LS[z]], q = s.line(i)[LS[z]]; if (!p || !q) return false; const g = gcd(p, q), A = good(q / g), B = good(p / g); if (!A || !B) return false;
@@ -510,7 +510,7 @@
     if (sys && sys.pair) return (ways(sys.pair, c) || []).map(o => Object.assign({}, o));
     if (sys) return solve(sys.layers, c).map(o => Object.assign(o, { on: 1 })).concat({ k: 'y' }, solve(put(L, opened(sys)), c));
     const out = rx ? [{ k: 'x', v: rx }] : [];
-    if (rx) L = bombs({ layers: L, rhs: 0, rx }, out[0], c).layers || L;
+    if (rx) L = locks({ layers: L, rhs: 0, rx }, out[0], c).layers || L;
     for (let i = L.length - 1; i >= 0; i--) {
       let l = L[i];
       if (l.k == 'b') { out.push({ k: 'x', v: 0 }); if (total(l.v) == 1) continue; l = { k: 'm', v: total(l.v) }; }
@@ -528,7 +528,7 @@
   // ---- how hard a task is made ----
   // Three knobs besides the round itself: how many moves a layer takes, how large the numbers are, how many layers of the
   // round's own range. The heat, a number from 0 up, turns them one at a time along this ladder; a rung that would
-  // change nothing in a round is left out of it. The heat belongs to the player and moves after every bomb (feel, below).
+  // change nothing in a round is left out of it. The heat belongs to the player and moves after every lock (feel, below).
   const RUNGS = ['acts', 'size', 'layers', 'acts', 'size', 'acts'];
   function ladder(level) { const c = cfg(level); let n = 1; return RUNGS.filter(k => k == 'layers' ? c.d[1] > c.d[0] : k == 'size' || ++n <= c.acts); }
   function knobs(level, heat) {
@@ -565,7 +565,7 @@
       if (wide && rx >= a - 1 || a && !onDial(a - rx) || left <= 0 || rhs <= 0 || v > c.cap || addCost(n, c.segs) < k.acts) continue;
       return { layers: L, x, rhs, rx, par: par(L, c, rx) };
     }
-    // Two bombs. Every task opens the one way: the second equation down to y, y into the first, and the first. The first
+    // Two locks. Every task opens the one way: the second equation down to y, y into the first, and the first. The first
     // always has a single y right over x or k·x, unless y is a plain number; then there may be two or three of them
     if (c.kinds == 'sys' || c.kinds == 'put') for (let tries = 0; tries < 400; tries++) {
       const told = c.kinds == 'put', x = ri(c.x[0], c.x[1]), a = pick(q < .35 ? [1, 1, 2] : [1, 2, 3, 4]), n = sum() * (R() < .4 ? -1 : 1);
@@ -584,7 +584,7 @@
     // two open equations. The way through is counted, not planned: a task is taken when its shortest way is as long as the heat asks for
     if (c.kinds == 'pair') for (let tries = 0; tries < 3000; tries++) {
       const x = ri(c.x[0], c.x[1]), y = ri(c.x[0], c.x[1]), far = Math.max(2, Math.ceil(c.co.length * (.4 + .6 * k.size))), co = () => pick(c.co.slice(0, far)), P = [], sg = () => R() < .5 ? -1 : 1;
-      if (c.sum) {      // one bomb goes away when the lines are added; for sum 2 after one of them is multiplied
+      if (c.sum) {      // one lock goes away when the lines are added; for sum 2 after one of them is multiplied
         const z = R() < .5, m = c.sum > 1 ? pick(k.acts > 1 && R() < .4 ? [[2, 3], [3, 2]] : [[1, 2], [2, 1], [1, 3], [3, 1]]) : [1, 1], g = c.sum > 1 ? pick([1, 2]) : co(), s = sg(), u = [co(), co()];
         const p = [g * m[0], s * g * m[1]]; for (const i of [0, 1]) P.push(z ? lineOf(u[i], p[i], 0, x, y) : lineOf(Math.abs(p[i]), s < 0 && i ? -u[i] : u[i], 0, x, y));
         if (c.sum > 1 && P.some(l => Math.abs(l.a) == 1 || Math.abs(l.b) == 1)) continue;
@@ -595,14 +595,14 @@
       const t = twin(x, y, P), way = ways(P, c); if (!way || way.length < 2 + k.acts || way.length > 4 + 2 * k.acts) continue;
       return Object.assign(t, { par: way.length });
     }
-    // the bomb divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
+    // the lock divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
     if (c.kinds == 'over') for (let tries = 0; tries < 2000; tries++) {
       const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), n2 = sum() * (R() < .3 ? -1 : 1), inside = c.d[0] > 3 || c.d[0] > 2 && R() < .5, outside = c.d[0] > (inside ? 3 : 2), y = inside ? x + n : x;
       const N = pick(timesBy[k.acts].filter(v => y > 0 && v % y == 0)); if (!N || k.acts > 1 && (y == 1 || y == N)) continue;
       const L = [{ k: 'r', v: 1 }, { k: 'm', v: N }]; if (inside) L.unshift({ k: 'a', v: n }); if (outside) L.push({ k: 'a', v: n2 });
       const v = value(L, x); if (v > 0 && v <= c.cap) return { layers: L, x, rhs: v, rx: 0, par: par(L, c) };
     }
-    // the bomb is what is taken away, and the dial does no products: 12 − x
+    // the lock is what is taken away, and the dial does no products: 12 − x
     if (c.kinds == 'take') for (let tries = 0; tries < 400; tries++) {
       const x = ri(c.x[0], c.x[1]), n = sum(); if (n <= x || n > c.cap || addCost(n, c.segs) < k.acts) continue;
       const L = [{ k: 'n', v: -1 }, { k: 'a', v: n }]; return { layers: L, x, rhs: n - x, rx: 0, par: par(L, c) };
@@ -627,7 +627,7 @@
           v *= p; L.push({ k: 'm', v: p }); continue;
         }
         if (prev && prev.k == 'a') { ok = false; break; }
-        if (c.flip && i + 1 < depth && !L.some(l => l.k == 'n') && R() < .4) {      // the bomb is what is taken away: 5 − x
+        if (c.flip && i + 1 < depth && !L.some(l => l.k == 'n') && R() < .4) {      // the lock is what is taken away: 5 − x
           const over = sums.filter(n => n > v);
           if (over.length) { const n = pick(over); L.push({ k: 'n', v: -1 }, { k: 'a', v: n }); v = n - v; i++; continue; }
         }
@@ -648,23 +648,23 @@
   }
 
   // ---- time ----
-  // The fuse is generous and is told in minutes: three times what this player usually needs for a task of this
+  // The clock is generous and is told in minutes: three times what this player usually needs for a task of this
   // length, never under one minute and never over three. pace is the player's own seconds per move (below); a
   // newcomer has none yet and gets two minutes.
-  function fuse(par, pace) { return pace ? Math.max(60, Math.min(180, Math.round(par * pace * 3 / 10) * 10)) : 120; }
+  function clock(par, pace) { return pace ? Math.max(60, Math.min(180, Math.round(par * pace * 3 / 10) * 10)) : 120; }
   // The pace follows the player quickly when they get faster and slowly when they get slower, so "slower than
   // usual" keeps its meaning for a while after the tasks have grown harder.
   function paceOf(old, spm) { spm = Math.max(1.5, Math.min(40, spm)); return old ? old + (spm - old) * (spm < old ? .3 : .08) : spm; }
 
   // ---- how the game follows the player ----
   // skill is a number 0 .. MAXL + .99; its whole part is the level (a round on the map), the rest is how far the
-  // player is through it. The round is what the player chose, so a slow answer or a blast never moves them out of it.
+  // player is through it. The round is what the player chose, so a slow answer or time running out never moves them out of it.
   function grade(par, moves, spm, pace, hinted) {
     const eco = Math.min(1, par / Math.max(1, moves)), usual = Math.max(5, (pace || 10) * 1.3);
     const slow = Math.max(0, Math.min(1, (spm - usual) / (usual * 1.2)));
     return { stars: hinted ? 1 : eco == 1 && !slow ? 3 : eco >= .6 && slow < 1 ? 2 : 1, slow };
   }
-  // How the last bomb went, -1 .. 1, and that is how far the heat goes up or down: so every bomb is made after the one
+  // How the last lock went, -1 .. 1, and that is how far the heat goes up or down: so every lock is made after the one
   // before it, and a knob never turns by more than one rung. It rises with the speed (measured by the same clock for
   // everyone, or a quick player would not get further than a slow one), and with a right guess, the more the earlier it was
   // written; it falls with wasted moves, a wrong guess and a clue. Thinking long and then being right early is no
@@ -678,19 +678,19 @@
     f -= Math.min(1, 1.2 * (1 - Math.min(1, par / Math.max(1, moves)))) + (hinted ? .7 : 0);
     return Math.max(-1, Math.min(1, f));
   }
-  const BANG = -1.5;      // a blast: the next bomb is easier by a rung at least
+  const EASIER = -1.5;      // the time ran out: the next lock is easier by a rung at least
   // The later rounds do not go back to the plainest numbers: the lowest heat there is a rung or two
   const least = level => { const n = cfg(level).as; return n < 4 ? 0 : n > 7 && n < 11 ? 2 : 1; };
   const heatOf = (heat, f, level) => Math.max(least(level), Math.min(ladder(level).length + .99, (heat || 0) + f));
-  // A new round is a new thought, so the numbers step back by a rung, and by two where several bombs come in. For one who
+  // A new round is a new thought, so the numbers step back by a rung, and by two where several locks come in. For one who
   // flies through they stay as they are
   const warm = (heat, f, level) => heatOf(Math.min(heat || 0, ladder(level).length), f < .6 ? cfg(level).as > 10 ? -2 : -1 : 0, level);
-  // the way through the round: two bombs when everything flies, three or four as a rule, more when it is hard. One is
+  // the way through the round: two locks when everything flies, three or four as a rule, more when it is hard. One is
   // enough when all the knobs of the round are up and it goes as well as it can
   const gainOf = (f, heat, level) => f >= .9 && heat >= ladder(level).length ? 1 : Math.max(.06, .3 + .3 * f);
-  const BLAST = -.5;
+  const LATE = -.5;
   // One answer in a round. rd: { p, sum, n, best }, p being how far through it the player is. Returns true when that
-  // finishes the round: its stars are the average over all its bombs (a blast counts as none), the best try is kept.
+  // finishes the round: its stars are the average over all its locks (one that opened by itself counts as none), the best try is kept.
   function step(rd, gain, stars) {
     rd.p = Math.max(0, rd.p + gain); rd.sum += stars; rd.n++;
     if (rd.p < 1 - 1e-9) return false;
@@ -700,7 +700,7 @@
   }
 
   // ---- the stake ----
-  // Every layer of the expression doubles the stack of coins that comes with the bomb: 4, 8, 16 … 128. Time costs nothing:
+  // Every layer of the expression doubles the stack of coins that comes with the lock: 4, 8, 16 … 128. Time costs nothing:
   // thinking is what the coins are for. What costs is moves. Until the guess is written every move takes its part of the
   // stack, so seeing through the whole expression at once pays the most; along the shortest way a layer costs about a
   // half, however many moves it has, and a longer way costs more. After the guess the shortest way is free, and only
@@ -741,7 +741,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, lineOf, lineText, twin, ways, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, LATE, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, clock, paceOf, grade, feel, EASIER, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, lineOf, lineText, twin, ways, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);
