@@ -1,4 +1,7 @@
 [
+  { "v": "1.31", "date": "2026-12-28",
+    "en": ["Topic 10: three equations with three locks, six rounds, the first one is open", "One tap puts what a lock is into every line that needs it; in rounds 10.4 and 10.6 plus and minus beside a line add it to the lit one", "Two rounds of systems with brackets and factors: 7.7 and 7.9"],
+    "ru": ["Тема 10: три уравнения с тремя замками, шесть раундов, первый открыт", "Один тап подставляет найденный замок во все строки, где он нужен; в раундах 10.4 и 10.6 плюс и минус у строки прибавляют ее к подсвеченной", "Два раунда систем со скобками и множителями: 7.7 и 7.9"] },
   { "v": "1.30.1", "date": "2026-12-28",
     "en": ["A word that was left from the bombs is put right on the map"],
     "ru": ["На карте тема 5 теперь называется «Много замков»"] },
