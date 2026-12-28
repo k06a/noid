@@ -65,7 +65,7 @@
     { d: [2, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true },    // 12 / x = 3
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8, 16],  primes: [],                    x: [1, 20],  acts: 3, nest: 0, cap: 60, as: 2 },     // x + 21 = 34
     { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 150, as: 3 },    // 30·x = 120
-    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5, 7, 11],      x: [1, 12],  acts: 3, nest: 0, cap: 600, as: 5 },    // 63·x = 441
+    { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5, 7, 11],      x: [1, 12],  acts: 3, nest: 0, cap: 600, as: 5, rich: 1 },    // 63·x = 441
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8],      primes: [],                    x: [-9, 9],  acts: 3, nest: 0, cap: 30, neg: true, minus: true, below: true, as: 3 },     // x + 9 = 5
     { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100, less: true, as: 11 },    // 5·x − 2·x + 4 = 13
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100, wide: true, as: 12 },    // 4·x + x + 3 = 2·x + 24
@@ -74,21 +74,64 @@
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 150, many: true, as: 14 },    // y = x + 2, x + 3·y = 14
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 200, wrap: true, as: 14 },    // y = x + 2, 2·(x + y) + 3 = 19
     // both equations are open. co: the numbers with the bombs, small ones first; one line at least has a bomb by itself (lone)
-    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2], lone: true, as: 14 },    // x + y = 10, x − y = 2
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2], lone: true, as: 14, rich: 1 },    // x + y = 10, x − y = 2
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 2, 3, 4], lone: true, free: true, as: 14 },    // 2·x + 3·y = 16, x − y + 4 = 7
-    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 1, as: 14 },    // 2·x + 3·y = 19, 5·x − 3·y = 16
-    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 2, as: 14 },    // 3·x + 2·y = 16, 3·x − 4·y = 4
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 1, as: 14, rich: 2 },    // 2·x + 3·y = 19, 5·x − 3·y = 16
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 2, as: 14, rich: 2 },    // 3·x + 2·y = 16, 3·x − 4·y = 4
+    // longer ladders for the first topics. rich: so many times more the stack is doubled, for numbers that are hard by themselves
+    { d: [1, 1], kinds: 'a', segs: [1, 2, 4, 8], primes: [], x: [1, 12], acts: 2, nest: 0, cap: 30, as: 1 },    // x + 12 = 20
+    { d: [1, 1], kinds: 'a', segs: [1, 2, 4, 8, 16, 32], primes: [], x: [1, 30], acts: 3, nest: 0, cap: 120, as: 3, rich: 1 },    // x + 37 = 61
+    { d: [2, 2], kinds: 'take', segs: [1, 2, 4, 8], primes: [], x: [1, 9], acts: 2, nest: 0, cap: 40, neg: true, flip: true, as: 4 },    // 12 − x = 5
+    { d: [1, 1], kinds: 'a', segs: [1, 2, 4, 8, 16, 32], primes: [], x: [5, 60], acts: 4, nest: 0, cap: 220, as: 3, rich: 2 },    // x + 88 = 132
+    { d: [2, 2], kinds: 'take', segs: [1, 2, 4, 8, 16, 32], primes: [], x: [5, 40], acts: 4, nest: 0, cap: 220, neg: true, flip: true, as: 5, rich: 1 },    // 73 − x = 37
+    { d: [1, 1], kinds: 'd', segs: [1, 2, 4], primes: [2, 3], x: [1, 9], acts: 2, nest: 0, cap: 24, as: 3 },    // x / 3 = 4
+    { d: [1, 1], kinds: 'md', segs: [1, 2, 4], primes: [2], x: [1, 9], acts: 4, nest: 0, cap: 300, as: 3 },    // 16·x = 112
+    { d: [2, 2], kinds: 'mix', segs: [1, 2, 4], primes: [2, 3, 5], x: [1, 12], acts: 2, nest: 0, cap: 60, as: 4 },    // x·3 / 4 = 6
+    { d: [2, 2], kinds: 'mix', segs: [1, 2, 4], primes: [2, 3, 5, 7], x: [1, 20], acts: 3, nest: 0, cap: 300, as: 6, rich: 1 },    // x·15 / 14 = 30
+    { d: [1, 1], kinds: 'md', segs: [1, 2, 4], primes: [2, 3, 5, 7, 11, 13], x: [2, 15], acts: 3, nest: 0, cap: 990, as: 7, rich: 2 },    // 78·x = 624
+    { d: [2, 2], kinds: 'flat', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [1, 10], acts: 3, nest: 0, cap: 120, as: 4 },    // 10·x + 13 = 83
+    { d: [2, 2], kinds: 'any', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [1, 10], acts: 3, nest: 1, cap: 180, as: 5 },    // 6·(x + 11) = 90
+    { d: [3, 3], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [1, 12], acts: 3, nest: 1, cap: 300, as: 6 },    // 7·(x + 19) − 24 = 151
+    { d: [4, 4], kinds: 'any', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [1, 12], acts: 3, nest: 1, cap: 300, as: 6 },    // (3·x + 7) / 2 − 5 = 6
+    { d: [5, 5], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [1, 12], acts: 3, nest: 2, cap: 500, as: 8 },    // five layers, two pairs of brackets
+    { d: [1, 1], kinds: 'md', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [-9, -1], acts: 2, nest: 0, cap: 99, neg: true, minus: true, as: 3 },    // 3·x = −12
+    { d: [2, 2], kinds: 'flat', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [-9, -1], acts: 2, nest: 0, cap: 60, neg: true, minus: true, below: true, as: 4 },    // 2·x + 9 = 3
+    { d: [2, 2], kinds: 'any', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [-9, 6], acts: 3, nest: 1, cap: 120, neg: true, minus: true, below: true, as: 5 },    // 3·(x + 2) = −9
+    { d: [3, 3], kinds: 'any', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [-9, 9], acts: 3, nest: 0, cap: 120, neg: true, flip: true, minus: true, as: 6 },    // 5 − 2·x = 11
+    { d: [5, 5], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [-12, 12], acts: 4, nest: 2, cap: 500, neg: true, flip: true, minus: true, as: 8, rich: 1 },    // five layers either side of zero
+    { d: [6, 6], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7, 11], x: [-12, 15], acts: 4, nest: 2, cap: 800, neg: true, flip: true, minus: true, as: 9, rich: 1 },    // six of them
+    { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, as: 11, rich: 1 },    // 3·x + 2·x + 28 = 83
+    { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, less: true, as: 11, rich: 1 },    // 7·x − 2·x − 19 = 41
+    { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, as: 12, rich: 1 },    // 7·x + 5 = 2·x + 70
+    { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, wide: true, as: 12, rich: 1 },    // 5·x + x + 7 = 2·x + 55
+    { d: [2, 2], kinds: 'over', segs: [1, 2, 4, 8], primes: [2, 3, 5, 7, 11], x: [1, 16], acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15, rich: 2 },    // 44 / x = 4
+    { d: [3, 3], kinds: 'over', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7, 11], x: [1, 16], acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15, rich: 1 },    // 42 / (x + 9) = 3
+    { d: [4, 4], kinds: 'over', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7, 11], x: [1, 16], acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15, rich: 2 },    // 40 / (x − 4) + 19 = 27
+    { d: [5, 5], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [1, 12], acts: 4, nest: 2, cap: 500, neg: true, flip: true, as: 8 },    // five layers
+    { d: [6, 6], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7, 11], x: [1, 15], acts: 4, nest: 2, cap: 800, neg: true, flip: true, recip: true, as: 9 },    // six layers
+    { d: [7, 7], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7, 11, 13], x: [-12, 15], acts: 4, nest: 3, cap: 999, neg: true, flip: true, recip: true, minus: true, as: 10, rich: 1 },    // seven layers
+    // odd dials: the numbers of the dial are not the usual ones, so the way to a sum has to be found anew: 2 is 3 − 1, 1 is 5 − 2 − 2
+    { d: [1, 1], kinds: 'a', segs: [1, 3, 9], primes: [], x: [1, 12], acts: 3, nest: 0, cap: 45, as: 2 },    // weights of a balance: 1, 3, 9
+    { d: [1, 1], kinds: 'a', segs: [1, 4, 16], primes: [], x: [1, 20], acts: 4, nest: 0, cap: 70, as: 3, rich: 1 },    // 1, 4, 16
+    { d: [1, 1], kinds: 'a', segs: [2, 5], primes: [], x: [1, 15], acts: 4, nest: 0, cap: 50, as: 3, rich: 1 },    // there is no 1: 1 is 5 − 2 − 2
+    { d: [1, 1], kinds: 'a', segs: [1, 3, 9, 27], primes: [], x: [1, 30], acts: 4, nest: 0, cap: 120, as: 3, rich: 1 },    // all the weights up to 40
+    { d: [1, 1], kinds: 'a', segs: [3, 5], primes: [], x: [1, 20], acts: 4, nest: 0, cap: 60, as: 3, rich: 2 },    // 1 is 3 + 3 − 5
+    { d: [1, 1], kinds: 'a', segs: [1, 10, 100], primes: [], x: [5, 99], acts: 4, nest: 0, cap: 400, most: 400, as: 3, rich: 2 },    // 99 is 100 − 1
+    { d: [1, 1], kinds: 'a', segs: [4, 7], primes: [], x: [1, 20], acts: 4, nest: 0, cap: 60, as: 4, rich: 2 },    // 1 is 4 + 4 − 7
+    { d: [2, 2], kinds: 'any', segs: [1, 3, 9], primes: [2, 3], x: [1, 12], acts: 3, nest: 1, cap: 150, as: 5, rich: 2 },    // 2·(x + 5) = 24 with 1, 3, 9
+    { d: [3, 3], kinds: 'any', segs: [3, 5], primes: [2, 3], x: [1, 12], acts: 3, nest: 1, cap: 200, as: 6, rich: 2 },    // 2·(x + 2) − 7 = 9 with 3 and 5
   ];
   // The map has two floors: topics, and the rounds of each from the simple to the hard.
   const TOPICS = [
-    { id: 'sums',  ru: 'Плюс и минус',        en: 'Plus and minus',    rounds: [0, 1, 16] },
-    { id: 'times', ru: 'Умножить, разделить', en: 'Times and divide',  rounds: [2, 17, 18] },
-    { id: 'nest',  ru: 'Скобки',              en: 'Brackets',          rounds: [3, 4, 5] },
-    { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 6, 8] },
-    { id: 'many',  ru: 'Много бомб',          en: 'Many bombs',        rounds: [11, 20, 12, 21] },
-    { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23] },
+    { id: 'sums',  ru: 'Плюс и минус',        en: 'Plus and minus',    rounds: [0, 1, 30, 16, 31, 32, 33, 34] },
+    { id: 'times', ru: 'Умножить, разделить', en: 'Times and divide',  rounds: [2, 35, 36, 17, 37, 18, 38, 39] },
+    { id: 'nest',  ru: 'Скобки',              en: 'Brackets',          rounds: [3, 40, 4, 41, 5, 42, 43, 44] },
+    { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 45, 46, 47, 48, 6, 8, 49, 50] },
+    { id: 'many',  ru: 'Много бомб',          en: 'Many bombs',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
+    { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23, 55, 56, 57] },
     { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 28, 29] },
-    { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 9, 10] },
+    { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 58, 9, 59, 10, 60] },
+    { id: 'odd',   ru: 'Хитрый пульт',        en: 'Odd dials',         rounds: [61, 63, 62, 64, 65, 66, 67, 68, 69] },
   ];
   const ORDER = TOPICS.flatMap(t => t.rounds);
   const topicOf = level => TOPICS.findIndex(t => t.rounds.includes(level));
@@ -127,6 +170,46 @@
     [[[2, 3], [1, -1, 4]], 5, 2],
     [[[2, 3], [5, -3]], 5, 3],
     [[[3, 2], [3, -4]], 4, 2],
+    [[['a', 12]], 8],
+    [[['a', 37]], 24],
+    [[['n', -1], ['a', 12]], 7],
+    [[['a', 88]], 44],
+    [[['n', -1], ['a', 73]], 36],
+    [[['d', 3]], 12],
+    [[['m', 16]], 7],
+    [[['m', 3], ['d', 4]], 8],
+    [[['m', 15], ['d', 14]], 28],
+    [[['m', 78]], 8],
+    [[['m', 10], ['a', 13]], 7],
+    [[['a', 11], ['m', 6]], 4],
+    [[['a', 19], ['m', 7], ['a', -24]], 6],
+    [[['m', 3], ['a', 7], ['d', 2], ['a', -5]], 5],
+    [[['a', 9], ['m', 4], ['a', -12], ['d', 5], ['a', 17]], 4],
+    [[['m', 3]], -4],
+    [[['m', 2], ['a', 9]], -3],
+    [[['a', 2], ['m', 3]], -5],
+    [[['m', 2], ['n', -1], ['a', 5]], -3],
+    [[['a', -3], ['m', 4], ['a', 12], ['d', 7], ['a', -20]], 7],
+    [[['m', 5], ['a', 9], ['d', 2], ['a', 11], ['m', 3], ['a', -25]], -7],
+    [[['b', [3, 2]], ['a', 28]], 11],
+    [[['b', [7, -2]], ['a', -19]], 12],
+    [[['m', 7], ['a', 5]], 13, 2],
+    [[['b', [5, 1]], ['a', 7]], 12, 2],
+    [[['r', 1], ['m', 44]], 11],
+    [[['a', 9], ['r', 1], ['m', 42]], 5],
+    [[['a', -4], ['r', 1], ['m', 40], ['a', 19]], 9],
+    [[['n', -1], ['a', 14], ['m', 6], ['a', -9], ['d', 5]], 5],
+    [[['a', 4], ['m', 11], ['a', -20], ['d', 7], ['a', 9], ['m', 4]], 8],
+    [[['m', 3], ['a', 11], ['d', 13], ['a', 13], ['m', 4], ['a', -25], ['d', 7]], 5],
+    [[['a', 5]], 4],
+    [[['a', 11]], 6],
+    [[['a', 6]], 3],
+    [[['a', 25]], 14],
+    [[['a', 7]], 8],
+    [[['a', 98]], 47],
+    [[['a', 10]], 5],
+    [[['a', 5], ['m', 2]], 7],
+    [[['a', 2], ['m', 2], ['a', -7]], 6],
   ].map(([L, x, rx, y]) => Array.isArray(L[0]) && typeof L[0][0] == 'number' ? twin(x, rx, L.map(([a, b, n]) => lineOf(a, b, n || 0, x, rx))) : task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }));
   const MAXL = LEVELS.length - 1;
   function layersOf(L) { return L.map(([k, v]) => ({ k, v })); }
@@ -282,7 +365,7 @@
     if (Math.abs(rhs) > c.lim || Math.abs(rx) > KMAX) return { ok: false, why: 'big' };
     if (rhs < 0 && !c.neg) return { ok: false, why: 'neg' };
     const L = clone(st.layers), fx = act(L, op);
-    if (L.some(l => Math.abs(l.v) > KMAX)) return { ok: false, why: 'big' };
+    if (L.some(l => Math.abs(l.v) > (l.k == 'a' && c.most || KMAX))) return { ok: false, why: 'big' };
     if (L.length > c.deep && L.length > st.layers.length) return { ok: false, why: 'deep' };
     return { ok: true, layers: L, rhs, rx: rx || 0, was: st.rhs, fx };
   }
@@ -519,16 +602,22 @@
       const L = [{ k: 'r', v: 1 }, { k: 'm', v: N }]; if (inside) L.unshift({ k: 'a', v: n }); if (outside) L.push({ k: 'a', v: n2 });
       const v = value(L, x); if (v > 0 && v <= c.cap) return { layers: L, x, rhs: v, rx: 0, par: par(L, c) };
     }
+    // the bomb is what is taken away, and the dial does no products: 12 − x
+    if (c.kinds == 'take') for (let tries = 0; tries < 400; tries++) {
+      const x = ri(c.x[0], c.x[1]), n = sum(); if (n <= x || n > c.cap || addCost(n, c.segs) < k.acts) continue;
+      const L = [{ k: 'n', v: -1 }, { k: 'a', v: n }]; return { layers: L, x, rhs: n - x, rx: 0, par: par(L, c) };
+    }
     for (let tries = 0; tries < 2000; tries++) {
       const depth = c.d[0], L = [];
       let x = ri(c.x[0], c.x[1]), v = x, ok = x != 0;
       for (let i = 0; i < depth && ok; i++) {
         const prev = L[i - 1];
-        let kinds = c.kinds == 'a' ? ['a'] : c.kinds == 'md' ? ['m', 'd'] : c.kinds == 'flat' ? (i ? ['a'] : ['m', 'd'])
+        let kinds = c.kinds == 'a' ? ['a'] : c.kinds == 'md' ? ['m', 'd'] : c.kinds == 'd' ? ['d'] : c.kinds == 'mix' ? [i ? prev.k == 'm' ? 'd' : 'm' : R() < .7 ? 'm' : 'd'] : c.kinds == 'flat' ? (i ? ['a'] : ['m', 'd'])
           : !prev ? ['a', 'm', 'd'] : prev.k == 'a' ? ['m', 'd'] : c.as >= 6 && R() < .2 ? [prev.k == 'm' ? 'd' : 'm'] : ['a'];
         let kind = pick(kinds); const fit = f => { for (let a = some(); a > 0; a--) { const ps = timesBy[a].filter(p => (!prev || prev.k == 'a' || gcd(prev.v, p) == 1) && f(p)); if (ps.length) return pick(ps); } };      // as many moves as wished, or the most there can be
         if (kind == 'd') {
           const p = fit(p => i ? v % p == 0 : Math.abs(x * p) <= Math.max(c.x[1] * 3, 36));
+          if (!p && c.kinds == 'mix') { ok = false; break; }
           if (!p) kind = kinds.includes('m') ? 'm' : 'a';
           else { if (!i) { x *= p; v = x; } v /= p; L.push({ k: 'd', v: p }); continue; }
         }
@@ -552,6 +641,7 @@
       }
       if (!ok || L.length != depth || Math.abs(v) > c.cap || v == 0 || v < 0 && !c.minus || nest(L) < Math.min(c.nest, depth - 1)) continue;
       const n = par(L, c); if (n > most || !L.some(l => cost(l, c) == k.acts)) continue;
+      if (L.some(l => l.k == 'r')) { let st = { layers: L, rhs: v, rx: 0 }; for (const op of solve(L, c)) if (!(st = apply(st, op, c)).ok) break; if (!st.ok) continue; }      // a number too large to be turned over on the way
       return { layers: L, x, rhs: v, rx: 0, par: n };
     }
     return { layers: [{ k: 'a', v: 1 }], x: 2, rhs: 3, rx: 0, par: 1 };      // never reached in practice (see tools/mathtest.mjs)
@@ -616,12 +706,19 @@
   // half, however many moves it has, and a longer way costs more. After the guess the shortest way is free, and only
   // the moves beyond it cost (detour). So −15 is worth making as −16 +1 rather than −8 −4 −2 −1. Every costly move takes
   // at least one coin, and the last coin stays.
-  const stake = layers => 2 * Math.pow(2, Math.max(1, Math.min(6, layers)));
+  // A round whose numbers are hard by themselves doubles it once or twice more (rich in LEVELS): worth is all the doublings.
+  const stake = layers => 2 * Math.pow(2, Math.max(1, Math.min(7, layers))), worth = (t, c) => Math.min(6, depth(t.layers, t.rx, t.sys)) + (c.rich || 0);
   function pot(layers, par, moves) {      // the stack after so many moves that cost
     const all = stake(layers); let p = all;
-    for (let i = 1; i <= moves && p > 1; i++) p = Math.max(1, Math.min(p - 1, Math.round(all * Math.pow(2, -Math.min(6, layers) * i / Math.max(1, par)))));
+    for (let i = 1; i <= moves && p > 1; i++) p = Math.max(1, Math.min(p - 1, Math.round(all * Math.pow(2, -Math.min(7, layers) * i / Math.max(1, par)))));
     return p;
   }
+  // ---- what a round costs ----
+  // The first round of every topic is free, the others are bought. The price grows along the ladder: it is counted in the
+  // stacks of the round before it, two of them at first and more with every step, so a harder round is the way to the next one.
+  const tidyUp = v => { const s = v < 50 ? 5 : v < 200 ? 10 : v < 1000 ? 50 : 100; return Math.ceil(v / s) * s; };
+  const PRICES = TOPICS.map(t => t.rounds.reduce((a, k, i) => a.concat(i ? tidyUp(Math.max(a[i - 1] * 1.2, stake(worth(SHOW[t.rounds[i - 1]], LEVELS[t.rounds[i - 1]])) * (1.5 + i / 2))) : 0), []));
+  const price = level => { const t = topicOf(level); return t < 0 ? 0 : PRICES[t][TOPICS[t].rounds.indexOf(level)]; };
   // the moves wasted by the last one: need and now are the shortest ways before it and after it
   const detour = (need, now) => Math.max(0, now - need + 1);
   // A right guess pays exactly the stack, a wrong one or none pays nothing. It also drops a capsule of one of nine tiers,
@@ -644,7 +741,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, pot, detour, tells, goes, lineOf, lineText, twin, ways, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, BLAST, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, fuse, paceOf, grade, feel, BANG, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, lineOf, lineText, twin, ways, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);

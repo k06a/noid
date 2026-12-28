@@ -31,10 +31,16 @@
     if (o.heat == null) o.heat = Math.min(2, o.n / 8);      // how hard the bombs are made, see model.js; from before it was kept: a calm start
     if (o.won == null) o.won = o.coins;
     if (!Array.isArray(o.last)) o.last = [];
+    const past = !o.own; if (past) o.own = {};
     for (const k of ['g', 'gok', 'deep']) o[k] = +o[k] || 0;
     o.s = clamp(+o.s || 0, 0, M.MAXL + .99);
     const t = read(table(id)); if (t && t.run && t.n == o.n && t.run.lv == Math.floor(o.s) && !(o.run && o.run.v > t.run.lv)) o.run = t.run;
     o.rd = M.LEVELS.map((_, k) => Object.assign({ p: 0, sum: 0, n: 0, best: !had && k < Math.floor(o.s) ? 1 : 0 }, had && had[k]));      // from before the map: what lies below is passed
+    // own: the rounds that were bought, each with what was paid for it. The coins are not taken off o.coins, for two copies of
+    // a save are joined by the larger number and would bring them back: what is left is counted, see purse(). In a save
+    // from before the locks a round that was played stays open, and so does all that stands before it in its topic
+    if (past) for (const { rounds: R } of M.TOPICS) { const far = R.reduce((a, k, i) => o.rd[k].best || o.rd[k].n || o.rd[k].p || k == Math.floor(o.s) && (o.n || o.s) ? i : a, -1); for (const k of R.slice(0, far + 1)) if (M.price(k)) o.own[k] = 0; }
+    const at = Math.floor(o.s); if (M.price(at) && !(at in o.own)) o.own[at] = 0;      // the round that is being played is never locked
     return o;
   }
   // The same save can be open in several tabs, and a tab left behind knows only what there was when it was opened. So a
@@ -46,6 +52,7 @@
     if (!a || !b) return a || b || null;
     const [hi, lo] = ahead(a, b) >= 0 ? [a, b] : [b, a], o = Object.assign({}, lo, hi), most = (x, y) => Math.max(+x || 0, +y || 0);
     o.coins = most(a.coins, b.coins); if (a.won != null || b.won != null) o.won = most(most(a.won, b.won), o.coins); o.rev = most(a.rev, b.rev);
+    if (a.own || b.own) { o.own = Object.assign({}, lo.own, hi.own); for (const k in o.own) if (lo.own && lo.own[k] < o.own[k]) o.own[k] = lo.own[k]; }
     if (Array.isArray(a.caps) && Array.isArray(b.caps)) o.caps = hi.caps.map((v, i) => most(v, lo.caps[i]));
     if (Array.isArray(a.rd) && Array.isArray(b.rd)) o.rd = (lo.rd.length > hi.rd.length ? lo : hi).rd.map((_, i) => Object.assign({}, lo.rd[i], hi.rd[i], { best: most(hi.rd[i] && hi.rd[i].best, lo.rd[i] && lo.rd[i].best) }));
     return o;
@@ -72,6 +79,8 @@
     Object.assign(save, blend(save, o)); return behind;
   }
   const round = () => Math.floor(save.s);
+  const purse = o => Math.max(0, o.coins - Object.values(o.own).reduce((a, b) => a + b, 0));      // the coins that are left
+  const mine = k => !M.price(k) || k in save.own;      // is the round open: free, or bought
   const keep = () => {
     if (look()) setTimeout(catchUp, 0);
     else { save.rd[round()].p = save.s % 1; if (S.phase == 'play' && S.task) save.run = runOf(); }
@@ -649,7 +658,7 @@
   // one more answer in the round; when it finishes the round the next one is set (the last one begins again)
   function progress(gain, stars, feel) {
     const r = round(), d = save.rd[r]; d.p = save.s % 1;
-    const done = M.step(d, gain, stars), to = done ? M.nextOf(r) : r;
+    const done = M.step(d, gain, stars), to = done && mine(M.nextOf(r)) ? M.nextOf(r) : r;      // a round that is not bought yet waits on the map with its price
     save.heat = M.heatOf(save.heat, feel, r); if (to != r) save.heat = M.warm(save.heat, feel, to);
     save.s = to + Math.min(.99, save.rd[to].p);
     return done;
@@ -760,7 +769,7 @@
   // Columns of ten while there are few. It gets lower with every move until the guess is written down, and after that
   // with every move that the shortest way does without. pot: the stack for a guess written now; bet: the one for the
   // guess there is, written after at0 moves and followed by so many wasted ones (over). need: the shortest way from here.
-  const potAt = moves => M.pot(depth(S.task), S.task.par, moves), needs = () => M.solve(S.layers, S.cfg, S.rx, S.sys).length;
+  const potAt = moves => M.pot(M.worth(S.task, S.cfg), S.task.par, moves), needs = () => M.solve(S.layers, S.cfg, S.rx, S.sys).length;
   function priced() {
     const now = needs(); S.pot = potAt(S.moves);
     if (S.bet != null) { S.over += M.detour(S.need, now); if (S.over) S.bet = Math.min(S.bet, potAt(S.at0 + S.over)); }
@@ -776,7 +785,7 @@
     const c = el.querySelector('.cols');
     if (!quiet && n < stackN) cutOff([...el.querySelectorAll('i')].slice(n));      // what is cut off flies away, coin by coin
     let h = '';
-    const [k, per] = n <= 30 ? [1, 10] : n <= 64 ? [.68, 16] : [.52, 22];      // many coins are smaller, and in taller columns
+    const [k, per] = n <= 30 ? [1, 10] : n <= 64 ? [.68, 16] : n <= 128 ? [.52, 22] : [.4, 32];      // many coins are smaller, and in taller columns
     for (let i = 0; i < n; i += per) h += `<span>${'<i></i>'.repeat(Math.min(per, n - i))}</span>`;
     el.style.setProperty('--k', k); c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
   }
@@ -814,7 +823,7 @@
   const fxPour = gain => 1500 + Math.min(1500, 250 + gain * 60);
   function vaultShow(auto) {      // auto: the prize is pouring in; otherwise the player came to look
     $('#shelf').innerHTML = shelf(); $('#stat').innerHTML = auto ? '' : stat(); let last = 0;
-    VAULT.show(save.coins, auto ? S.due : 0, { land(k) { $('#vn').textContent = k.toLocaleString('ru'); const now = performance.now(); if (auto && k && now - last > 45) { last = now; SND.clink(k % 7); } }, done: () => { if (auto) { FX.kick(4); SND.merge(); } } });
+    VAULT.show(purse(save), auto ? S.due : 0, { land(k) { $('#vn').textContent = k.toLocaleString('ru'); const now = performance.now(); if (auto && k && now - last > 45) { last = now; SND.clink(k % 7); } }, done: () => { if (auto) { FX.kick(4); SND.merge(); } } });
   }
   function vaultHide() { if (VAULT.open) VAULT.hide(); }
   $('#vault').addEventListener('pointerdown', () => { wake(); if (S.phase == 'play') pause(false); else flush(); });
@@ -938,10 +947,11 @@
   let lastText = '', dealTimer = 0;
   // Between two bombs: a round that is finished opens the map, and so do two blasts in a row, with the round before
   // lit up. It is an offer: the player stays where they are by tapping their own round.
+  function lower(k) { do k = M.prevOf(k); while (k != null && !mine(k)); return k; }      // the open round before this one
   function after() {
     const done = S.passed, r = round(); S.passed = null;
     if (done != null) pause(true, 'map', { done });
-    else if (save.lost > 1 && M.prevOf(r) != null) { save.lost = 0; keep(); pause(true, 'map', { ease: M.prevOf(r) }); }
+    else if (save.lost > 1 && lower(r) != null) { save.lost = 0; keep(); pause(true, 'map', { ease: lower(r) }); }
   }
   function deal(first, kept) {      // kept: a bomb from before a reload, see resume()
     flush();
@@ -952,7 +962,7 @@
     const set = () => {
       Object.assign(S, { phase: 'play', task, cfg: c, layers: M.clone(task.layers), rx: task.rx || 0, rhs: task.rhs, shown: task.rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: true, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
       S.T = S.t = M.fuse(task.par, save.n < 3 ? 0 : save.pace);      // minutes, fitted to this player's own pace
-      twoOf(task); S.full = S.pot = M.stake(depth(task));
+      twoOf(task); S.full = S.pot = M.stake(M.worth(task, c));
       if (kept) { Object.assign(S, kept.more); S.pot = potAt(S.moves); }
       S.need = needs();
       body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); stackShow(true);
@@ -998,7 +1008,7 @@
   }
   const shelf = () => save.caps.map((n, k) => `<span class="${n ? '' : 'none'}${k >= 5 ? ' prism' : ''}" style="--c:${TIER[k]}"><i class="gem"></i><b>${n || ''}</b></span>`).join('');
   function hud() {
-    $('#bagn').textContent = (save.coins - S.due).toLocaleString('ru');      // coins just won are not there yet: they are still to fly
+    $('#bagn').textContent = (purse(save) - S.due).toLocaleString('ru'); $('#lvl').classList.toggle('can', !!near());      // coins just won are not there yet: they are still to fly
     $('#lvn').textContent = M.nameOf(round());
     $('#lvp').style.width = ((save.s % 1) * 100).toFixed(0) + '%';
     $('#snd').classList.toggle('off', !!all.mute);
@@ -1042,29 +1052,43 @@
   // ---- the map ----
   // Two floors. Upstairs the topics, each a sheet with an example of the round the player would meet there and a mark for
   // every round of it. Inside a topic its rounds, from the simple to the hard: numbered sheets with an example of their own
-  // difficulty and the buttons that are new in them. Nothing is locked: the examples are there to choose by. A round
+  // difficulty and the buttons that are new in them. The first round of a topic is open, the others are bought with the coins that were won:
+  // on a locked one the example is there to choose by, and its price. A round
   // is a run of bombs of one kind; within it the clock and the size of the numbers follow the player, and when it is
   // finished the next one is set, or the first of the next topic.
   const stars3 = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('');
-  const HUES = [212, 24, 262, 300, 150, 176, 352, 40], titleOf = t => RU ? M.TOPICS[t].ru : M.TOPICS[t].en;
+  const HUES = [212, 24, 262, 300, 150, 176, 352, 40, 90], titleOf = t => RU ? M.TOPICS[t].ru : M.TOPICS[t].en;
   const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = k => `<span class="pv"><span class="pe">${allHtml(M.SHOW[k], true)}</span></span>`;
   function newIn(k) {      // the buttons and the signs that no earlier round had
     const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = bomb(true), Y = bomb(true, 1);
     return c.segs.filter(v => not(o => o.segs, v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => not(o => o.primes, v)).map(v => ch('m', '×' + v)), first(o => o.flip) ? ch('n', '±') : [], first(o => o.recip) ? ch('r', '1/a') : [],
       c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2·(' + B + '+' + Y + ')') : c.many ? ch('y', '3·' + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
   }
-  function mapShow({ done, ease, all: up, topic }) {
-    const r = round(), lit = done != null ? done : ease != null ? ease : r, t = up ? -1 : topic != null ? topic : M.topicOf(lit), box = $('#rounds'), T = M.TOPICS[t]; save.rd[r].p = save.s % 1;
-    const topicCard = (o, k, cur) => { const at = o.rounds.includes(r) ? r : o.rounds.find(k => !save.rd[k].best); return `<button class="rc tp${cur ? ' cur' : ''}" data-t="${k}" style="--h:${HUES[k]}"><span class="top"><b>${k + 1}</b><span class="nm">${titleOf(k)}</span></span>${sample(at == null ? o.rounds[o.rounds.length - 1] : at)}<span class="pips">${o.rounds.map(k => `<i class="s${save.rd[k].best}${k == r ? ' at' : ''}"></i>`).join('')}</span></button>`; };
+  const money = n => `<i class="coin"></i>${n.toLocaleString('ru')}`;
+  const near = () => { const R = M.TOPICS[Math.max(0, M.topicOf(round()))].rounds; return R.slice(R.indexOf(round())).some(k => !mine(k) && M.price(k) <= purse(save) - S.due); };      // is there a round further on that the coins are enough for
+  let wish = null;      // the locked round that was tapped once: it asks if it is to be bought
+  const lockHtml = k => { const p = M.price(k), left = purse(save); return `<span class="lock"><b>${money(p)}</b>${k === wish ? left >= p ? `<u>${RU ? 'Открыть' : 'Open'}</u>` : `<small>${RU ? 'ещё' : 'more:'} ${money(p - left)}</small>` : ''}</span>`; };
+  function tapLock(k, card) {      // the first tap asks, the second one pays
+    const p = M.price(k), left = purse(save), from = mid($('#mcoins .coin'));
+    if (left < p || k !== wish) { wish = k; for (const c of document.querySelectorAll('#rounds .rc.lkd')) { const n = +c.dataset.r; c.classList.toggle('ask', n === k && left >= p); c.querySelector('.lock').outerHTML = lockHtml(n); } if (left < p) { nope(card); return; } return SND.key(); }
+    wish = null; save.own[k] = p; keep(); hud(); $('#mcoins b').textContent = purse(save).toLocaleString('ru');
+    card.classList.remove('ask'); card.classList.add('opening'); const n = Math.min(p, 40), to = mid(card.querySelector('.lock .coin'));
+    FX.coins(from, to, n, { life: .5, gap: .45 / n, r: 16, s: 8, each: i => SND.clink(i % 7) });
+    later(780, () => { if (S.screen != 'map' || !card.isConnected) return; SND.win(); FX.sparks(to, ['#ffd23f', '#fff', '#48e06c'], 70, 520); FX.shock(to[0], to[1], .5, 460, '#ffe27a'); card.classList.add('open'); });
+    later(1500, () => { if (S.screen == 'map' && card.isConnected) mapShow({ topic: M.topicOf(k), look: k }); });
+  }
+  function mapShow({ done, ease, all: up, topic, look: seek }) {
+    const r = round(), lit = done != null ? done : ease != null ? ease : r, t = up ? -1 : topic != null ? topic : M.topicOf(lit), box = $('#rounds'), T = M.TOPICS[t], left = purse(save); save.rd[r].p = save.s % 1; wish = null; $('#mcoins b').textContent = left.toLocaleString('ru');
+    const topicCard = (o, k, cur) => { const at = o.rounds.includes(r) ? r : o.rounds.find(k => !save.rd[k].best); return `<button class="rc tp${cur ? ' cur' : ''}" data-t="${k}" style="--h:${HUES[k]}"><span class="top"><b>${k + 1}</b><span class="nm">${titleOf(k)}</span>${o.rounds.some(k => !mine(k) && M.price(k) <= left) ? '<i class="coin can"></i>' : ''}</span>${sample(at == null ? o.rounds[o.rounds.length - 1] : at)}<span class="pips">${o.rounds.map(k => `<i class="s${save.rd[k].best}${k == r ? ' at' : ''}${mine(k) ? '' : ' no'}"></i>`).join('')}</span></button>`; };
     $('#map').classList.toggle('in', !!T); box.className = 'scroll ' + (!T ? 'all' : T.rounds.length < 5 ? 'few' : '');
     $('#mwho').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`; $('#mback b').textContent = T ? titleOf(t) : '';
     $('#msum').textContent = got(T ? T.rounds : M.ORDER) + '/' + 3 * (T ? T.rounds : M.ORDER).length;
     box.innerHTML = !T ? M.TOPICS.map((o, k) => topicCard(o, k, o.rounds.includes(r))).join('') : T.rounds.map((k, i) => {
-      const d = save.rd[k];
-      return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span><span class="st">${stars3(d.best)}</span></span>${sample(k)}<span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
+      const d = save.rd[k], open = mine(k);
+      return `<button class="rc${open ? '' : ' lkd' + (M.price(k) <= left ? ' can' : '')}${k === seek ? ' new' : ''}${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span>${open ? `<span class="st">${stars3(d.best)}</span>` : ''}</span>${sample(k)}${open ? `<span class="go"><u style="width:${d.p * 100}%"></u></span>` : lockHtml(k)}</button>`;
     }).join('') + (done != null && M.topicOf(r) != t ? topicCard(M.TOPICS[M.topicOf(r)], M.topicOf(r), true) : '');      // the last round of a topic: the next topic stands after it
     box.style.setProperty('--n', Math.min(4, box.children.length)); mapFit();
-    const el = box.querySelector(T ? `[data-r="${lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0; edges();
+    const el = box.querySelector(T ? `[data-r="${seek != null ? seek : lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0; edges();
     if (done == null) return;
     const st = el.querySelector('.st'); el.classList.add('just'); SND.fan(3);
     for (let i = 0; i < save.rd[done].best; i++) later(250 + i * 200, () => { SND.step(i * 2); if (S.screen == 'map' && st.isConnected) FX.sparks(mid(st.children[i]), ['#ffd23f', '#fff'], 26, 300); });
@@ -1079,12 +1103,13 @@
       pe.map((e, i) => Math.min(1, (pv[i].clientWidth - 4) / e.offsetWidth, (pv[i].clientHeight - 3) / e.offsetHeight)).forEach((k, i) => { size[i] *= k; });
     }
   }
-  function goRound(k) {
+  function goRound(k, card) {
+    if (!mine(k)) return tapLock(k, card);
     if (k == round()) return pause(false);
     keep(); save.heat = M.warm(save.heat, 0, k); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
     pause(false); S.phase = 'won'; deal();      // 'won': the old bomb is out of play while its sheet leaves
   }
-  $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (!b) return; wake(); SND.key(); b.dataset.t ? mapShow({ topic: +b.dataset.t }) : goRound(+b.dataset.r); });
+  $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (!b) return; wake(); SND.key(); b.dataset.t ? mapShow({ topic: +b.dataset.t }) : goRound(+b.dataset.r, b); });
   $('#mback').addEventListener('click', () => { wake(); SND.key(); mapShow({ all: true }); });
   $('#lvl').addEventListener('click', () => pause(true, 'map'));
   $('#mwho').addEventListener('click', () => pause(true, 'saves'));
@@ -1099,7 +1124,7 @@
     $('#list').innerHTML = all.list.map(({ id, name }) => {
       const o = id == all.cur ? save : open(id), st = o.rd.reduce((a, d) => a + d.best, 0);
       if (id === asked) return `<div class="sv ask" data-id="${id}"><button class="kill" data-do="kill" aria-label="delete">${BIN}<b>${esc(name)}</b></button><button class="ic" data-do="no" aria-label="keep"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${M.nameOf(Math.floor(o.s))}<i class="s">★</i>${st}<i class="coin"></i>${o.coins.toLocaleString('ru')}${o.n ? `<em>⌀ ${one(avg(o))}</em>` : ''}</small></span></button>`
+      return `<div class="sv${id == all.cur ? ' cur' : ''}" data-id="${id}"><button class="main" data-do="go">${face(id)}<span><b>${esc(name)}</b><small>${GRID}${M.nameOf(Math.floor(o.s))}<i class="s">★</i>${st}<i class="coin"></i>${purse(o).toLocaleString('ru')}${o.n ? `<em>⌀ ${one(avg(o))}</em>` : ''}</small></span></button>`
         + `<button class="ic" data-do="pen" aria-label="rename"><svg viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18z"/></svg></button>` + (all.list.length > 1 ? `<button class="ic" data-do="ask" aria-label="delete">${BIN}</button>` : '') + '</div>';
     }).join('');
     $('#more').style.display = all.list.length < MANY ? '' : 'none';
@@ -1219,11 +1244,11 @@
       rx = task.rx; task.par = M.par(L, S.cfg, rx, task.sys); twoOf(task);
       Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, guess: null, ahead: 0, started: started !== false, left: 1, bet: null, at0: 0, over: 0, was: null, due: 0 });
       S.T = S.t = M.fuse(S.task.par, save.pace);
-      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(depth(S.task)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+      body.classList.remove('safe', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo', 'burnt'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(M.worth(S.task, S.cfg)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
     },
     pair(x, y, a, b, started) {      // pair(6, 4, [1, 1], [1, -1, 3]): x + y = 10, x − y + 3 = 5
       NOIDMATH.set([['a', 1]], 1); const task = M.twin(x, y, [a, b].map(([p, q, n]) => M.lineOf(p, q, n || 0, x, y))); task.par = M.par([], S.cfg, 0, task.sys);
-      Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(depth(task)); S.need = needs(); stackShow(true); render();
+      Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(M.worth(task, S.cfg)); S.need = needs(); stackShow(true); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.say(S),
