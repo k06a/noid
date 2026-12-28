@@ -216,15 +216,25 @@
   }
 
   // ---- the equation as it is written on the sheet ----
-  // Every unknown is a padlock, and this is the only place where one is drawn. kind: which unknown it is; the body tells
-  // them apart by shape as well as by colour. The first one carries the clock, small ones (mini) have a keyhole instead.
-  // The shackle is .arc: it springs up when the lock is open (body.told)
-  const BODY = ['<rect x="9" y="47" width="82" height="62" rx="14" fill="url(#lockBody)"/><path d="M20 55H52" stroke="rgba(255,255,255,.22)" stroke-width="5" stroke-linecap="round"/>',
-    '<circle cx="50" cy="76" r="34" fill="#e2293f" stroke="#8f1626" stroke-width="4"/><path d="M29 62C33 55 39 51 46 50" fill="none" stroke="#ff9aa6" stroke-width="5" stroke-linecap="round"/>',
-    '<path d="M30 46H70L90 77L70 108H30L10 77Z" fill="#1f9d63" stroke="#0c5a37" stroke-width="4" stroke-linejoin="round"/><path d="M34 54H52" stroke="#a6f0c9" stroke-width="5" stroke-linecap="round"/>'];
-  const HOLE = ['#ffd45e', '#5c0a16', '#053a21'], hole = c => `<circle cx="50" cy="72" r="9" fill="${c}"/><path d="M47 74H53L57 92H43Z" fill="${c}"/>`;
-  const lock = (mini, kind) => `<span class="lock u${+kind || 0}"><svg viewBox="0 0 100 112"><g class="arc"><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#5f6675" stroke-width="15"/><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#aab1c0" stroke-width="8"/></g>${BODY[+kind || 0]}`
-    + (mini || kind ? hole(HOLE[+kind || 0]) : '<rect class="scr" x="19" y="65" width="62" height="33" rx="7" fill="#170707" stroke="#5c606b" stroke-width="2.5"/><text class="tm" x="50" y="82"></text>') + '</svg></span>';
+  // Every unknown is a padlock with a code, and this is the only place where one is drawn. kind: which unknown it is; the
+  // body tells them apart by shape as well as by colour. It has as many wheels as its number has digits, and they say "?"
+  // until something is known: the guess is dialled on them, and an open lock shows its code in green (see codes). A
+  // minus is no digit: it comes in front of the wheels with the guess or with the answer, and not before.
+  // The shackle is .arc: it springs up when the lock is open (body.told). mini: a small still one, in the text
+  const BODY = ['<rect x="7" y="47" width="86" height="62" rx="14" fill="url(#lockBody)"/>',
+    '<circle cx="50" cy="76" r="38" fill="#e2293f" stroke="#8f1626" stroke-width="4"/>',
+    '<path d="M27 45H73L96 77L73 109H27L4 77Z" fill="#1f9d63" stroke="#0c5a37" stroke-width="4" stroke-linejoin="round"/>'];
+  const FACE = [[74, 44, 78], [62, 36, 76], [66, 38, 77]];      // the room for the wheels on each of them: width, height, middle
+  function wheels(kind, chars, neg, cls) {
+    const [W, H, y] = FACE[kind], n = chars.length, g = 3, m = neg ? 13 : 0, w = Math.min(H * .84, (W - m - g * (n - 1)) / n), size = Math.min(H * .86, w * 1.32); let x = 50 - (m + w * n + g * (n - 1)) / 2;
+    const sign = neg ? `<path class="mn" d="M${(x + 1).toFixed(1)} ${y}h${m - 4}"/>` : ''; x += m;
+    return sign + chars.map((c, i) => { const at = x + i * (w + g); return `<g class="wh ${c == '?' ? '' : cls || ''}"><rect x="${at.toFixed(1)}" y="${y - H / 2}" width="${w.toFixed(1)}" height="${H}" rx="6"/><text x="${(at + w / 2).toFixed(1)}" y="${y}" font-size="${size.toFixed(1)}">${c}</text></g>`; }).join('');
+  }
+  let cardOf = null;      // the task of the picture that is being drawn, when it is not the one on the table
+  const drawn = (t, f) => { cardOf = t; const h = f(); cardOf = null; return h; };
+  const codeOf = kind => { const t = cardOf || S.task; return t ? [t.x, t.y, t.z][kind] : null; }, digits = v => v == null ? 1 : ('' + Math.abs(v)).length;
+  const lock = (mini, kind = 0) => `<span class="lock u${kind = +kind}"><svg viewBox="0 0 100 112"><g class="arc"><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#5f6675" stroke-width="15"/><path d="M27 84V31C27 0 73 0 73 31V60" fill="none" stroke="#aab1c0" stroke-width="8"/></g>${BODY[kind]}`
+    + `<g class="code"${mini ? '' : ` data-k="${kind}"`}>${wheels(kind, Array(digits(codeOf(kind))).fill('?'))}</g></svg></span>`;
   $('#note').insertAdjacentHTML('afterbegin', lock(true)); for (const e of document.querySelectorAll('#veil .x')) e.outerHTML = lock(true);
   // the sign of multiplication, as the player has chosen it. Two numbers side by side always need one: 2·3 is not 23
   const mul = digit => save.mul == 1 ? '×' : save.mul == 2 && !digit ? '' : '·';
@@ -321,7 +331,7 @@
     eq.innerHTML = allHtml(S); focus(S.on);
     const hl = S.hist.slice(-4).map(h => `<div>${h.html}<em style="color:${colOf(h.op)}">${h.name || opHtml(h.op)}</em></div>`).join('');
     if ($('#hist').dataset.n != S.hist.length) { $('#hist').innerHTML = hl; $('#hist').dataset.n = S.hist.length; }
-    fit(); body.classList.contains('told') ? codes() : clockText(true); dims();
+    fit(); codes(); clockText(true); dims();
   }
   // which line the dial works on
   function focus(l) {
@@ -694,7 +704,7 @@
     save.coins += gain; S.due = gain;      // earned now, and counted in the bar when it gets there
     save.run = null; keep(); pickEnd();
     body.classList.remove('hurry'); body.classList.add('safe');
-    const num = eq.querySelector('.rhs'), b = eq.querySelector('.lock'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
+    const num = eq.querySelector('.rhs'), b = eq.querySelector('.lock.u0'), code = fmt(S.rhs), sr = sheet.getBoundingClientRect(), at = [sr.left + sr.width / 2, sr.top + sr.height * .5];
     play([
       [120, fast => { if (!fast) fly(code, 'tok', '#1f9d49', mid(num), mid(b), 300, '#48e06c'); }],
       [260, fast => {      // the light goes down and everything is drawn into the lock
@@ -795,20 +805,27 @@
   const stackNow = () => S.phase == 'demo' || S.phase == 'late' ? 0 : S.bet != null ? S.bet : S.pot;
   let stackN = -1;
   const stackAt = () => { const l = $('#stack').querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid($('#stack')); };
-  let stackLow = false;
+  // The coins lie on their side in a roll, from left to right, so what a guess is worth is seen as a length. There is a
+  // gap after every ten; many coins lie closer together and in more rows. wide: the room there is, most: rows at the most
+  function roll(n, wide, most) {
+    if (!n) return '';
+    let rows = 1; while (rows < most && wide * rows / n < 3) rows++;
+    const per = Math.ceil(n / rows / 10) * 10, h = most < 3 ? [18, 10][rows - 1] : [26, 18, 13, 10][rows - 1], w = h * .5, tens = Math.ceil(Math.min(n, per) / 10) - 1, gap = Math.min(3, wide / per * .8), p = Math.min(h * .3, (wide - w - tens * gap) / Math.max(1, Math.min(n, per) - 1));
+    let out = '';
+    for (let i = 0; i < n; i += per) out += `<span>${Array.from({ length: Math.min(per, n - i) }, (_, k) => `<i${k ? ` style="margin-left:${(p - w + (k % 10 ? 0 : gap)).toFixed(2)}px"` : ''}></i>`).join('')}</span>`;
+    return `<div class="cols" style="--h:${h}px">${out}</div>`;
+  }
+  let stackWide = 0;
   function stackShow(quiet) {
     const n = stackNow(), el = $('#stack');
     el.classList.toggle('set', S.bet != null); el.classList.toggle('gone', !n);
-    const low = !!S.task.sys; if (n == stackN && low == stackLow) return; stackLow = low;      // a system needs the room: the stacks stay low under it
-    const c = el.querySelector('.cols');
+    const b = el.querySelector('b'); b.textContent = n || ''; if (!n) { stackN = n; return; }
+    const wide = Math.max(40, Math.min(190, $('#bet').clientWidth - el.offsetLeft - b.offsetWidth - 10)); if (n == stackN && Math.abs(wide - stackWide) < 4) return;
     if (!quiet && n < stackN) cutOff([...el.querySelectorAll('i')].slice(n));      // what is cut off flies away, coin by coin
-    let h = '';
-    const [k, per] = low ? n <= 30 ? [.7, 10] : n <= 64 ? [.5, 14] : n <= 128 ? [.42, 17] : [.34, 20] : n <= 30 ? [1, 10] : n <= 64 ? [.68, 16] : n <= 128 ? [.52, 22] : [.4, 32];      // many coins are smaller, and in taller columns
-    for (let i = 0; i < n; i += per) h += `<span>${'<i></i>'.repeat(Math.min(per, n - i))}</span>`;
-    el.style.setProperty('--k', k); c.innerHTML = h; el.querySelector('b').textContent = n || ''; stackN = n;
+    el.querySelector('.cols').outerHTML = roll(n, wide, 4); stackN = n; stackWide = wide;
   }
   // A move that costs is seen: a hand reaches in from the side with a huge sword and cuts the
-  // coins off. The stack keeps its old height until the blade is there (cutAt). It holds nothing up: a new move
+  // coins off at the right end. The roll keeps its old length until the blade is there (cutAt). It holds nothing up: a new move
   // comes at once and the coins are simply gone. Once the guess is written down only a wasted move is cut.
   let cutAt = 0;
   const SWORD = '<svg viewBox="0 0 420 130"><path d="M4 64L46 38H262V88H46Z" fill="#dfe8f2" stroke="#27384d" stroke-width="5" stroke-linejoin="round"/><path d="M12 64L48 43H260V62H12Z" fill="#fff"/><path d="M58 64H258" stroke="#9fb2c8" stroke-width="5" stroke-linecap="round"/>'
@@ -817,7 +834,7 @@
     + '<rect x="288" y="30" width="60" height="70" rx="26" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="5"/><path d="M290 53h34M290 68h36M292 83h32" stroke="#8a4a1d" stroke-width="4.5" stroke-linecap="round"/><path d="M302 36q24-16 36 6" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="5" stroke-linecap="round"/></svg>';
   function sword() {
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const k = $('#stack .cols').getBoundingClientRect(), w = Math.min(560, Math.max(280, innerWidth - k.left + 90)), y = k.top + k.height * .55, el = document.createElement('div');
+    const k = $('#stack .cols').getBoundingClientRect(), c = [...$('#stack').querySelectorAll('i')], end = (c[stackNow()] || c[c.length - 1]).getBoundingClientRect().left, w = Math.min(560, Math.max(210, innerWidth - end + 34)), y = k.top + k.height * .55, el = document.createElement('div');
     el.className = 'sword'; el.style.width = w + 'px'; el.style.left = innerWidth - w + 26 + 'px'; el.style.top = y - w * .155 + 'px'; el.innerHTML = SWORD; fx.appendChild(el);
     el.animate([{ transform: 'translateX(105%) rotate(58deg)', easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: 'translateX(4%) rotate(46deg)', offset: .3, easing: 'cubic-bezier(.7,0,.9,.6)' }, { transform: 'translateX(0) rotate(0deg)', offset: .46, easing: 'linear' }, { transform: 'translateX(0) rotate(-15deg)', offset: .56, easing: 'ease-out' }, { transform: 'translateX(2%) rotate(-17deg)', offset: .72, easing: 'ease-in' }, { transform: 'translateX(108%) rotate(-4deg)' }], { duration: 620, delay: 190, fill: 'both' }).onfinish = () => el.remove();      // the layer breaks first, then the stack
     cutAt = performance.now() + 190 + 620 * .46; later(190, () => SND.blade());
@@ -827,7 +844,7 @@
     coins.forEach((c, i) => {
       const r = at[i], el = document.createElement('i'), s = getComputedStyle(c); el.className = 'chop';
       Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: s.backgroundImage }); fx.appendChild(el);
-      const dx = -30 - Math.random() * innerWidth * .45, up = 14 + Math.random() * 70, spin = (Math.random() - .5) * 700;      // pushed aside by the blade, then down off the table
+      const dx = 10 + (Math.random() - .55) * innerWidth * .5, up = 14 + Math.random() * 70, spin = (Math.random() - .5) * 700;      // pushed aside by the blade, then down off the table
       el.animate([{ transform: 'none', easing: 'cubic-bezier(.1,.7,.5,1)' }, { transform: `translate(${dx * .45}px,${-up}px) rotate(${spin * .4}deg)`, offset: .34, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${dx}px,${innerHeight - r.top + 40}px) rotate(${spin}deg)` }], { duration: 640 + Math.random() * 260, fill: 'forwards' }).onfinish = () => el.remove();
     });
     SND.clink(-6); SND.crack(0); FX.sparks(a, ['#ffd23f', '#fff', '#cfe2ff'], 26, 380, { life: [.2, .5] }); FX.kick(3);
@@ -855,15 +872,19 @@
   const pick = { keys: false, draft: false, neg: false, s: '', fresh: false, at: 0 }, note = $('#note'), keysEl = $('#keys');
   function noteShow() {
     const d = pick.draft;
-    $('#noteN').textContent = d ? (pick.neg ? '−' : '') + pick.s || '?' : S.guess == null ? '?' : fmt(S.guess);
+    const v = d ? pick.s : S.guess == null ? '' : '' + Math.abs(S.guess), n = digits(codeOf(0));      // a box for every digit of the answer
+    $('#noteN').innerHTML = ((d ? pick.neg : S.guess < 0) ? '−' : '') + [...v.padEnd(n, '?')].map((c, i) => `<i class="${c != '?' ? '' : d && i == v.length ? 'no now' : 'no'}">${c}</i>`).join('');
+    note.querySelector('.lock').outerHTML = lock(true); if (eq.firstChild) codes();
     note.classList.toggle('set', d || S.guess != null); note.classList.toggle('draft', d); note.classList.remove('ok', 'bad');
     keysEl.classList.toggle('pos', !S.cfg.minus); keysEl.classList.toggle('draft', d);
     keysEl.querySelector('[data-k=neg]').classList.toggle('on', d && pick.neg);
   }
   function pickEnd() { pick.draft = false; pickKeys(false); }      // what was typed is dropped
   function pickKeys(on) { on = on && S.phase == 'play'; pick.keys = on; if (on) kbArm(null); body.classList.toggle('picking', on); }
-  function pickOk() {      // a tick on an empty note wipes the guess
+  const short = () => !!pick.s && pick.s.length < digits(codeOf(0));      // a box is still empty
+  function pickOk(any) {      // a tick on an empty note wipes the guess, on a half-filled one it does nothing yet
     if (!pick.draft) return pickKeys(false);
+    if (!any && short()) { note.classList.remove('no'); void note.offsetWidth; note.classList.add('no'); return SND.no(); }
     const old = S.guess;
     S.guess = pick.s == '' ? null : pick.neg && +pick.s ? -pick.s : +pick.s;
     pickEnd(); noteShow(); SND.merge(); S.idle = 0;
@@ -883,7 +904,7 @@
   }
   function pickMove() {      // a move is made while something is typed: it counts, at the price before the move
     if (!pick.draft) return;
-    if (pick.s) pickOk(); else { pickEnd(); noteShow(); }
+    if (pick.s && !short()) pickOk(); else { pickEnd(); noteShow(); }
   }
   function pickDo(k) {      // one key of the note
     if (S.phase != 'play' || S.paused || S.held) return;
@@ -898,7 +919,7 @@
     else {
       if (pick.fresh && pick.s) { pick.s = ''; pick.neg = false; }      // the first digit writes over the old guess
       if (pick.s == '0') pick.s = '';
-      if (pick.s.length > 1) { note.classList.remove('no'); void note.offsetWidth; note.classList.add('no'); return SND.no(); }
+      if (pick.s.length >= digits(codeOf(0))) pick.s = '';      // all the boxes are full: it begins again
       pick.s += k; pick.fresh = false;
     }
     noteShow(); SND.key();
@@ -919,15 +940,30 @@
     progress(M.LATE, 0, M.EASIER); save.lost++; save.run = null; keep();
     const at = mid(eq.querySelector('.lock')), coins = stackAt(), lost = stackN;
     body.classList.remove('hurry'); hud(); SND.key();
-    later(260, () => {
+    // the wheels turn to the right digits by themselves, one after the other, and then the lock springs open
+    const n = Math.max(...[...eq.querySelectorAll('.lock')].map(e => e.querySelectorAll('.wh').length)), TURN = 420; S.turned = 0; codes();
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 6; k++) later(220 + i * TURN + k * 50, () => { for (const c of eq.querySelectorAll('.code')) { const t = c.querySelectorAll('.wh text')[i]; if (t) t.textContent = Math.floor(Math.random() * 10); } if (k % 2 == 0) SND.tick(); });
+      later(220 + i * TURN + 300, () => { S.turned = i + 1; codes(); SND.key(); buzz(12); });
+    }
+    later(300 + n * TURN, () => {
       body.classList.add('told', 'idle'); codes(); SND.clack(); buzz([20, 40, 20]); stackShow(true);
-      FX.shock(at[0], at[1], .6, 620, '#cfd6e6'); FX.sparks([at[0], at[1] - 14], ['#cfd6e6', '#fff', '#ffd45e'], 34, 340); FX.kick(4);
+      FX.shock(at[0], at[1], .6, 620, '#cfd6e6'); FX.sparks([at[0], at[1] - 14], ['#cfd6e6', '#fff', '#48e06c'], 34, 340); FX.kick(4);
       if (lost > 0) FX.coins(coins, [coins[0] - 40, innerHeight + 60], lost, { life: .9, wide: 160, gap: Math.min(.015, .5 / lost), s: 11 });
     });
-    play([[1700, () => demo()]]);
+    play([[1700 + n * TURN, () => demo()]]);
   }
-  // an open lock shows its number where the clock was
-  function codes() { for (const t of eq.querySelectorAll('.tm')) { t.textContent = fmt(S.task.x); t.style.fontSize = '25px'; } }
+  // What the wheels say: the code when the lock is open (as far as they have turned, when it opens by itself), or else
+  // the guess, also while it is typed. A guess that has another number of digits does not go on them
+  function codes() {
+    const told = body.classList.contains('told'), typed = pick.draft ? [pick.s, pick.neg] : S.guess == null ? ['', false] : ['' + Math.abs(S.guess), S.guess < 0];
+    for (const g of eq.querySelectorAll('.code')) {
+      const kind = +g.dataset.k, v = codeOf(kind), n = digits(v), late = S.phase == 'late' && !told; let s = '', neg = false, cls = '';
+      if (told || late) { s = ('' + Math.abs(v)).slice(0, told ? n : S.turned); neg = v < 0 && !!s; cls = 'open'; }
+      else if (!kind && typed[0].length <= n) { [s, neg] = typed; cls = pick.draft ? 'typed' : 'set'; }
+      const h = wheels(kind, [...s.padEnd(n, '?')], neg, cls); if (g.innerHTML != h) g.innerHTML = h;
+    }
+  }
   // then the same task opens by itself, move by move, the way it is done
   const twoOf = t => { body.classList.toggle('tri', !!(pairOf(t) && pairOf(t).length > 2)); S.sys = M.copySys(t.sys) || null; if (S.sys) S.sys.shown = S.sys.rhs; S.on = S.sys && !pairOf(S) && !M.ready(S.sys) ? 1 : 0; };      // the second equation of a task as it begins
   let demoQ = [], demoTimer = 0;
@@ -997,7 +1033,7 @@
   function clockText(force) {
     const sec = Math.ceil(S.t);
     if (!force && sec == lastSec) return;
-    if (S.phase == 'play') for (const t of eq.querySelectorAll('.tm')) t.innerHTML = Math.floor(sec / 60) + '<tspan class="col">:</tspan>' + ('' + sec % 60).padStart(2, '0');
+    if (S.phase == 'play' || S.phase == 'late') $('#clk').innerHTML = Math.floor(sec / 60) + '<i>:</i>' + ('' + sec % 60).padStart(2, '0');
     if (!force && S.phase == 'play' && S.started && !S.paused && sec > 0) {      // it ticks every second, louder at the end, 
       sec <= 10 ? SND.tick() : SND.tock();
       if (sec <= 10) { const c = mid(eq.querySelector('.lock')); FX.shock(c[0], c[1], .3, 420, '#ffb04a'); }
@@ -1040,7 +1076,7 @@
       }
     }
     const k = S.phase == 'demo' ? 1 : clamp(S.t / S.T, 0, 1);
-    $('#time i').style.transform = `scaleX(${k.toFixed(4)})`;
+    $('#time u').style.transform = `scaleX(${k.toFixed(4)})`;
     body.classList.toggle('hurry', S.phase == 'play' && S.started && S.t <= 10);
     clockText(false);
     requestAnimationFrame(frame);
@@ -1068,8 +1104,9 @@
   // finished the next one is set, or the first of the next topic.
   const stars3 = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('');
   const HUES = [212, 24, 262, 300, 150, 176, 352, 40, 90, 326], titleOf = t => RU ? M.TOPICS[t].ru : M.TOPICS[t].en;
-  const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = k => `<span class="pv"><span class="pe">${allHtml(M.SHOW[k], true)}</span></span>`;
-  function newIn(k) {      // the buttons and the signs that no earlier round had
+  const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = k => `<span class="pv"><span class="pe">${drawn(M.SHOW[k], () => allHtml(M.SHOW[k], true))}</span></span>`;
+  const newIn = k => drawn({}, () => novel(k));
+  function novel(k) {      // the buttons and the signs that no earlier round had
     const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = lock(true), Y = lock(true, 1);
     return c.segs.filter(v => not(o => o.segs, v)).map(v => ch('a', '±' + v)).concat(c.primes.filter(v => not(o => o.primes, v)).map(v => ch('m', '×' + v)), first(o => o.flip) ? ch('n', '±') : [], first(o => o.recip) ? ch('r', '1/a') : [],
       c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : first(o => o.box) ? ch('y', '2' + mul() + '(' + B + '+' + Y + ')') : c.kinds == 'trio' ? c.shape == 'steps' || c.sum ? ch('y', c.sum ? '{ + −' : B + Y + lock(true, 2)) : [] : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2' + mul() + '(' + B + '+' + Y + ')') : c.many ? ch('y', '3' + mul() + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
@@ -1246,7 +1283,7 @@
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
     S, save, model: M, hooks, calm, hold, keepRun, screen: what => pause(!!what, what),
-    guess(n) { pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(); },
+    guess(n) { pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(true); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },
     set(layers, x, started, rx, two) {      // two: [layers, y, rx] of the second equation
@@ -1260,7 +1297,7 @@
     pair(x, y, a, b, started) { NOIDMATH.lines([x, y], [a, b].map(([p, q, n]) => ({ a: p, b: q, n })), started); },      // pair(6, 4, [1, 1], [1, -1, 3]): x + y = 10, x − y + 3 = 5
     lines(at, L, started) {      // lines([6, 5, 4], [{ a: 1, b: 1, w: [['m', 2]] }, { b: 1, c: 1 }, { a: 1, c: 1 }]): 2·(x + y) = 22, y + z = 9, x + z = 10
       NOIDMATH.set([['a', 1]], 1); const [x, y, z] = at, task = M.twin(x, y, L.map(l => M.lineAt(Object.assign({}, l, { w: (l.w || []).map(([k, v]) => ({ k, v })) }), { x, y, z })), z); task.par = M.par([], S.cfg, 0, task.sys);
-      Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(M.worth(task, S.cfg)); S.need = needs(); stackShow(true); render();
+      Object.assign(S, { task, layers: [], rx: 0, rhs: 0, shown: 0, started: started !== false }); twoOf(task); S.full = S.pot = M.stake(M.worth(task, S.cfg)); S.need = needs(); noteShow(); stackShow(true); render();
     },
     op(arm, v) { press(arm, v); },
     flush, text: () => M.say(S),

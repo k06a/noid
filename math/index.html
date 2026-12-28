@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.31">
+<meta name="version" content="1.32">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -158,9 +158,12 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #lvl.up,#bag.up,#note.up{animation:bump .6s}
 #hud #bag{width:auto;height:36px;border-radius:18px;padding:0 10px 0 8px;display:flex;gap:5px;font-weight:800;font-size:15px;color:#f3dcb8}
 .coin{display:block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#ffd23f 0 46%,#b8760f 48% 54%,#ffe27a 57% 82%,#c98a1a 92%);box-shadow:inset 1px 1px 1px rgba(255,255,240,.9),0 1px 2px rgba(0,0,0,.5)}
-#time{flex:1;min-width:0;height:8px;border-radius:4px;background:rgba(20,8,0,.3);overflow:hidden}
-#time i{display:block;height:100%;border-radius:4px;transform-origin:0 50%;background:#f3dcb8}
-.hurry #time i{background:#ff8a5c}
+#time{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;text-shadow:0 1px 3px rgba(20,8,0,.9)}
+#clk{font-size:17px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}#clk i{font-style:normal;animation:blink 1s steps(2,jump-none) infinite}
+.demo-on #clk{visibility:hidden}.hurry #clk{color:#ffd45e;animation:throb .5s ease-in-out infinite}
+#time div{width:100%;height:7px;border-radius:4px;background:rgba(20,8,0,.38);overflow:hidden}
+#time u{display:block;height:100%;border-radius:4px;transform-origin:0 50%;background:#f3dcb8}
+.hurry #time u{background:#ff8a5c}
 
 /* ---- the sheet of squared paper on the table ---- */
 #desk{display:flex;align-items:center;justify-content:center;padding:8px 10px;min-height:0;min-width:0}
@@ -268,23 +271,24 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .par{display:inline-flex;align-items:center;border:solid var(--ink);border-width:0 .09em;border-radius:.55em/50%;padding:0 .12em}
 .lock{display:inline-block;width:2.05em;height:2.3em;flex:none}
 .lock svg{display:block;width:100%;height:100%;overflow:visible}
-.lock .tm{font:700 21px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:#ff4a36;text-anchor:middle;dominant-baseline:central}
-.lock .col{animation:blink 1s steps(2,jump-none) infinite}
+.wh rect{fill:url(#wheel);stroke:#3a3f4d;stroke-width:2}
+.wh text{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:800;fill:#5b6273;text-anchor:middle;dominant-baseline:central}
+.wh.set text{fill:#1c2747}.wh.typed text{fill:#a34a00}
+.wh.open rect{fill:#6be892;stroke:#0d5a2b}.wh.open text{fill:#05331a}
+.mn{stroke:#fff;stroke-width:6;stroke-linecap:round;fill:none}
+#note .lock text{display:none}
 .lock svg{animation:tk 1s ease-out infinite;transform-origin:50% 60%}
 .idle .lock svg,.safe .lock svg,#hist .lock svg,#note .lock svg{animation:none}
 .lock .arc{transform-origin:27px 60px;transition:transform .28s cubic-bezier(.3,1.9,.5,1)}
 .told #eq .lock .arc{transform:translateY(-13px) rotate(-16deg)}
 .hurry .lock{animation:throb .5s ease-in-out infinite}
-.told .lock .tm{fill:#ffd45e}
-.safe .lock .tm{fill:#48e06c}
-.safe .lock .scr{stroke:#48e06c}
 /* one phrase along the bottom of the sheet: guess [note] to win [stack] */
 #bet{position:absolute;left:12px;right:10px;bottom:10px;display:flex;align-items:flex-end;gap:8px;white-space:nowrap}
 #bet>span{flex:none;font-weight:800;font-size:17px;line-height:1;padding-bottom:14px;color:var(--soft)}
 .told #bet .win{visibility:hidden}
 .demo-on #bet{display:none}
-@media (max-width:520px){#bet{gap:6px}#bet>span{font-size:15px}#sheet #note{font-size:21px;padding:0 9px 0 6px;gap:4px}#sheet #stack{gap:5px}#sheet #stack .cols{gap:2px}#sheet #stack span,#sheet #stack i{width:calc(23px*var(--k,1))}#sheet #stack b{font-size:17px}}
-@media (max-width:374px){#bet{gap:4px;left:8px;right:6px}#bet>span{font-size:13px}#sheet #note{font-size:18px;padding:0 6px 0 4px;gap:3px}#sheet #note .lock{font-size:13px}#sheet #stack{gap:3px}#sheet #stack span,#sheet #stack i{width:calc(18px*var(--k,1))}#sheet #stack b{font-size:15px}}
+@media (max-width:520px){#bet{gap:6px}#bet>span{font-size:15px}#sheet #note{font-size:21px;padding:0 9px 0 6px;gap:4px}#sheet #stack{gap:5px}#sheet #stack b{font-size:17px}}
+@media (max-width:374px){#bet{gap:4px;left:8px;right:6px}#bet>span{font-size:13px}#sheet #note{font-size:18px;padding:0 6px 0 4px;gap:3px}#sheet #note .lock{font-size:13px}#sheet #stack{gap:3px}#sheet #stack b{font-size:15px}}
 #note{flex:none;height:46px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;border:0;border-radius:3px 3px 12px 3px;background:var(--note);color:#1c2747;font-family:inherit;font-weight:800;font-size:23px;line-height:1;transform:rotate(2.5deg);box-shadow:0 3px 6px rgba(20,8,0,.3);cursor:pointer}
 #note .lock{font-size:15px}
 #note span.q{opacity:.7}
@@ -296,13 +300,14 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #note.bad b{text-decoration:line-through;color:#b3382c}
 #note.no{animation:shake .3s}
 #note.draft{outline:3px dashed #d08a00;outline-offset:-3px}
-#note.draft b::after{content:"";display:inline-block;width:.09em;height:.85em;margin-left:.08em;vertical-align:-.08em;background:currentColor;animation:blink 1s steps(2,jump-none) infinite}
+#note b i{display:inline-block;min-width:.86em;margin:0 1px;padding:.12em 0;border-radius:.2em;font-style:normal;background:rgba(255,255,255,.62);box-shadow:inset 0 0 0 1.5px rgba(90,60,0,.38)}#note b .now{animation:blink 1s steps(2,jump-none) infinite;box-shadow:inset 0 0 0 2px #d08a00}#note b{white-space:nowrap}
 .picking #note{box-shadow:0 0 0 3px #f0861f,0 3px 6px rgba(20,8,0,.3)}
-#stack{margin-bottom:5px;display:flex;align-items:flex-end;gap:7px;transition:opacity .15s}
+#stack{margin-bottom:4px;display:flex;align-items:center;gap:7px;transition:opacity .15s;min-height:38px}
 #stack.gone{opacity:0}
-#stack .cols{display:flex;gap:3px}
-#stack span{display:flex;flex-direction:column-reverse;width:calc(27px*var(--k,1))}
-#stack i{display:block;width:calc(27px*var(--k,1));height:calc(12px*var(--k,1));margin-top:calc(-7.4px*var(--k,1));border-radius:50%;background:linear-gradient(115deg,#fff1a6,#ffd23f 40%,#e39a12);box-shadow:0 2.6px 0 #a86a0c,0 3.4px 1px rgba(40,16,0,.45),inset 0 0 0 1.4px rgba(255,248,200,.7),inset 0 0 0 3px rgba(170,105,10,.35)}
+.cols{display:flex;flex-direction:column-reverse;gap:2px}
+.cols span{display:flex}
+.cols i{display:block;flex:none;box-sizing:border-box;width:calc(var(--h)*.5);height:var(--h);border-radius:50%;border:solid #a8680c;border-width:.6px 0 .6px 1.3px;background:linear-gradient(180deg,#ffe88a,#ffd23f 35%,#e09a14)}
+.cols i:last-child{background:radial-gradient(ellipse,#ffd23f 0 34%,#c98a1a 42% 52%,#ffe27a 60%);border-right-width:.6px}
 #stack b{font-weight:800;font-size:19px;line-height:1;color:var(--coins)}
 #stack.set{filter:drop-shadow(0 0 7px #ffb300)}
 #stack.set b{color:var(--good)}
@@ -573,7 +578,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 /* a short screen (Safari with its bars): the dial keeps its size, so of the lines above only the last one stays, and small */
 @media (orientation:portrait) and (max-height:760px){#hist{margin:8px 14px 0;max-height:22px;font-size:11px}#hist .lock{font-size:.9em}#sheet:has(.lines) #hist{display:none}#box{padding:2px 6px;margin-bottom:52px}}
 /* three equations: the dial gives some of its room to the sheet when the screen is short */
-.tri #hist{display:none}.tri #box{margin-bottom:46px}.tri #note{height:38px}.tri #bet>span{padding-bottom:10px}.tri #stack .cols{gap:1px}
+.tri #hist{display:none}.tri #box{margin-bottom:46px}.tri #note{height:38px}.tri #bet>span{padding-bottom:10px}
 @media (orientation:portrait) and (max-height:760px){body.tri{--D:min(92vw,max(236px,100vh - 376px))}.tri #box{padding:2px 4px}.tri #bet{bottom:6px}}
 @supports (height:1dvh){@media (orientation:portrait) and (max-height:760px){body.tri{--D:min(92vw,max(236px,100dvh - 376px))}}}
 @media (prefers-reduced-motion:reduce){.hurry .lock,.hurry #app::after{animation:none}}
@@ -581,6 +586,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 </head>
 <body class="idle">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="wheel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aeb4c2"/><stop offset=".28" stop-color="#f6f7fa"/><stop offset=".72" stop-color="#f6f7fa"/><stop offset="1" stop-color="#aeb4c2"/></linearGradient>
   <radialGradient id="lockBody" cx=".34" cy=".28" r=".85"><stop offset="0" stop-color="#6a6f7d"/><stop offset=".45" stop-color="#2b2e38"/><stop offset="1" stop-color="#0c0d12"/></radialGradient>
 </defs></svg>
 <canvas id="wood"></canvas>
@@ -589,7 +595,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
     <a id="home" href="../" aria-label="NOID"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></a>
     <button id="lvl" aria-label="rounds"><span><svg class="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><b id="lvn">1</b></span><i><b id="lvp"></b></i></button>
     <button id="bag" aria-label="coins"><i class="coin"></i><b id="bagn">0</b></button>
-    <div id="time"><i></i></div>
+    <div id="time"><b id="clk"></b><div><u></u></div></div>
     <button id="snd" aria-label="sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
     <button id="pause" aria-label="pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   </header>
