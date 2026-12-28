@@ -1064,11 +1064,14 @@
       return `<button class="rc${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span><span class="st">${stars3(d.best)}</span></span>${sample(k)}<span class="go"><u style="width:${d.p * 100}%"></u></span></button>`;
     }).join('') + (done != null && M.topicOf(r) != t ? topicCard(M.TOPICS[M.topicOf(r)], M.topicOf(r), true) : '');      // the last round of a topic: the next topic stands after it
     box.style.setProperty('--n', Math.min(4, box.children.length)); mapFit();
-    const el = box.querySelector(T ? `[data-r="${lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0;
+    const el = box.querySelector(T ? `[data-r="${lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0; edges();
     if (done == null) return;
     const st = el.querySelector('.st'); el.classList.add('just'); SND.fan(3);
     for (let i = 0; i < save.rd[done].best; i++) later(250 + i * 200, () => { SND.step(i * 2); if (S.screen == 'map' && st.isConnected) FX.sparks(mid(st.children[i]), ['#ffd23f', '#fff'], 26, 300); });
   }
+  // the edge behind which there is more of the list fades
+  function edges() { const b = $('#rounds'), left = b.scrollHeight - b.clientHeight - b.scrollTop; b.classList.toggle('up', b.scrollTop > 6); b.classList.toggle('down', left > 6); }
+  $('#rounds').addEventListener('scroll', edges, { passive: true });
   function mapFit() {      // every example as large as its sheet lets it be; measured together, then set together
     const pv = [...document.querySelectorAll('#rounds .pv')], pe = pv.map(b => b.firstChild), size = pe.map(() => 30);
     for (let pass = 0; pass < 3; pass++) {      // thin borders do not shrink with the letters, so once is not enough
@@ -1201,7 +1204,7 @@
   document.addEventListener('wheel', e => { if (!zoomed() && (e.ctrlKey || !field(e))) stop(e); }, hard);      // a trackpad pinch comes as a wheel with ctrl
   addEventListener('pointerup', wake, { passive: true });
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); if (S.screen == 'map') mapFit(); }, 120); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); if (S.screen == 'map') { mapFit(); edges(); } }, 120); });
 
   const hooks = { tier: null };
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
