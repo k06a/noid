@@ -837,25 +837,31 @@
   const stackNow = (k = 0) => { const g = S.g[k]; return S.phase == 'demo' || S.phase == 'late' ? 0 : g.bet != null ? g.bet : g.open ? 0 : share(k, S.pot); };
   const ST = [...document.querySelectorAll('#bet .pot')], stackN = [-1, -1, -1];
   const stackAt = (k = 0) => { const l = ST[k].querySelectorAll('i'); return l.length ? mid(l[l.length - 1]) : mid(ST[k]); };
-  // The coins lie on their side in a roll, from left to right, so what a guess is worth is seen as a length. There is a
-  // gap after every ten; many coins lie closer together and in more rows. wide: the room there is, most: rows at the most
-  function roll(n, wide, most) {
+  // The coins lie on their side in a roll, from left to right, so what a guess is worth is seen as a length. We look at the
+  // roll a little from its right end: of every coin its ribbed edge is seen, of the last one the face as well. There is a gap
+  // after every ten; many coins lie closer together and in more rows. An edge is never drawn thinner than THICK: when
+  // there is no room for that, 2, 5 or 10 coins are drawn as one thick one (no seam between them, class m), and the length
+  // still tells them coin by coin. wide: the room there is, most: rows at the most. full: how many there were at first in the
+  // largest roll of the lock: all rolls keep that scale, so they can be compared, and one that is cut gets shorter
+  const THICK = 3;
+  function roll(n, wide, most, full) {
     if (!n) return '';
-    let rows = 1; while (rows < most && wide * rows / n < 3) rows++;
-    const per = Math.ceil(n / rows / 10) * 10, h = most < 2 ? 11 : most < 3 ? [18, 10][rows - 1] : [26, 18, 13, 10][rows - 1], w = h * .5, tens = Math.ceil(Math.min(n, per) / 10) - 1, gap = Math.min(3, wide / per * .8), p = Math.min(h * .3, (wide - w - tens * gap) / Math.max(1, Math.min(n, per) - 1));
+    full = Math.max(full, n); let rows = 1; while (rows < most && wide * rows / full < 3.6) rows++;
+    const per = Math.ceil(full / rows / 10) * 10, long = Math.min(per, full), h = most < 2 ? 13 : most < 3 ? [20, 11][rows - 1] : [28, 19, 13, 10][rows - 1], w = +(h * .42).toFixed(1), tens = Math.ceil(long / 10) - 1, gap = Math.min(3, wide / per * .8), p = Math.min(h * .3, (wide - w - tens * gap) / long), one = [1, 2, 5, 10].find(k => p * k >= THICK) || 10;
     let out = '';
-    for (let i = 0; i < n; i += per) out += `<span>${Array.from({ length: Math.min(per, n - i) }, (_, k) => `<i${k ? ` style="margin-left:${(p - w + (k % 10 ? 0 : gap)).toFixed(2)}px"` : ''}></i>`).join('')}</span>`;
-    return `<div class="cols" style="--h:${h}px">${out}</div>`;
+    for (let i = 0; i < n; i += per) out += `<span>${Array.from({ length: Math.min(per, n - i) }, (_, k) => `<i${k % one ? ' class="m"' : k % 10 ? '' : ' class="t"'}></i>`).join('')}</span>`;
+    return `<div class="cols" style="--h:${h}px;--w:${w}px;--t:${p.toFixed(2)}px;--g:${gap.toFixed(2)}px">${out}</div>`;
   }
   function stackShow(quiet) {      // quiet: nothing is cut, and the rolls are measured anew
+    const full = share(0, S.full), b0 = ST[0].querySelector('b'); b0.textContent = '0'.repeat(String(full).length); const label = b0.offsetWidth;      // one room for all rolls, from the first move to the last
+    S.g.forEach((g, k) => { const n = stackNow(k); if (n) ST[k].querySelector('b').textContent = n; });
     S.g.forEach((g, k) => {
       const n = stackNow(k), el = ST[k], many = S.g.length > 1; el.classList.toggle('set', g.bet != null); el.classList.toggle('gone', !n);
       if (n == stackN[k] && !quiet) return;
-      const b = el.querySelector('b'); if (n) b.textContent = n;
-      if (!quiet && n < stackN[k]) cutOff([...el.querySelectorAll('i')].slice(n), k);      // what is cut off flies away, coin by coin
+            if (!quiet && n < stackN[k]) cutOff([...el.querySelectorAll('i')].slice(n), k);      // what is cut off flies away, coin by coin
       stackN[k] = n; if (!n) return;
-      const wide = many ? ($('#bet').clientWidth - 8 * (S.g.length - 1)) / S.g.length - b.offsetWidth - 10 : Math.max(40, Math.min(190, $('#bet').clientWidth - el.offsetLeft - b.offsetWidth - 10));
-      el.querySelector('.cols').outerHTML = roll(n, wide, !many ? 4 : matchMedia('(orientation:portrait) and (max-height:600px)').matches ? 1 : 2);
+      const wide = many ? ($('#bet').clientWidth - 8 * (S.g.length - 1)) / S.g.length - label - 10 : Math.max(40, Math.min(190, $('#bet').clientWidth - el.offsetLeft - label - 10));
+      el.querySelector('.cols').outerHTML = roll(n, wide, !many ? 4 : matchMedia('(orientation:portrait) and (max-height:600px)').matches ? 1 : 2, full);
     });
   }
   // A move that costs is seen: a hand reaches in from the side with a huge sword and cuts the
@@ -877,7 +883,7 @@
     const at = coins.map(c => c.getBoundingClientRect()), a = stackAt(k);
     coins.forEach((c, i) => {
       const r = at[i], el = document.createElement('i'), s = getComputedStyle(c); el.className = 'chop';
-      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: s.backgroundImage }); fx.appendChild(el);
+      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: s.background, borderRadius: s.borderRadius }); fx.appendChild(el);
       const dx = 10 + (Math.random() - .55) * innerWidth * .5, up = 14 + Math.random() * 70, spin = (Math.random() - .5) * 700;      // pushed aside by the blade, then down off the table
       el.animate([{ transform: 'none', easing: 'cubic-bezier(.1,.7,.5,1)' }, { transform: `translate(${dx * .45}px,${-up}px) rotate(${spin * .4}deg)`, offset: .34, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${dx}px,${innerHeight - r.top + 40}px) rotate(${spin}deg)` }], { duration: 640 + Math.random() * 260, fill: 'forwards' }).onfinish = () => el.remove();
     });
@@ -1075,8 +1081,8 @@
       twoOf(task); S.full = S.pot = M.stake(M.worth(task, c));
       if (kept) { Object.assign(S, kept.more); kept.others(S); S.pot = potAt(S.moves); }
       S.need = needs();
-      body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); stackShow(true);
-      $('#stars').innerHTML = ''; pickEnd(); noteShow();
+      body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide();
+      $('#stars').innerHTML = ''; pickEnd(); noteShow(); stackShow(true);      // the notes first: the rolls take the room they leave
       if (first || c.level != old.level) {
         const fresh = first ? null : c.segs.filter(v => !old.segs.includes(v)).flatMap(v => ['+' + v, '-' + v]).concat(c.primes.filter(v => !old.primes.includes(v)).flatMap(v => ['*' + v, '/' + v]), c.flip && !old.flip ? ['n'] : [], c.recip && !old.recip ? ['r'] : []);
         kb.arm = null; kb.buf = ''; buildDial(fresh);
@@ -1385,7 +1391,7 @@
       rx = task.rx; task.par = M.par(L, S.cfg, rx, task.sys); twoOf(task);
       afresh(task); Object.assign(S, { phase: 'play', task, layers: M.clone(L), rx, rhs, shown: rhs, moves: 0, hist: [], ops: [], hinted: false, idle: 0, used: 0, started: started !== false, left: 1, due: 0 });
       S.T = S.t = M.clock(S.task.par, save.pace);
-      body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(M.worth(S.task, S.cfg)); S.need = needs(); stackShow(true); $('#stars').innerHTML = ''; pickEnd(); noteShow(); render();
+      body.classList.remove('safe', 'told', 'hurry', 'demo-on', 'idle'); sheet.classList.remove('demo'); spot(false); FX.dark(); vaultHide(); S.full = S.pot = M.stake(M.worth(S.task, S.cfg)); S.need = needs(); $('#stars').innerHTML = ''; pickEnd(); noteShow(); stackShow(true); render();
     },
     pair(x, y, a, b, started) { NOIDMATH.lines([x, y], [a, b].map(([p, q, n]) => ({ a: p, b: q, n })), started); },      // pair(6, 4, [1, 1], [1, -1, 3]): x + y = 10, x − y + 3 = 5
     lines(at, L, started) {      // lines([6, 5, 4], [{ a: 1, b: 1, w: [['m', 2]] }, { b: 1, c: 1 }, { a: 1, c: 1 }]): 2·(x + y) = 22, y + z = 9, x + z = 10
