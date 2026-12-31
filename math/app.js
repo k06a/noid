@@ -22,6 +22,8 @@
   // A tab of an older version does not know the rounds added since and deals a lock of its own over the one there is. So a
   // lock of a newer round is kept in one more place, and taken from there when the one in the save is by such a tab
   const table = id => KEY + '_table_' + id;
+  // the topics as they stood before 1.34, each with its rounds in order; the first of them was free
+  const WAS = [[0, 1, 30, 16, 31, 32, 33, 34], [2, 35, 36, 17, 37, 18, 38, 39], [3, 40, 4, 41, 5, 42, 43, 44], [19, 45, 46, 47, 48, 6, 8, 49, 50], [11, 20, 12, 21, 51, 52, 53, 54], [15, 22, 23, 55, 56, 57], [13, 14, 24, 25, 26, 27, 70, 28, 71, 29], [7, 58, 9, 59, 10, 60], [61, 63, 62, 64, 65, 66, 67, 68, 69], [72, 73, 74, 75, 76, 77]];
   function open(id) {
     const o = Object.assign({ s: 0, n: 0, frac: 0, pace: 0, coins: 0, lost: 0, rev: 0 }, blend(read(keyOf(id)), read(spare(id)))), had = Array.isArray(o.rd) ? o.rd : null;
     if (!Array.isArray(o.caps) || o.caps.length != 9) o.caps = Array(9).fill(0);
@@ -39,7 +41,9 @@
     // own: the rounds that were bought, each with what was paid for it. The coins are not taken off o.coins, for two copies of
     // a save are joined by the larger number and would bring them back: what is left is counted, see purse(). In a save
     // from before the locks a round that was played stays open, and so does all that stands before it in its topic
-    if (past) for (const { rounds: R } of M.TOPICS) { const far = R.reduce((a, k, i) => o.rd[k].best || o.rd[k].n || o.rd[k].p || k == Math.floor(o.s) && (o.n || o.s) ? i : a, -1); for (const k of R.slice(0, far + 1)) if (M.price(k)) o.own[k] = 0; }
+    if (past) for (const R of WAS) { const far = R.reduce((a, k, i) => o.rd[k].best || o.rd[k].n || o.rd[k].p || k == Math.floor(o.s) && (o.n || o.s) ? i : a, -1); for (const k of R.slice(0, far + 1)) if (M.price(k)) o.own[k] = 0; }
+    // the map of 1.34 has other topics: what was free to enter before it stays open to those who played then
+    if ((had || o.n) && !o.tree) for (const [k] of WAS) if (M.price(k) && !(k in o.own)) o.own[k] = 0; o.tree = 1;
     const at = Math.floor(o.s); if (M.price(at) && !(at in o.own)) o.own[at] = 0;      // the round that is being played is never locked
     return o;
   }
@@ -85,6 +89,7 @@
     if (look()) setTimeout(catchUp, 0);
     else { save.rd[round()].p = save.s % 1; if (S.phase == 'play' && S.task) save.run = runOf(); }
     if (!listNow()) return;      // this player was deleted in another tab
+    if (M.ROAD.includes(round())) save.way = round();      // the place on the road: from a summit or a branch one comes back to it
     save.rev++; save.name = nameOf(all.cur); write(spare(all.cur), save); write(keyOf(all.cur), save); if (save.run && save.run.v && save.run.lv > 15) write(table(all.cur), { n: save.n, run: save.run }); seen = raw();
   };
   // a tab that comes back takes over whatever was played elsewhere meanwhile
@@ -689,11 +694,21 @@
     ]);
   }
 
+  // What comes after a round: the next one on the road that is not passed yet. From the end of a summit or a branch back to where the road
+  // was left; a save that does not know the place has it after the furthest round that is passed
+  function road(k) {
+    const got = k => save.rd[k].best, on = k => { while (k != null && got(k)) k = M.nextOf(k); return k; };
+    const n = on(M.nextOf(k)); if (n != null) return n;
+    const far = on(save.way != null ? save.way : M.ROAD.reduce((a, k) => got(k) ? k : a, M.ROAD[0])); return far != null ? far : on(M.ROAD.find(k => !got(k)));
+  }
+  // a unit is a new thought, so its first lock has the plainest numbers there are; when it goes well the heat is back where it was (hold)
+  const onset = k => { const [t, u] = M.placeOf(k); return M.TOPICS[t].units[u].rounds.every(k => { const d = save.rd[k]; return !d.best && !d.n && !d.p; }); };
+  function cool(k, feel) { if (onset(k)) { save.hold = save.hold != null ? save.hold : save.heat; save.heat = M.least(k); } else { save.heat = M.warm(save.hold != null ? save.hold : save.heat, feel, k); save.hold = null; } }
   // one more answer in the round; when it finishes the round the next one is set (the last one begins again)
   function progress(gain, stars, feel) {
-    const r = round(), d = save.rd[r]; d.p = save.s % 1;
-    const done = M.step(d, gain, stars), to = done && mine(M.nextOf(r)) ? M.nextOf(r) : r;      // a round that is not bought yet waits on the map with its price
-    save.heat = M.heatOf(save.heat, feel, r); if (to != r) save.heat = M.warm(save.heat, feel, to);
+    const r = round(), d = save.rd[r]; d.p = save.s % 1; S.did = Math.round((d.sum + stars) / (d.n + 1));      // the stars of this very play, if it ends here
+    const done = M.step(d, gain, stars), on = done ? road(r) : null, to = on != null && mine(on) ? on : r;      // a round that is not bought yet waits on the map with its price
+    save.heat = save.hold != null && feel > 0 ? M.warm(save.hold, feel, r) : M.heatOf(save.heat, feel, r); save.hold = null; if (to != r) cool(to, feel);
     save.s = to + Math.min(.99, save.rd[to].p);
     return done;
   }
@@ -1115,12 +1130,12 @@
       S.idle += dt;
       if (!pick.draft || now - pick.at > 4000) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
-      const fresh = save.n < 2, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
+      const fresh = save.n < 2 || save.hold != null, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
       if (S.phase == 'play' && S.idle > a) { const top = S.sys && (M.ready(S.sys) || pairOf(S)) ? eq.querySelector('.ln.ready') || eq.querySelector('.ln.on .mv:not(.dim)') : S.sys ? row(1).querySelector('.sh.top') : (S.rx || S.layers.length && S.layers[S.layers.length - 1].k == 'b') && eq.querySelector(`.tap[data-x="${S.rx}"]`) || eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
       if (S.phase == 'play' && S.idle > b && !document.querySelector('#dial .hint,#sums .hint,#eq .hint')) {
         const op = M.solve(S.layers, S.cfg, S.rx, S.sys)[0]; if (op && (pairOf(S) ? S.on != (op.on || 0) : op.on && !S.on)) { focus(op.on); dims(); }
         const el = op && segEl(armOf(op), op.v, op);
-        if (el) { el.classList.add('hint'); S.hinted = true; }
+        if (el) { el.classList.add('hint'); S.hinted = save.hold == null; }      // at the first lock of a new thought the clue is free
       }
     }
     const k = S.phase == 'demo' ? 1 : clamp(S.t / S.T, 0, 1);
@@ -1144,15 +1159,18 @@
   }
 
   // ---- the map ----
-  // Two floors. Upstairs the topics, each a sheet with an example of the round the player would meet there and a mark for
-  // every round of it. Inside a topic its rounds, from the simple to the hard: numbered sheets with an example of their own
+  // Two screens for the four floors of the tree. On the first one every section is a field of its own colour with its topics in
+  // it, lines show what grows out of what, and under each topic there is a strip for every unit, filled as its rounds are
+  // passed. Inside a topic its units one under another, each a new thought, with its rounds: numbered sheets with an example of their own
   // difficulty and the buttons that are new in them. The first round of a topic is open, the others are bought with the coins that were won:
-  // on a locked one the example is there to choose by, and its price. A round
+  // on a locked one the example is there to choose by, and its price. Below on both screens is one large button: what comes next. A round
   // is a run of locks of one kind; within it the clock and the size of the numbers follow the player, and when it is
-  // finished the next one is set, or the first of the next topic.
+  // finished the next one on the road is set (nextOf in model.js).
   const stars3 = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('');
-  const HUES = [212, 24, 262, 300, 150, 176, 352, 40, 90, 326], titleOf = t => RU ? M.TOPICS[t].ru : M.TOPICS[t].en;
-  const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = k => `<span class="pv"><span class="pe">${drawn(M.SHOW[k], () => allHtml(M.SHOW[k], true))}</span></span>`;
+  const HUES = [212, 266, 150, 350, 38], say = o => RU ? o.ru : o.en, titleOf = t => say(M.TOPICS[t]), hue = t => HUES[M.TOPICS[t].sec];
+  const got = ks => ks.reduce((a, k) => a + save.rd[k].best, 0), sample = (k, first) => { const t = first ? simple(k) : shown(k); return `<span class="pv"><span class="pe">${drawn(t, () => allHtml(t, true))}</span></span>`; };
+  // A topic is known by the plainest example of its first round. The example of a round is as hard as the round will be: the first round of a unit nobody has played in yet shows a plain one, as it will begin
+  const plain = {}, shown = k => onset(k) && !M.placeOf(k)[2] ? simple(k) : M.SHOW[k], simple = k => { let v = 7 + k * 37; for (let i = 0; i < 20 && !(plain[k] && Math.abs(plain[k].x) > 1); i++) plain[k] = M.make(k, () => (v = v * 16807 % 2147483647) / 2147483647, M.least(k)); return plain[k]; };
   const newIn = k => drawn({}, () => novel(k));
   function novel(k) {      // the buttons and the signs that no earlier round had
     const ch = (k, v) => `<em class="${k}">${v}</em>`, c = M.cfg(k), b = M.ORDER.slice(0, M.ORDER.indexOf(k)).map(M.cfg), not = (f, v) => !b.some(o => f(o).includes(v)), first = f => f(c) && !b.some(f), B = lock(true), Y = lock(true, 1);
@@ -1160,39 +1178,65 @@
       c.kinds == 'bunch' ? ch('x', B + (c.less ? '−' : '+') + B) : first(o => o.box) ? ch('y', '2' + mul() + '(' + B + '+' + Y + ')') : c.kinds == 'trio' ? c.shape == 'steps' || c.sum ? ch('y', c.sum ? '{ + −' : B + Y + lock(true, 2)) : [] : c.kinds == 'pair' ? ch('y', c.sum ? (c.sum > 1 ? '×2 ' : '') + '{ + −' : B + '⇄' + Y) : c.kinds == 'both' ? ch('x', B + '=' + B) : c.kinds == 'sys' ? ch('y', Y + '= 5') : c.wrap ? ch('y', '2' + mul() + '(' + B + '+' + Y + ')') : c.many ? ch('y', '3' + mul() + Y) : c.kinds == 'put' ? ch('y', Y + '=' + B) : []).join('');
   }
   const money = n => `<i class="coin"></i>${n.toLocaleString('ru')}`;
-  const near = () => { const R = M.TOPICS[Math.max(0, M.topicOf(round()))].rounds; return R.slice(R.indexOf(round())).some(k => !mine(k) && M.price(k) <= purse(save) - S.due); };      // is there a round further on that the coins are enough for
+  const near = () => { const r = round(), [t, u, i] = M.placeOf(r), n = road(r); return M.TOPICS[t].units[u].rounds.slice(i + 1).concat(n == null ? [] : n).some(k => !mine(k) && M.price(k) <= purse(save) - S.due); };      // is there a round further on that the coins are enough for
   let wish = null;      // the locked round that was tapped once: it asks if it is to be bought
   const priceHtml = k => { const p = M.price(k), left = purse(save); return `<span class="price"><b>${money(p)}</b>${k === wish ? left >= p ? `<u>${RU ? 'Открыть' : 'Open'}</u>` : `<small>${RU ? 'ещё' : 'more:'} ${money(p - left)}</small>` : ''}</span>`; };
   function tapPrice(k, card) {      // the first tap asks, the second one pays
     const p = M.price(k), left = purse(save), from = mid($('#mcoins .coin'));
-    if (left < p || k !== wish) { wish = k; for (const c of document.querySelectorAll('#rounds .rc.lkd')) { const n = +c.dataset.r; c.classList.toggle('ask', n === k && left >= p); c.querySelector('.price').outerHTML = priceHtml(n); } if (left < p) { nope(card); return; } return SND.key(); }
+    if (left < p || k !== wish) { wish = k; for (const c of document.querySelectorAll('#map .lkd[data-r]')) { const n = +c.dataset.r; c.classList.toggle('ask', n === k && left >= p); c.querySelector('.price').outerHTML = priceHtml(n); } if (left < p) { nope(card); return; } return SND.key(); }
     wish = null; save.own[k] = p; keep(); hud(); $('#mcoins b').textContent = purse(save).toLocaleString('ru');
     card.classList.remove('ask'); card.classList.add('opening'); const n = Math.min(p, 40), to = mid(card.querySelector('.price .coin'));
     FX.coins(from, to, n, { life: .5, gap: .45 / n, r: 16, s: 8, each: i => SND.clink(i % 7) });
     later(780, () => { if (S.screen != 'map' || !card.isConnected) return; SND.win(); FX.sparks(to, ['#ffd23f', '#fff', '#48e06c'], 70, 520); FX.shock(to[0], to[1], .5, 460, '#ffe27a'); card.classList.add('open'); });
-    later(1500, () => { if (S.screen == 'map' && card.isConnected) mapShow({ topic: M.topicOf(k), look: k }); });
+    later(1500, () => { if (S.screen == 'map' && card.isConnected) card.classList.contains('rc') ? mapShow({ topic: M.topicOf(k), look: k }) : goRound(k, card); });      // bought with the large button: it is played at once
   }
+  // Where the large button leads: the round that is being played, or when it is behind, the next one on the road
+  const ahead1 = () => { const r = round(), d = save.rd[r]; const n = d.best && !d.n && !(save.s % 1) ? road(r) : null; return n == null ? r : n; };
+  const MARK = [() => lock(true), () => '<i>−</i>' + lock(true), () => lock(true) + lock(true), () => lock(true) + lock(true, 1), () => '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/></svg>'];
   function mapShow({ done, ease, all: up, topic, look: seek }) {
-    const r = round(), lit = done != null ? done : ease != null ? ease : r, t = up ? -1 : topic != null ? topic : M.topicOf(lit), box = $('#rounds'), T = M.TOPICS[t], left = purse(save); save.rd[r].p = save.s % 1; wish = null; $('#mcoins b').textContent = left.toLocaleString('ru');
-    const topicCard = (o, k, cur) => { const at = o.rounds.includes(r) ? r : o.rounds.find(k => !save.rd[k].best); return `<button class="rc tp${cur ? ' cur' : ''}" data-t="${k}" style="--h:${HUES[k]}"><span class="top"><b>${k + 1}</b><span class="nm">${titleOf(k)}</span>${o.rounds.some(k => !mine(k) && M.price(k) <= left) ? '<i class="coin can"></i>' : ''}</span>${sample(at == null ? o.rounds[o.rounds.length - 1] : at)}<span class="pips">${o.rounds.map(k => `<i class="s${save.rd[k].best}${k == r ? ' at' : ''}${mine(k) ? '' : ' no'}"></i>`).join('')}</span></button>`; };
-    $('#map').classList.toggle('in', !!T); box.className = 'scroll ' + (!T ? 'all' : T.rounds.length < 5 ? 'few' : '');
-    $('#mwho').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`; $('#mback b').textContent = T ? titleOf(t) : '';
-    $('#msum').textContent = got(T ? T.rounds : M.ORDER) + '/' + 3 * (T ? T.rounds : M.ORDER).length;
-    box.innerHTML = !T ? M.TOPICS.map((o, k) => topicCard(o, k, o.rounds.includes(r))).join('') : T.rounds.map((k, i) => {
+    const r = round(), lit = done != null ? done : ease != null ? ease : r, t = up ? -1 : topic != null ? topic : M.topicOf(lit), box = $('#rounds'), T = M.TOPICS[t], left = purse(save), here = M.topicOf(r); save.rd[r].p = save.s % 1; wish = null; $('#mcoins b').textContent = left.toLocaleString('ru');
+    const topicCard = (o, k) => {
+      return `<button class="rc tp${k == here ? ' cur' : ''}${o.peak ? ' peak' : ''}" data-t="${k}"><span class="top"><b>${k + 1}</b><span class="nm${say(o).split(' ').some(w => w.length > 9) ? ' long' : ''}">${say(o)}</span></span>${sample(o.rounds[0], true)}<span class="pips">${o.units.map(u => `<i class="${u.rounds.includes(r) ? 'at' : ''}${u.rounds.slice(0, u.way).every(k => save.rd[k].best) ? ' way' : ''}" style="flex-grow:${1 + u.rounds.length}"><u style="width:${100 * u.rounds.filter(k => save.rd[k].best).length / u.rounds.length}%"></u></i>`).join('')}</span></button>`;
+    };
+    const roundCard = (k, i, more) => {
       const d = save.rd[k], open = mine(k);
-      return `<button class="rc${open ? '' : ' lkd' + (M.price(k) <= left ? ' can' : '')}${k === seek ? ' new' : ''}${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}" style="--h:${HUES[t]}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span>${open ? `<span class="st">${stars3(d.best)}</span>` : ''}</span>${sample(k)}${open ? `<span class="go"><u style="width:${d.p * 100}%"></u></span>` : priceHtml(k)}</button>`;
-    }).join('') + (done != null && M.topicOf(r) != t ? topicCard(M.TOPICS[M.topicOf(r)], M.topicOf(r), true) : '');      // the last round of a topic: the next topic stands after it
-    box.style.setProperty('--n', Math.min(4, box.children.length)); mapFit();
-    const el = box.querySelector(T ? `[data-r="${seek != null ? seek : lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: 'nearest' }); else box.scrollTop = 0; edges();
-    if (done == null) return;
+      return `<button class="rc${open ? '' : ' lkd' + (M.price(k) <= left ? ' can' : '')}${k === seek ? ' new' : ''}${k == r ? ' cur' : ''}${k == ease ? ' ease' : ''}${d.best ? ' done' : ''}${more ? ' extra' : ''}" data-r="${k}" aria-label="round ${M.nameOf(k)}"><span class="top"><b>${i + 1}</b><span class="fresh">${newIn(k)}</span>${open ? `<span class="st">${stars3(d.best)}</span>` : ''}</span>${sample(k)}${open ? `<span class="go"><u style="width:${d.p * 100}%"></u></span>` : priceHtml(k)}</button>`;
+    };
+    $('#map').classList.toggle('in', !!T); box.className = 'scroll ' + (T ? '' : 'all');
+    $('#mwho').innerHTML = face(all.cur) + `<b>${esc(nameOf(all.cur))}</b>`; $('#mback b').textContent = T ? titleOf(t) : ''; $('#mback i').textContent = T ? t + 1 : ''; $('#mback').style.setProperty('--h', T ? hue(t) : 0);
+    $('#msum').textContent = got(T ? T.rounds : M.ORDER) + '/' + 3 * (T ? T.rounds : M.ORDER).length;
+    box.innerHTML = T ? T.units.map((u, i) => `<section class="unit${u.rounds.includes(r) ? ' here' : ''}${u.rounds.some(k => M.SHOW[k].layers.length > 3 && !M.SHOW[k].sys) ? ' wide' : ''}" style="--h:${hue(t)}"><h3><b>${t + 1}.${i + 1}</b><span>${say(u)}</span></h3><div class="cells">${u.rounds.map((k, i) => roundCard(k, i, i >= u.way)).join('')}</div></section>`).join('')
+      : '<svg class="grow"></svg>' + M.TREE.map((s, i) => { const of = M.TOPICS.map((o, k) => [o, k]).filter(([o]) => o.sec == i), row = f => of.filter(([o]) => f(o)).map(([o, k]) => topicCard(o, k)).join(''); return `<section class="sec ${s.side ? 'side' : s.id}" style="--h:${HUES[i]};--n:${of.filter(([o]) => !o.peak).length}">${s.side ? '' : `<h3><span class="mark">${MARK[i]()}</span><span>${say(s)}</span></h3>`}<div class="cells">${row(o => !o.peak)}</div>${row(o => o.peak)}</section>`; }).join('');
+    goOn(done); mapFit();
+    const el = box.querySelector(T ? `[data-r="${seek != null ? seek : lit}"]` : '.cur'); if (el) el.scrollIntoView({ block: T ? 'center' : 'nearest' }); else box.scrollTop = 0; edges(); if (!T) lines();
+    if (done == null || !el) return;
     const st = el.querySelector('.st'); el.classList.add('just'); SND.fan(3);
     for (let i = 0; i < save.rd[done].best; i++) later(250 + i * 200, () => { SND.step(i * 2); if (S.screen == 'map' && st.isConnected) FX.sparks(mid(st.children[i]), ['#ffd23f', '#fff'], 26, 300); });
+  }
+  // The large button: what comes next, by name, with its example. Where the road leaves a unit that has harder rounds, a small
+  // button beside it leads to them, and among them it leads back to the road. After a play with one star, or when the coins are short of what comes next, the two change places: the
+  // large one is the same round once more, the small one the next with what is still missing
+  function goOn(done) {
+    const k = ahead1(), from = done != null ? done : round(), left = purse(save), short = !mine(k) && M.price(k) > left, again = k != from && (short || done != null && S.did < 2), p = done != null ? M.placeOf(done) : null, U = p && M.TOPICS[p[0]].units, m = !p ? null : p[2] + 1 >= U[p[1]].way && M.placeOf(k)[1] == p[1] && M.placeOf(k)[0] == p[0] ? M.nextOf(U[p[1]].rounds[U[p[1]].rounds.length - 1]) : M.moreOf(done);
+    const name = k => { const [t, u] = M.placeOf(k), [t0, u0] = M.placeOf(from); return t != t0 ? titleOf(t) : u != u0 ? say(M.TOPICS[t].units[u]) : RU ? 'дальше' : 'next'; };
+    const b = (k, cls, word) => `<button class="${cls}${mine(k) ? '' : ' lkd' + (M.price(k) <= left ? ' can' : '')}" data-r="${k}" style="--h:${hue(M.topicOf(k))}"><span class="wh"><b>${M.nameOf(k)}</b><small>${word}</small></span>${cls == 'on1' ? `<span class="rc">${sample(k)}</span>` : ''}${mine(k) ? '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>' : cls == 'on1' || !short ? priceHtml(k) : `<span class="price"><small>${purse(save)}/${money(M.price(k))}</small></span>`}</button>`;
+    $('#mnext').innerHTML = again ? b(from, 'on1', RU ? 'ещё раз' : 'once more') + b(k, 'more1', name(k)) : b(k, 'on1', k == from ? RU ? 'играть' : 'play' : name(k)) + (m != null && m != k && !save.rd[m].best ? b(m, 'more1', m == M.moreOf(done) ? RU ? 'сложнее' : 'harder' : name(m)) : '');
+  }
+  // what grows out of what: a line from a topic to those that need it. Beside each other: straight; further down: along the left edge
+  function lines() {
+    const box = $('#rounds'), svg = box.querySelector('.grow'); if (!svg) return; const B = svg.getBoundingClientRect(), at = id => { const e = box.querySelector(`[data-t="${M.TOPICS.findIndex(o => o.id == id)}"]`).getBoundingClientRect(); return { l: e.left - B.left, r: e.right - B.left, t: e.top - B.top, b: e.bottom - B.top, x: (e.left + e.right) / 2 - B.left, y: (e.top + e.bottom) / 2 - B.top }; };
+    svg.innerHTML = M.TOPICS.flatMap((o, k) => M.TREE[o.sec].side ? [] : o.from.map(id => { const a = at(id), z = at(o.id), was = M.TOPICS.find(p => p.id == id).units[0].rounds.every(k => save.rd[k].best); return `<path class="${was ? 'lit' : ''}" style="--h:${hue(k)}" d="${way(a, z)}"/>`; })).join('');
+  }
+  function way(a, z) {
+    if (Math.abs(a.y - z.y) < 6) return `M${a.r - 2} ${a.y}H${z.l + 2}`;
+    if (z.t - a.b < 60 && z.l < a.x && z.r > a.x) return `M${a.x} ${a.b - 2}V${z.t + 2}`;
+    return `M${a.x} ${a.b - 2}v7H12q-7 0-7 7V${z.y - 7}q0 7 7 7H${z.l + 2}`;
   }
   // the edge behind which there is more of the list fades
   function edges() { const b = $('#rounds'), left = b.scrollHeight - b.clientHeight - b.scrollTop; b.classList.toggle('up', b.scrollTop > 6); b.classList.toggle('down', left > 6); }
   $('#rounds').addEventListener('scroll', edges, { passive: true });
   function mapFit() {      // every example as large as its sheet lets it be; measured together, then set together
-    const pv = [...document.querySelectorAll('#rounds .pv')], pe = pv.map(b => b.firstChild), size = pe.map(() => 30);
+    const pv = [...document.querySelectorAll('#map .pv')], pe = pv.map(b => b.firstChild), size = pe.map(() => 30);
     for (let pass = 0; pass < 3; pass++) {      // thin borders do not shrink with the letters, so once is not enough
       pe.forEach((e, i) => { e.style.fontSize = size[i].toFixed(1) + 'px'; });
       pe.map((e, i) => Math.min(1, (pv[i].clientWidth - 4) / e.offsetWidth, (pv[i].clientHeight - 3) / e.offsetHeight)).forEach((k, i) => { size[i] *= k; });
@@ -1201,9 +1245,10 @@
   function goRound(k, card) {
     if (!mine(k)) return tapPrice(k, card);
     if (k == round()) return pause(false);
-    keep(); save.heat = M.warm(save.heat, 0, k); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
+    keep(); cool(k, 0); save.s = k + Math.min(.99, save.rd[k].p); save.lost = 0; keep();
     pause(false); S.phase = 'won'; deal();      // 'won': the old lock is out of play while its sheet leaves
   }
+  $('#mnext').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wake(); SND.key(); goRound(+b.dataset.r, b); });
   $('#rounds').addEventListener('click', e => { const b = e.target.closest('.rc'); if (!b) return; wake(); SND.key(); b.dataset.t ? mapShow({ topic: +b.dataset.t }) : goRound(+b.dataset.r, b); });
   $('#mback').addEventListener('click', () => { wake(); SND.key(); mapShow({ all: true }); });
   $('#lvl').addEventListener('click', () => pause(true, 'map'));
@@ -1325,12 +1370,12 @@
   document.addEventListener('wheel', e => { if (!zoomed() && (e.ctrlKey || !field(e))) stop(e); }, hard);      // a trackpad pinch comes as a wheel with ctrl
   addEventListener('pointerup', wake, { passive: true });
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); stackShow(true); if (S.screen == 'map') { mapFit(); edges(); } }, 120); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintWood(); fit(); stackShow(true); if (S.screen == 'map') { mapFit(); edges(); lines(); } }, 120); });
 
   const hooks = { tier: null };
   // hooks for tests and for staging a picture: NOIDMATH.set([['m', 3], ['a', 4]], 2) puts 3·x + 4 = 10 on the table
   window.NOIDMATH = {
-    S, save, model: M, hooks, calm, hold, keepRun, screen: what => pause(!!what, what),
+    S, save, model: M, hooks, calm, hold, keepRun, show: mapShow, screen: what => pause(!!what, what),
     guess(n, k = 0) { pick.k = k; pick.draft = true; pick.neg = n < 0; pick.s = '' + Math.abs(n); pickOk(true); },
     frac(on) { save.frac = on ? 1 : 0; optShow(); $('#hist').dataset.n = -1; render(); },
     level(n) { save.s = n; S.cfg = M.cfg(-1); deal(true); },

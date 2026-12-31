@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.33">
+<meta name="version" content="1.34">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -486,7 +486,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .sum2{display:flex;gap:6px;align-items:center;font-weight:800;font-size:18px;color:var(--on);padding-right:6px}
 .sum2 span{display:flex;align-items:center;gap:5px;margin-right:9px}
 /* a round that is not bought yet: its example is pale, the price stands under it */
-#rounds .rc.lkd{filter:none}.rc.lkd .pv{opacity:.42}.rc.lkd .top>b{background:hsl(var(--h) 22% 46%)}
+#rounds .rc.lkd{filter:none}.rc.lkd .pv{opacity:.72}.rc.lkd .top>b{background:hsl(var(--h) 22% 46%)}
 .rc .price{flex:none;display:flex;align-items:center;justify-content:center;gap:5px;height:28px;border-radius:9px;background:var(--faint);color:var(--ink);font-weight:800;font-size:15px;line-height:1}
 .rc .price b,.rc .price small{display:flex;align-items:center;gap:4px;font-weight:800}.rc .price small{font-size:12px;opacity:.8;margin-left:4px}.rc .price .coin{width:15px;height:15px}.rc .price small .coin{width:12px;height:12px}
 .rc.can .price{background:#ffd45e;color:#3c2a00}
@@ -495,17 +495,41 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .rc.new{animation:settle .4s}.rc.no{animation:shake .3s}
 .rc .top .can{flex:none;width:15px;height:15px}#lvl.can{box-shadow:0 0 0 2px #ffd45e}
 .sum2 i,.sv small .s{font-style:normal;color:var(--gold)}
-#rounds{flex:1;min-height:0;width:100%;max-width:900px;max-height:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(148px,1fr);gap:8px;padding:5px;margin:-5px;box-sizing:content-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
-#rounds.all{grid-auto-rows:minmax(132px,1fr)}
+#rounds{position:relative;flex:1;min-height:0;width:100%;max-width:900px;display:flex;flex-direction:column;gap:10px;padding:5px;margin:-5px;box-sizing:content-box;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+/* the first floor: every section a field of its colour, its topics in a row, the lines of growth between them */
+#map{gap:8px;background:linear-gradient(var(--shade),var(--shade)) var(--shade)}#mback i{font-style:normal;padding:4px 7px;margin:0 -2px 0 -6px;border-radius:7px;background:hsl(var(--h) 62% 36%);color:#fff;font-size:16px;line-height:1}#rounds.all{gap:5px}
+.sec{position:relative;flex:1 0 auto;display:flex;flex-direction:column;gap:3px;margin-left:13px;padding:4px 5px 5px;border-radius:13px;background:hsl(var(--h) 80% 58%/.24);box-shadow:inset 0 0 0 1.5px hsl(var(--h) 60% 50%/.35)}
+.sec.side{flex-grow:0;background:none;box-shadow:none;border:2px dashed hsl(var(--h) 60% 50%/.6);padding:4px}
+.sec h3,.unit h3{flex:none;margin:0;display:flex;align-items:center;gap:7px;height:14px;font-size:14px;font-weight:800;line-height:1;color:var(--on)}
+.sec .mark{display:flex;align-items:center;gap:1px}.sec .mark .lock{font-size:7px}.sec .mark i{font-style:normal;font-size:16px}.sec .mark svg{animation:none}
+.sec .cells{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
+.sec .rc{min-height:61px!important;padding:3px 5px 5px!important;gap:1px}.sec .rc.peak,.sec.side .rc{height:34px;min-height:34px!important;flex:none}.sec .top{gap:4px}.sec .top>b{min-width:19px;height:20px;padding:0 2px;font-size:13px;letter-spacing:-.03em}.sec .rc .pv{contain:size;min-height:30px}.sec.apart{flex-grow:2.6}.apart .rc .pv{min-height:38px}.sec .nm{font-size:12px;line-height:1;letter-spacing:-.03em}.sec .nm.long{font-size:10.6px}
+.grow{position:absolute;left:5px;top:5px;width:1px;height:1px;overflow:visible;z-index:1;pointer-events:none}
+.grow path{fill:none;stroke:hsl(var(--h) 25% 50%/.55);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.grow .lit{stroke:hsl(var(--h) 60% 52%)}
+.rc.peak,.side .rc{display:grid!important;grid-template-columns:auto minmax(0,1fr) 22%;grid-template-rows:100%;align-items:center;gap:8px}.sec .peak .pv,.sec.side .rc .pv{height:100%;min-height:0}.sec.side{padding:2px}.peak .nm,.side .nm{font-size:14px;white-space:nowrap}
+/* the second floor: units one under another, two rounds in a row */
+.unit{flex:none;display:flex;flex-direction:column;gap:6px;padding:7px 7px 8px;border-radius:13px;background:hsl(var(--h) 80% 58%/.24);box-shadow:inset 0 0 0 1.5px hsl(var(--h) 60% 50%/.35)}
+.unit h3{height:20px;font-size:16px}.unit h3 b{padding:2px 6px;border-radius:7px;background:hsl(var(--h) 62% 36%);color:#fff}
+.extra .top>b{background:none!important;color:hsl(var(--h) 62% 36%)!important;box-shadow:inset 0 0 0 2px hsl(var(--h) 62% 36%)}[data-theme=night] .extra .top>b{color:hsl(var(--h) 80% 78%)!important;box-shadow:inset 0 0 0 2px hsl(var(--h) 60% 60%)}
+.unit .cells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(104px,auto);gap:8px}
+.unit.wide .cells{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(92px,auto)}
+/* what comes next */
+#mnext{flex:none;width:100%;max-width:900px;display:flex;gap:8px;height:52px}
+#mnext button{min-width:0;display:flex;align-items:center;gap:8px;border-radius:15px;padding:0 12px!important;background:#22a550;color:#fff;box-shadow:0 4px 0 #13702f}
+#mnext .on1{flex:1}#mnext .more1{flex:none;background:var(--pane);color:var(--on);box-shadow:none}
+#mnext button svg{flex:none;width:30px;height:30px;stroke:none}#mnext .lock svg{width:auto;height:auto}
+#mnext .wh{flex:none;max-width:92px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left}#mnext .wh b{font-size:14px;line-height:1;padding:2px 5px;margin-left:-2px;border-radius:6px;background:hsl(var(--h) 62% 36%);color:#fff}#mnext .wh small{font-size:12px;letter-spacing:-.02em;font-weight:700;line-height:1;opacity:.85}
+#mnext .rc{flex:1;min-width:0;height:44px;display:flex;border-radius:9px;background:var(--paper);color:var(--ink)}
+#mnext .lkd{background:var(--pane);color:var(--on);box-shadow:none}#mnext .lkd.can{background:#ffd45e;color:#3c2a00;box-shadow:0 4px 0 #b98d1d}
+#mnext .price{display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px}#mnext .price b,#mnext .price small{display:flex;align-items:center;gap:4px}#mnext .price .coin{width:17px;height:17px}#mnext .price small{font-size:12px}#mnext .price u{text-decoration:none;order:-1}
+#mnext .ask{background:#1a7f3c!important;color:#fff!important}#mnext .no{animation:shake .3s}
 #rounds.up{-webkit-mask-image:linear-gradient(transparent,#000 26px);mask-image:linear-gradient(transparent,#000 26px)}
 #rounds.down{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
 #rounds.up.down{-webkit-mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 34px),transparent)}
-#rounds.few{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(66px,190px);align-content:start}
 #mback{display:none;padding-left:8px!important}#mback svg{width:26px;height:26px}
 #map.in #mback{display:flex}#map.in #mwho{display:none}
-.rc .nm{flex:1;min-width:0;font-weight:800;font-size:14px;line-height:1.05;letter-spacing:-.01em}
-.rc .pips{flex:none;display:flex;gap:4px;height:9px}.rc .pips i{flex:1;border-radius:5px;background:var(--faint)}
-.rc .pips .s1{background:linear-gradient(90deg,#f0a800 34%,var(--faint) 34%)}.rc .pips .s2{background:linear-gradient(90deg,#f0a800 67%,var(--faint) 67%)}.rc .pips .s3{background:#f0a800}.rc .pips .no{background:none;box-shadow:inset 0 0 0 1.5px var(--faint)}.rc .pips .at{box-shadow:0 0 0 2px var(--ink)}
+.rc .nm{flex:1;min-width:0;font-weight:800;font-size:13px;line-height:1.05;letter-spacing:-.01em}
+.rc .pips{flex:none;display:flex;gap:4px;height:7px}.rc .pips i{flex:1;border-radius:4px;background:var(--faint);overflow:hidden}.rc .pips u{display:block;height:100%;background:#f0a800}.rc .pips .way{background:rgba(240,168,0,.42)}.rc .pips .coin{flex:none!important;width:13px;height:13px;margin:-5px 0 -1px;background:radial-gradient(circle,#ffd23f 0 46%,#b8760f 48% 54%,#ffe27a 57% 82%,#c98a1a 92%)}.rc .pips .at{overflow:visible;box-shadow:0 0 0 2px var(--ink)}.rc .pips .at u{border-radius:4px}
 #rounds .rc{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:10px;padding:5px 6px 7px;color:var(--ink);text-align:left;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 6px/15px 15px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 6px 0/15px 15px,var(--paper);box-shadow:0 3px 8px rgba(0,0,0,.35)}
 .rc .top{flex:none;display:flex;align-items:center;gap:5px;height:24px}
 .rc .top>b{flex:none;min-width:24px;height:24px;padding:0 5px;border-radius:7px;display:grid;place-items:center;background:hsl(var(--h) 62% 36%);color:#fff;font-weight:800;font-size:16px;line-height:1}
@@ -555,8 +579,9 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 #nm{flex:1;min-width:0;height:54px;border:0;border-radius:14px;padding:0 14px;background:var(--paper);color:var(--ink);font:inherit;font-weight:800;font-size:22px;outline:3px solid var(--sel);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:manipulation}
 #namer .yes{flex:none;width:54px;height:54px;border-radius:14px;background:#22a550;color:#fff;display:grid;place-items:center}
 #namer .yes svg{width:32px;height:32px;stroke-width:3}
-@media (orientation:landscape),(min-width:720px){#rounds,#rounds.few{grid-template-columns:repeat(var(--n,4),minmax(0,1fr));grid-auto-rows:minmax(118px,260px);align-content:start;align-content:safe center}#list{max-width:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:350px){.rc .fresh{visibility:hidden}}
+@media (orientation:landscape),(min-width:720px){.unit.wide .cells{grid-template-columns:repeat(2,minmax(0,1fr))}.sec .rc .pv{min-height:46px}.sec.apart .rc .pv{min-height:60px}.unit .cells{grid-template-columns:repeat(4,minmax(0,1fr))}#list{max-width:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:384px){.sec .nm{font-size:11.2px}.sec .nm.long{font-size:9.2px}}
+@media (max-width:350px){.rc .fresh{visibility:hidden}.sec .nm{font-size:10.2px}.sec .nm.long{font-size:8.6px}.sec .top>b{min-width:16px;font-size:11px}.sec .cells{gap:7px}}
 @keyframes settle{from{transform:scale(1.14)}}
 @keyframes rise{from{transform:translateY(10px);opacity:0}}
 @keyframes nudge{0%,100%{transform:none}20%{transform:scale(1.22) rotate(-5deg)}40%{transform:scale(1.22) rotate(5deg)}60%{transform:none}}
@@ -634,7 +659,7 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
   <div id="mulo"><button data-mul="0" aria-label="multiplication as a dot"><em>3</em><em>·</em><i class="x"></i></button><button data-mul="1" aria-label="multiplication as a cross"><em>3</em><em>×</em><i class="x"></i></button><button data-mul="2" aria-label="multiplication without a sign"><em>3</em><i class="x"></i></button></div>
 </div>
 <div id="vault"><canvas id="heap"></canvas><div id="vtop"><div id="vsum"><i class="coin"></i><b id="vn">0</b></div><div id="shelf"></div><div id="stat"></div></div></div>
-<div id="map" class="over"><header><button id="mwho" class="who" aria-label="saves"></button><button id="mback" class="who" aria-label="topics"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><b></b></button><div class="sum2"><span id="mcoins"><i class="coin"></i><b></b></span><i>★</i><b id="msum"></b></div></header><div id="rounds" class="scroll"></div></div>
+<div id="map" class="over"><header><button id="mwho" class="who" aria-label="saves"></button><button id="mback" class="who" aria-label="topics"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><i></i><b></b></button><div class="sum2"><span id="mcoins"><i class="coin"></i><b></b></span><i>★</i><b id="msum"></b></div></header><div id="rounds" class="scroll"></div><div id="mnext"></div></div>
 <div id="saves" class="over">
   <form id="namer" action="#"><span id="nface"></span><input id="nm" type="text" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="name"><button type="submit" class="yes" aria-label="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l5 5L19.5 7"/></svg></button><button type="button" id="nbye" class="ic" aria-label="cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
   <div id="list"></div>
