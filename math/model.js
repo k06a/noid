@@ -58,25 +58,25 @@
     { d: [5, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11],      x: [-9, 15], acts: 4, nest: 2, cap: 600, neg: true, flip: true, recip: true, minus: true },
     { d: [6, 6], kinds: 'any',  segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7, 11, 13],  x: [-12, 15], acts: 4, nest: 3, cap: 999, neg: true, flip: true, recip: true, minus: true },
     // a new thought begins with small numbers again: the same lock several times, first at the left, then on both sides
-    { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // x + x + 3 = 11
+    { d: [2, 2], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // x + x + 3 = 11
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // 3·x + 2 = x + 10
     // systems, simple at first: the second lock turns out to be a number, then it is told by the first lock
     { d: [2, 3], kinds: 'sys',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y + 3 = 8, 2·x + y = 11
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100 },    // y = x + 2, x + y = 10
     // the lock divides: 1/a turns both sides over
-    { d: [2, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true },    // 12 / x = 3
+    { d: [3, 3], kinds: 'over', in: false, segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true },    // 24 / x + 1 = 9
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8, 16],  primes: [],                    x: [1, 20],  acts: 3, nest: 0, cap: 60, as: 2 },     // x + 21 = 34
     { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 150, as: 3 },    // 30·x = 120
     { d: [1, 1], kinds: 'md',   segs: [1, 2, 4],         primes: [2, 3, 5, 7, 11],      x: [1, 12],  acts: 3, nest: 0, cap: 600, as: 5, rich: 1 },    // 63·x = 441
     { d: [1, 1], kinds: 'a',    segs: [1, 2, 4, 8],      primes: [],                    x: [-9, 9],  acts: 3, nest: 0, cap: 30, neg: true, minus: true, below: true, as: 3 },     // x + 9 = 5
     { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8],     primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100, less: true, as: 11 },    // 5·x − 2·x + 4 = 13
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 100, wide: true, as: 12 },    // 4·x + x + 3 = 2·x + 24
-    { d: [3, 3], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) = 4
+    { d: [3, 3], kinds: 'over', in: true, segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) = 4
     { d: [4, 4], kinds: 'over', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 12],  acts: 4, nest: 0, cap: 99, neg: true, flip: true, recip: true, as: 15 },     // 24 / (x + 2) + 5 = 9
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 150, many: true, as: 14 },    // y = x + 2, x + 3·y = 14
     { d: [2, 3], kinds: 'put',  segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 200, wrap: true, as: 14 },    // y = x + 2, 2·(x + y) + 3 = 19
     // both equations are open. co: the numbers with the locks, small ones first; one line at least has a lock by itself (lone)
-    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2], lone: true, as: 14, rich: 1 },    // x + y = 10, x − y = 2
+    { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 40, neg: true, flip: true, co: [1, 1, 2], lone: true, twin: true, as: 14, rich: 1 },    // x + y = 10, x − y = 2
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8, 16],  primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 2, 3, 4], lone: true, free: true, as: 14 },    // 2·x + 3·y = 16, x − y + 4 = 7
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 1, as: 14, rich: 2 },    // 2·x + 3·y = 19, 5·x − 3·y = 16
     { d: [2, 2], kinds: 'pair', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [2, 3, 4, 5], sum: 2, as: 14, rich: 2 },    // 3·x + 2·y = 16, 3·x − 4·y = 4
@@ -102,7 +102,7 @@
     { d: [3, 3], kinds: 'any', segs: [1, 2, 4, 8], primes: [2, 3, 5], x: [-9, 9], acts: 3, nest: 0, cap: 120, neg: true, flip: true, minus: true, as: 6 },    // 5 − 2·x = 11
     { d: [5, 5], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [-12, 12], acts: 4, nest: 2, cap: 500, neg: true, flip: true, minus: true, as: 8, rich: 1 },    // five layers either side of zero
     { d: [6, 6], kinds: 'any', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7, 11], x: [-12, 15], acts: 4, nest: 2, cap: 800, neg: true, flip: true, minus: true, as: 9, rich: 1 },    // six of them
-    { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, as: 11, rich: 1 },    // 3·x + 2·x + 28 = 83
+    { d: [2, 2], kinds: 'bunch', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, as: 11, rich: 1 },    // 3·x + 2·x + 28 = 83
     { d: [2, 3], kinds: 'bunch', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, less: true, as: 11, rich: 1 },    // 7·x − 2·x − 19 = 41
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, as: 12, rich: 1 },    // 7·x + 5 = 2·x + 70
     { d: [2, 2], kinds: 'both', segs: [1, 2, 4, 8, 16], primes: [2, 3, 5, 7], x: [2, 15], acts: 3, nest: 0, cap: 220, wide: true, as: 12, rich: 1 },    // 5·x + x + 7 = 2·x + 55
@@ -132,24 +132,63 @@
     { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5],             x: [1, 9],   acts: 3, nest: 0, cap: 60, neg: true, flip: true, co: [1, 1, 2], shape: 'all', sum: 1, as: 14, rich: 2 },    // x + y + z = 14, x − y + z = 4, 2·x + y − z = 7
     { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 90, neg: true, flip: true, co: [1, 1, 2, 3], shape: 'full', box: 2, round: 2, as: 14, rich: 2 },    // 2·(x + y + z) = 28, 3·(x + y) − 7 = 20, y − z = 1
     { d: [3, 3], kinds: 'trio', segs: [1, 2, 4, 8],      primes: [2, 3, 5, 7],          x: [1, 9],   acts: 3, nest: 0, cap: 99, neg: true, flip: true, co: [1, 2, 3], shape: 'all', sum: 1, box: 1, round: 1, as: 14, rich: 2 },    // x + y + z = 16, 2·(x + y + 3·z) = 60, 3·x + 2·y + z = 28
+    // the first step of a thought by itself, no number beside the locks (bare)
+    { d: [1, 1], kinds: 'bunch', bare: true, segs: [1, 2, 4], primes: [2, 3, 5], x: [1, 9], acts: 1, nest: 0, cap: 60, as: 3 },    // 2·x + x = 12
+    { d: [1, 1], kinds: 'both', bare: true, segs: [1, 2, 4], primes: [2, 3, 5], x: [1, 9], acts: 1, nest: 0, cap: 60, as: 3 },    // 3·x = x + 8
   ];
-  // The map has two floors: topics, and the rounds of each from the simple to the hard.
-  const TOPICS = [
-    { id: 'sums',  ru: 'Плюс и минус',        en: 'Plus and minus',    rounds: [0, 1, 30, 16, 31, 32, 33, 34] },
-    { id: 'times', ru: 'Умножить, разделить', en: 'Times and divide',  rounds: [2, 35, 36, 17, 37, 18, 38, 39] },
-    { id: 'nest',  ru: 'Скобки',              en: 'Brackets',          rounds: [3, 40, 4, 41, 5, 42, 43, 44] },
-    { id: 'below', ru: 'Ниже нуля',           en: 'Below zero',        rounds: [19, 45, 46, 47, 48, 6, 8, 49, 50] },
-    { id: 'many',  ru: 'Много замков',         en: 'Many locks',        rounds: [11, 20, 12, 21, 51, 52, 53, 54] },
-    { id: 'over',  ru: 'Дроби',               en: 'Fractions',         rounds: [15, 22, 23, 55, 56, 57] },
-    { id: 'sys',   ru: 'Системы',             en: 'Systems',           rounds: [13, 14, 24, 25, 26, 27, 70, 28, 71, 29] },
-    { id: 'long',  ru: 'Длинные',             en: 'Long ones',         rounds: [7, 58, 9, 59, 10, 60] },
-    { id: 'odd',   ru: 'Хитрый пульт',        en: 'Odd dials',         rounds: [61, 63, 62, 64, 65, 66, 67, 68, 69] },
-    { id: 'trio',  ru: 'Три уравнения',       en: 'Three equations',   rounds: [72, 73, 74, 75, 76, 77] },
+  // The map is a tree of four floors: a section is how the lock stands in the task (one lock, taken away or underneath, the
+  // same one several times, several of them), a topic is the way it is set free, a unit is one new thought, and a round is
+  // practice in it. Larger numbers and longer tasks make no topic: they are rounds. In a unit the rounds go from the
+  // simple to the hard; the first ones (way, two if nothing is said) are the road, the others are there for who wants more of it: the
+  // road goes on to the next thought without them. peak: a summit, everything of the section at once; side: a branch
+  // away from the road. The road passes by both. from: what a topic grows out of, for the lines of the map; they advise, only the price locks.
+  const TREE = [
+    { id: 'one', ru: 'Один замок', en: 'One lock', topics: [
+      { id: 'sums', ru: 'Плюс и минус', en: 'Plus and minus', units: [
+        ['Один шаг', 'One step', [0]], ['Собрать число', 'Build a number', [1, 30, 16, 31, 33]]] },
+      { id: 'times', ru: 'Умножай и дели', en: 'Times and divide', from: ['sums'], units: [
+        ['Обратный ход', 'Undo it', [2, 35]], ['По частям', 'Part by part', [17, 36, 18, 39]], ['Сверху и снизу', 'Above and below', [37, 38]]] },
+      { id: 'nest', ru: 'Слои и скобки', en: 'Layers, brackets', from: ['times'], units: [
+        ['Два слоя', 'Two layers', [3, 40]], ['Замок в скобке', 'Lock in brackets', [4, 41]], ['Три слоя', 'Three layers', [5, 42]], ['Еще слои', 'More layers', [43, 44], 1]] }] },
+    { id: 'sign', ru: 'Знак и переворот', en: 'Sign and flip', topics: [
+      { id: 'below', ru: 'Ниже нуля', en: 'Below zero', from: ['nest'], units: [
+        ['Через ноль', 'Past zero', [19, 45]], ['Слои ниже нуля', 'Layers below zero', [46, 47]]] },
+      { id: 'minus', ru: 'Минус у замка', en: 'Minus the lock', from: ['below'], units: [
+        ['Сменить знак', 'Change the sign', [32, 34]], ['Минус в слоях', 'Minus in layers', [48, 6]]] },
+      { id: 'over', ru: 'Замок внизу', en: 'Lock below', from: ['nest'], units: [
+        ['Перевернуть', 'Turn it over', [55]], ['Что раньше?', 'Which first?', [15, 22, 56], 3], ['Снять дважды', 'Peel twice', [23, 57]]] },
+      { id: 'tower', ru: 'Башня', en: 'Tower', peak: true, from: ['below', 'minus', 'over'], units: [
+        ['Без минуса', 'No minus', [7]], ['Найди минус', 'Find the minus', [58, 8, 49]], ['До вершины', 'To the top', [9, 59, 10, 50, 60]]] }] },
+    { id: 'same', ru: 'Одинаковые замки', en: 'Same locks', topics: [
+      { id: 'many', ru: 'Собрать замки', en: 'Collect locks', from: ['nest'], units: [
+        ['Сосчитать замки', 'Count the locks', [78, 11, 51], 3], ['Лишние замки', 'Locks taken away', [20, 52]]] },
+      { id: 'both', ru: 'С двух сторон', en: 'Both sides', from: ['many'], units: [
+        ['Убрать поровну', 'Remove equally', [79, 12, 53]], ['Собрать и убрать', 'Collect, remove', [21, 54]]] }] },
+    { id: 'apart', ru: 'Разные замки', en: 'Different locks', topics: [
+      { id: 'put', ru: 'Подстановка', en: 'Put it in', from: ['nest'], units: [
+        ['Узнать и вставить', 'Find and put in', [13]], ['Заменить замок', 'Swap the lock', [14, 24]], ['Замена в скобке', 'Swap in brackets', [25]]] },
+      { id: 'sys', ru: 'Сложить строки', en: 'Add the lines', from: ['put'], units: [
+        ['Готовая пара', 'A ready pair', [26, 28]], ['Сделать пару', 'Make a pair', [29]], ['Прибрать строки', 'Tidy the lines', [27, 70, 71]]] },
+      { id: 'trio', ru: 'Три замка', en: 'Three locks', from: ['sys'], units: [
+        ['Цепочка', 'Chain', [72]], ['Строка в строке', 'Line in a line', [73]], ['Из трех две', 'Three into two', [74, 75]], ['Прибрать три', 'Tidy all three', [77, 76]]] }] },
+    { id: 'dial', ru: 'Хитрый пульт', en: 'Odd dial', side: true, topics: [
+      { id: 'odd', ru: 'Хитрый пульт', en: 'Odd dial', from: ['sums'], units: [
+        ['Другие шаги', 'Other steps', [61, 64, 62, 66]], ['Без единицы', 'No ones', [63, 65, 67]], ['Пульт и слои', 'Dial and layers', [68, 69]]] }] },
   ];
+  const TOPICS = TREE.flatMap((s, sec) => s.topics.map(t => ({ id: t.id, ru: t.ru, en: t.en, from: t.from || [], sec, off: !!(s.side || t.peak), peak: !!t.peak, rounds: t.units.flatMap(u => u[2]), units: t.units.map(([ru, en, rounds, way = 2]) => ({ ru, en, rounds, way: Math.min(way, rounds.length) })) })));
   const ORDER = TOPICS.flatMap(t => t.rounds);
   const topicOf = level => TOPICS.findIndex(t => t.rounds.includes(level));
-  const nameOf = level => { const t = topicOf(level); return t < 0 ? '?' : t + 1 + '.' + (TOPICS[t].rounds.indexOf(level) + 1); };      // 7.2: the second round of the seventh topic
-  const nextOf = level => ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(level) + 1)], prevOf = level => ORDER[ORDER.indexOf(level) - 1];
+  const placeOf = level => { const t = topicOf(level); if (t < 0) return null; const u = TOPICS[t].units.findIndex(u => u.rounds.includes(level)); return [t, u, TOPICS[t].units[u].rounds.indexOf(level)]; };      // topic, unit, round in the unit
+  const nameOf = level => { const p = placeOf(level); return p ? p.map(n => n + 1).join('.') : '?'; };      // 7.2.1: the first round of the second unit of the seventh topic
+  // The road: from a round to the next one of its unit, from the last one of the road in it to the next thought, from a topic to the next topic that
+  // is not a summit or a branch. Who has gone beyond the road in a unit goes on there to its end. At the end of a summit, a branch or everything: none
+  const nextOf = level => {
+    const [t, u, i] = placeOf(level), T = TOPICS[t], U = T.units[u]; if (i + 1 < U.rounds.length && i + 1 != U.way) return U.rounds[i + 1];
+    if (T.units[u + 1]) return T.units[u + 1].rounds[0]; const N = T.off ? null : TOPICS.slice(t + 1).find(o => !o.off); return N ? N.rounds[0] : null;
+  };
+  const ROAD = []; for (let k = ORDER[0]; k != null; k = nextOf(k)) ROAD.push(k);
+  const moreOf = level => { const [t, u, i] = placeOf(level), U = TOPICS[t].units[u]; return i + 1 == U.way && U.rounds[i + 1] != null ? U.rounds[i + 1] : null; };      // the harder one the road passes by
+  const prevOf = level => ORDER[ORDER.indexOf(level) - 1];
 
   // The picture of each level on the map of rounds: one example a player should expect there once the round is warm.
   const SHOW = [
@@ -168,7 +207,7 @@
     [[['m', 5], ['a', 3]], 4, 2],
     [[['m', 2], ['y', 1]], 3, 0, [[['a', 3]], 5]],
     [[['y', 1]], 4, 0, [[], 6, 1]],
-    [[['r', 1], ['m', 12]], 4],
+    [[['r', 1], ['m', 24], ['a', 1]], 3],
     [[['a', 21]], 13],
     [[['m', 30]], 4],
     [[['m', 63]], 7],
@@ -231,6 +270,8 @@
     lines([4, 5, 6], [1, 1, 1], [1, -1, 1], [2, 1, -1]),
     lines([6, 5, 3], [1, 1, 1, ['m', 2]], [1, 1, 0, ['m', 3], ['a', -7]], [0, 1, -1]),
     lines([3, 6, 7], [1, 1, 1], [1, 1, 3, ['m', 2]], [3, 2, 1]),
+    [[['b', [2, 1]]], 4],
+    [[['m', 3]], 4, 1],
   ].map(q => q.layers ? q : (([L, x, rx, y]) => Array.isArray(L[0]) && typeof L[0][0] == 'number' ? twin(x, rx, L.map(([a, b, n]) => lineOf(a, b, n || 0, x, rx))) : task(layersOf(L), x, rx, y && { layers: layersOf(y[0]), y: y[1], rx: y[2] || 0 }))(q));
   const MAXL = LEVELS.length - 1;
   // the picture of a free system: the numbers of its locks, then its lines, each the numbers with the locks and the layers round them
@@ -632,6 +673,11 @@
       return true;
     };
     const sums = sumsBy.flat(), easy = c.d[0] > 3 ? Math.ceil(k.acts / 2) : k.acts, some = () => R() < (c.d[0] > 3 ? .35 : .7) ? k.acts : ri(1, easy), sum = () => pick(sumsBy[some()] || sums);
+    if (c.bare) for (let tries = 0; tries < 400; tries++) {
+      const x = ri(c.x[0], c.x[1]), both = c.kinds == 'both', a = pick(q < .35 ? [2, 3] : [2, 3, 4, 5]), rx = both ? ri(Math.max(1, a - 3), a - 1) : 0, n = both ? (a - rx) * x : 0, b = pick(q < .35 ? [[1, 1], [2, 1], [1, 1, 1]] : [[2, 1], [1, 1, 1], [3, 2], [1, 3, 1], [4, 1]]);
+      if (both && (!onDial(a - rx) || addCost(n, c.segs) > 2)) continue;
+      const L = [both ? { k: 'm', v: a } : { k: 'b', v: b }]; return { layers: L, x, rhs: value(L, x) - rx * x, rx, par: par(L, c, rx) };
+    }
     if (c.kinds == 'bunch' || c.kinds == 'both') for (let tries = 0; tries < 400; tries++) {
       const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), wide = c.kinds == 'both' && (c.wide || q > .6 && R() < .5);
       const bunch = pick(c.less ? q < .35 ? [[3, -1], [2, -1], [4, -2]] : [[5, -2], [4, -1], [6, -2], [7, -2], [3, 2, -1], [6, -1, -2]] : q < .35 ? [[1, 1], [1, 1, 1], [2, 1]] : [[1, 1, 1], [2, 1], [3, -1], [1, 3], [4, -1], [3, 2], [2, 1, 2], [6, -2]]), a = c.kinds == 'both' ? pick(q < .35 ? [2, 3, 4] : [3, 4, 5, 6, 7]) : 0;
@@ -667,6 +713,7 @@
       } else { const lone = R() < .5; P.push(lineOf(co(), co(), 0, x, y), lone ? lineOf(1, sg() * co(), 0, x, y) : lineOf(co(), sg(), 0, x, y)); }
       if (c.free && k.acts > 1) { const i = R() < .5 ? 0 : 1, n = sum() * sg(); P[i] = lineOf(P[i].a, P[i].b, n, x, y); }
       if (c.box && !boxed(P, { x, y })) continue;
+      if (c.twin && Math.abs(P[0].a) != Math.abs(P[1].a) && Math.abs(P[0].b) != Math.abs(P[1].b)) continue;      // one lock stands in both lines alike
       if (R() < .5) P.reverse();
       const [e, f] = P; if (x == y || P.some(l => l.r <= 0 || l.r > c.cap || tells(l)) || e.a * f.b == f.a * e.b) continue;
       const t = twin(x, y, P), way = ways(P, c); if (!way || way.length < 2 + k.acts || way.length > 4 + 2 * k.acts + (c.box ? 2 * c.round : 0)) continue;
@@ -687,7 +734,7 @@
     }
     // the lock divides a number: 12 / x, then 12 / (x + 1) or 12 / x + 5
     if (c.kinds == 'over') for (let tries = 0; tries < 2000; tries++) {
-      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), n2 = sum() * (R() < .3 ? -1 : 1), inside = c.d[0] > 3 || c.d[0] > 2 && R() < .5, outside = c.d[0] > (inside ? 3 : 2), y = inside ? x + n : x;
+      const x = ri(c.x[0], c.x[1]), n = sum() * (R() < .4 ? -1 : 1), n2 = sum() * (R() < .3 ? -1 : 1), inside = c.in != null ? c.in : c.d[0] > 3 || c.d[0] > 2 && R() < .5, outside = c.d[0] > (inside ? 3 : 2), y = inside ? x + n : x;
       const N = pick(timesBy[k.acts].filter(v => y > 0 && v % y == 0)); if (!N || k.acts > 1 && (y == 1 || y == N)) continue;
       const L = [{ k: 'r', v: 1 }, { k: 'm', v: N }]; if (inside) L.unshift({ k: 'a', v: n }); if (outside) L.push({ k: 'a', v: n2 });
       const v = value(L, x); if (v > 0 && v <= c.cap) return { layers: L, x, rhs: v, rx: 0, par: par(L, c) };
@@ -804,10 +851,11 @@
     return p;
   }
   // ---- what a round costs ----
-  // The first round of every topic is free, the others are bought. The price grows along the ladder: it is counted in the
-  // stacks of the round before it, two of them at first and more with every step, so a harder round is the way to the next one.
+  // The first round of every topic is free, the others are bought, and in a topic each costs more than the one before. It is counted in the
+  // stacks of the round before it: on the road two of them, so one good play of a round pays for the next thought; for
+  // the harder rounds beside the road, on the summits and the branch more with every step.
   const tidyUp = v => { const s = v < 50 ? 5 : v < 200 ? 10 : v < 1000 ? 50 : 100; return Math.ceil(v / s) * s; };
-  const PRICES = TOPICS.map(t => t.rounds.reduce((a, k, i) => a.concat(i ? tidyUp(Math.max(a[i - 1] * 1.2, stake(worth(SHOW[t.rounds[i - 1]], LEVELS[t.rounds[i - 1]])) * (1.5 + i / 2))) : 0), []));
+  const PRICES = TOPICS.map(t => t.rounds.reduce((a, k, i) => { const w = i && stake(worth(SHOW[t.rounds[i - 1]], LEVELS[t.rounds[i - 1]])); return a.concat(!i ? 0 : ROAD.includes(k) ? tidyUp(Math.max(a[i - 1] + 1, w * 2)) : tidyUp(Math.max(a[i - 1] * 1.2, w * (1.5 + i / 2)))); }, []));
   const price = level => { const t = topicOf(level); return t < 0 ? 0 : PRICES[t][TOPICS[t].rounds.indexOf(level)]; };
   // the moves wasted by the last one: need and now are the shortest ways before it and after it
   const detour = (need, now) => Math.max(0, now - need + 1);
@@ -831,7 +879,7 @@
     return { hit, more: nums.some(n => ('' + n).length > buf.length && ('' + n).startsWith(buf)) };
   }
 
-  const api = { PRIMES, LEVELS, TOPICS, ORDER, topicOf, nameOf, nextOf, prevOf, SHOW, MAXL, LATE, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, clock, paceOf, grade, feel, EASIER, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, fromOf, VARS, LS, RS, lineOf, lineAt, lineText, twin, ways, ODDS, luck, roll, typed };
+  const api = { PRIMES, LEVELS, TREE, TOPICS, ORDER, topicOf, placeOf, nameOf, ROAD, nextOf, moreOf, prevOf, SHOW, MAXL, LATE, step, cfg, addPath, addCost, factors, clone, value, ratio, num, nest, depth, total, text, right, say, task, copySys, ready, put, opened, opText, tidy, apply, solve, par, make, ladder, knobs, cost, products, clock, paceOf, grade, feel, EASIER, least, heatOf, warm, gainOf, stake, worth, price, pot, detour, tells, goes, fromOf, VARS, LS, RS, lineOf, lineAt, lineText, twin, ways, ODDS, luck, roll, typed };
   if (typeof module == 'object' && module.exports) module.exports = api;
   else root.NoidMath = api;
 })(typeof self != 'undefined' ? self : this);
