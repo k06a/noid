@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b98a57">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="version" content="1.35">
+<meta name="version" content="1.36">
 <title>NOID Math</title>
 <script>
 // Day or night, set before anything is drawn. 'auto', the default, goes with the phone and changes when it does.
@@ -262,6 +262,27 @@ svg.grid{width:14px;height:14px;fill:currentColor;stroke:none}
 .tap.hint,.tap.nudge{animation:nudge .9s ease-in-out infinite}
 .tap.no{animation:shake .3s}
 .idle .tap,.demo-on .tap,.safe .tap{animation:none}
+/* a bunch is one button: the locks in it and the green signs between them */
+.sh.join{position:relative;background:var(--card);border-radius:.42em;cursor:pointer;box-shadow:0 0 0 .07em var(--good),0 .15em 0 .07em var(--good);animation:tapme 1.8s ease-in-out infinite}
+.join .tap{background:none;box-shadow:none;animation:lean 1.8s ease-in-out infinite;padding:.1em .04em}
+.join>i{display:grid;place-items:center;width:.92em;height:.92em;margin:0 -.06em;border-radius:50%;background:var(--good);color:#fff;font-weight:800;line-height:1;z-index:1;animation:throb 1.8s ease-in-out infinite}
+@keyframes lean{50%{transform:translateX(calc(var(--dx,0em)*.09))}}
+.sh.join.off{box-shadow:none;background:none;animation:none}.join.off>*{animation:none}.join.off>i{background:none;color:inherit}
+.sh.join.hint,.sh.join.nudge{background:#ffe27a;animation:tapme .9s ease-in-out infinite}
+.idle .sh.join,.demo-on .sh.join,.safe .sh.join,.idle .join>*,.demo-on .join>*,.safe .join>*{animation:none}
+/* the hand that shows the tap */
+.tap{position:relative}
+.hand{position:absolute;z-index:4;left:var(--at,50%);top:66%;width:.74em;height:1.06em;margin-left:-.33em;pointer-events:none;filter:drop-shadow(0 .05em .06em rgba(20,8,0,.4));animation:hand 4s ease-in-out .5s infinite both}
+.gh{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:.06em;pointer-events:none;color:var(--good);animation:ghost 4s ease-in-out .5s infinite both}
+.join.coach>.term{animation:joinin 4s ease-in-out .5s infinite both}.join.coach>i{animation:signoff 4s ease-in-out .5s infinite both}
+.takes{position:absolute;z-index:3;right:-.16em;top:-.3em;padding:.06em .16em;border-radius:.3em;background:var(--good);color:#fff;font-size:.5em;line-height:1.1;display:flex;align-items:center;pointer-events:none;animation:ghost 4s ease-in-out .5s infinite both}
+.sh:has(>.takes),.lhs:has(>.takes){position:relative}
+.idle .hand,.demo-on .hand,.safe .hand,.idle .gh,.demo-on .gh,.safe .gh,.idle .takes,.demo-on .takes,.safe .takes{display:none}
+@media (prefers-reduced-motion:reduce){.sh.join,.join>*,.join.coach>*,.hand{animation:none}.gh,.takes{display:none}}
+@keyframes hand{0%,12%{transform:translate(.5em,.7em);opacity:0}30%{transform:none;opacity:1}37%{transform:translateY(-.06em) scale(.84)}44%,72%{transform:translateY(.06em);opacity:1}86%,100%{transform:translate(.5em,.7em);opacity:0}}
+@keyframes joinin{0%,37%{transform:none;opacity:1}47%{transform:translateX(var(--dx,0em));opacity:1}50%,74%{transform:translateX(var(--dx,0em));opacity:0}77%{transform:translateX(var(--dx,0em));opacity:1}88%,100%{transform:none;opacity:1}}
+@keyframes signoff{0%,37%{opacity:1;transform:none}30%{transform:scale(1.2)}44%,80%{opacity:0;transform:scale(.4)}90%,100%{opacity:1;transform:none}}
+@keyframes ghost{0%,45%{opacity:0}51%,73%{opacity:1}78%,100%{opacity:0}}
 @keyframes tapme{50%{box-shadow:0 0 0 .055em var(--good),0 .13em 0 .055em var(--good),0 0 .5em .14em var(--good)}}
 .tok .lock,.calc .lock,#hist em .lock{font-size:.62em;vertical-align:middle}
 .rc em.x{background:#1c7a3c;display:flex;align-items:center;gap:1px}.rc em.x .lock{font-size:6.5px}

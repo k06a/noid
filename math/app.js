@@ -291,7 +291,7 @@
     let h = core ? core.h : lock(mini, y), under = '', deepIn = false; const over = i => i ? 'aby'.includes(L[i - 1].k) : !!core;      // a product over a sum needs brackets
     L.forEach((l, i) => {
       const t = i == L.length - 1 && !mini ? ' top' : '';
-      if (l.k == 'b') return h = `<span class="sh b${t}">${l.v.map((c, j) => (j || c < 0 ? `<i>${c < 0 ? '−' : '+'}</i>` : '') + term(Math.abs(c), 0, mini)).join('')}</span>`;
+      if (l.k == 'b') return h = `<span class="sh b${mini ? '' : ' join'}${t}">${l.v.map((c, j) => (j || c < 0 ? `<i>${c < 0 ? '−' : '+'}</i>` : '') + term(Math.abs(c), 0, mini)).join('')}</span>`;
       if (l.k == 'y') return h = `<span class="sh y${t}">${h}<span class="chip"><i>${l.v < 0 ? '−' : '+'}</i>${term(Math.abs(l.v), null, mini, 1)}</span></span>`;
       if (l.k == 'a' && l.v > 0 && i && L[i - 1].k == 'n') h = `<span class="sh a${t}"><span class="chip"${room(l.v, mini)}><b>${l.v}</b>${dots(l.v, mini)}</span>${h}</span>`;      // 5 − x
       else if (l.k == 'r' || l.k == 'm' && i && L[i - 1].k == 'r') {      // 12 ÷ x: one layer over the other is one card
@@ -373,7 +373,8 @@
   const toOp = (arm, v) => arm == 'y' ? pairOf(S) ? { k: 'y', on: v || 0 } : { k: 'y' } : arm == 's' ? v.from == null ? { k: 's', v, on: S.on } : { k: 's', v: v.v, on: S.on, from: v.from } : arm == 'x' ? v.z ? Object.assign({ k: 'x' }, v) : { k: 'x', v } : S.on ? Object.assign(dialOp(arm, v), { on: S.on }) : dialOp(arm, v);
   const dialOp = (arm, v) => arm == 'r' ? { k: 'r', v: 1 } : arm == 'n' ? { k: 'n', v: -1 } : arm == '+' ? { k: 'a', v } : arm == '-' ? { k: 'a', v: -v } : { k: arm == '*' ? 'm' : 'd', v };
   const armOf = op => 'xyrs'.includes(op.k) ? op.k : op.k == 'n' ? 'n' : op.k == 'a' ? (op.v < 0 ? '-' : '+') : op.k == 'm' ? '*' : '/';
-  const segEl = (arm, v, op) => arm == 's' ? op && op.from != null ? eq.querySelector(`.ln[data-l="${op.from}"] .pm [data-v="${op.v}"]`) : $(`#sums [data-v="${v}"]`) : op && pairOf(S) && (arm == 'x' || arm == 'y') ? eq.querySelector(`.ln[data-l="${op.on || 0}"]` + (arm == 'x' ? ` .mv[data-z="${op.z}"][data-side="${op.side}"]` : '')) : arm == 'y' ? eq.querySelector('.ln.ready') : arm == 'x' ? eq.querySelector(`.tap[data-x="${v}"]`) : arm == 'n' || arm == 'r' ? dial.querySelector(arm == 'n' ? '.flip' : '.rec') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
+  const segEl = (arm, v, op) => arm == 's' ? op && op.from != null ? eq.querySelector(`.ln[data-l="${op.from}"] .pm [data-v="${op.v}"]`) : $(`#sums [data-v="${v}"]`) : op && pairOf(S) && (arm == 'x' || arm == 'y') ? eq.querySelector(`.ln[data-l="${op.on || 0}"]` + (arm == 'x' ? ` .mv[data-z="${op.z}"][data-side="${op.side}"]` : '')) : arm == 'y' ? eq.querySelector('.ln.ready') : arm == 'x' ? tapOf(v) : arm == 'n' || arm == 'r' ? dial.querySelector(arm == 'n' ? '.flip' : '.rec') : dial.querySelector(`.arm[data-arm="${arm}"] .seg[data-v="${Math.abs(v)}"]`);
+  const tapOf = v => { const t = eq.querySelector(`.tap[data-x="${v}"]`); return t && (t.closest('.join') || t); };      // what is tapped: a bunch is one button
   const pt = (r, a) => (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2);
   function cells(arm) {      // the numbers of an arm with their places: ring, middle and half width in degrees
     const list = nums(arm), [from, way] = SPAN[arm], res = []; let i = 0;
@@ -414,9 +415,34 @@
       if (el) el.classList.toggle('dim', live && !M.apply(S, toOp(arm, v), S.cfg).ok);
     }
     for (const el of eq.querySelectorAll('.tap')) el.classList.toggle('dim', live && !M.apply(S, toOp('x', +el.dataset.x), S.cfg).ok);
+    lean(); coach();
     if (pairOf(S)) { for (const el of eq.querySelectorAll('.ln.ready')) if (!M.apply(S, { k: 'y', on: +el.dataset.l }, S.cfg).ok) el.classList.remove('ready'); for (const el of eq.querySelectorAll('.mv')) el.classList.toggle('dim', live && !M.apply(S, mvOp(el), S.cfg).ok); if (pairOf(S).length < 3) for (const v of [1, -1]) segEl('s', v).classList.toggle('dim', live && !M.apply(S, toOp('s', v), S.cfg).ok);
       for (const el of eq.querySelectorAll('.pm button')) { const v = pmOf(el); el.classList.toggle('dim', live && v.from != S.on && !M.apply(S, toOp('s', v), S.cfg).ok); } }
     for (const w of ['n', 'r']) { const hub = segEl(w); if (hub) hub.classList.toggle('dim', live && !M.apply(S, toOp(w), S.cfg).ok); }
+  }
+  // Locks that stand together, x + x, are one button with a green + in it, and they lean to each other: they want to be one.
+  // Until the player has done it three times by hand (save.taps), and again whenever they are stuck, a hand shows the
+  // tap and what comes of it: the locks slide into 2·x and part again. At the right the hand shows that the lock is taken from both sides
+  const HAND = '<svg class="hand" viewBox="0 0 64 92"><path d="M17 72h32v20H17z" fill="#3f93ff" stroke="#173c78" stroke-width="4"/><rect x="12" y="64" width="42" height="13" rx="6" fill="#fff" stroke="#173c78" stroke-width="4"/><path d="M22 10a7 7 0 0114 0v22c10-3 22 0 22 12 0 12-4 20-10 22H20C12 62 6 52 5 44c0-7 8-9 12-3l5 5z" fill="#ffcf9e" stroke="#8a4a1d" stroke-width="4" stroke-linejoin="round"/><path d="M36 33v9M45 33v9" stroke="#8a4a1d" stroke-width="3.5" stroke-linecap="round"/></svg>';
+  function lean() {
+    for (const j of eq.querySelectorAll('.join')) {
+      j.classList.toggle('off', !!j.querySelector('.tap.dim')); const b = j.getBoundingClientRect(), em = parseFloat(getComputedStyle(j).fontSize);
+      for (const e of j.children) { const q = e.getBoundingClientRect(); e.style.setProperty('--dx', ((b.left + b.width / 2 - q.left - q.width / 2) / em).toFixed(2) + 'em'); }
+    }
+  }
+  function coach(stuck) {
+    if (S.phase != 'play' || S.sys || eq.querySelector('.hand')) return;
+    const done = save.taps || [0, 0], j = eq.querySelector('.join:not(.off)'), t = !j && S.rx > 0 && tapOf(S.rx);
+    if (j && (stuck || done[0] < 3)) {
+      const sum = S.layers.find(l => l.k == 'b').v.reduce((a, b) => a + b, 0); j.classList.add('coach');
+      j.insertAdjacentHTML('beforeend', `<span class="gh">${sum < 0 ? '−' : ''}${term(Math.abs(sum), null, true)}</span>${HAND}`);
+      const b = j.getBoundingClientRect(), q = j.querySelector(':scope>.term~i').getBoundingClientRect(); j.style.setProperty('--at', ((q.left + q.width / 2 - b.left) / b.width * 100).toFixed(1) + '%');      // the finger is on the sign
+    } else if (t && !t.classList.contains('dim') && (stuck || done[1] < 3)) {
+      const less = `<span class="takes">${opHtml(toOp('x', S.rx))}</span>`; t.classList.add('coach');
+      t.insertAdjacentHTML('beforeend', less + HAND); eq.querySelector('.sh.top, .lhs').insertAdjacentHTML('beforeend', less);
+    } else return;
+    for (const c of eq.querySelectorAll('.gh .code,.takes .code')) c.dataset.k = 0;      // the guess is dialled on them too
+    codes();
   }
   const pmOf = el => ({ v: +el.dataset.v, from: +el.closest('.ln').dataset.l });
   const mvOp = el => ({ k: 'x', z: el.dataset.z, side: el.dataset.side, on: +el.closest('.ln').dataset.l });
@@ -459,7 +485,7 @@
   function press(arm, v) { if (S.phase == 'play' && !S.paused && !S.held) { pickMove(); doOp(toOp(arm, v)); } }
 
   // locks are tapped where they stand: at the right they are taken from both sides, in a bunch they are put together
-  eq.addEventListener('pointerdown', e => { const t = e.target.closest('.tap'); if (t) { wake(); kbArm(null); return press('x', +t.dataset.x); }
+  eq.addEventListener('pointerdown', e => { const j = e.target.closest('.join'), t = j ? j.querySelector('.tap') : e.target.closest('.tap'); if (t) { wake(); kbArm(null); return press('x', +t.dataset.x); }
     // in a system a line is chosen for the dial by a tap; one that says what its lock is, or that lock itself where it
     // stands in the other line, is put in its place
     const l = e.target.closest('.ln'); if (!l || S.phase != 'play' || S.paused || S.held) return;
@@ -627,6 +653,7 @@
     }
     const hue = HUE[op.k];
     S.hist.push({ html: past(S, op), op, name }); if (!auto) S.ops.push(op);
+    if (!auto && op.k == 'x' && !P) { const n = save.taps = save.taps || [0, 0]; n[r.fx == 'fuse' ? 0 : 1]++; }
     if (P) { const own = 'xys'.includes(op.k); if (r.sys) { if (!own) r.sys.pair[li].shown = r.was; } else S.shown = own ? r.rhs : r.was; }
     else if (r.sys) r.sys.shown = li ? S.sys.shown : r.sys.rhs;
     S.layers = r.layers; S.rhs = r.rhs; S.rx = r.rx; S.sys = r.sys; S.on = P ? r.sys ? nextLine(r.sys.pair, r.line) : 0 : r.sys && !M.ready(r.sys) ? li : 0; S.moves++; S.idle = 0;
@@ -641,6 +668,7 @@
     play([
       [0, fast => {
         if (fast) return;
+        if (r.fx == 'fuse' && !far) for (const e of at.querySelectorAll('.join>:not(.hand,.gh)')) e.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${e.style.getPropertyValue('--dx') || 0})`, opacity: e.matches('.term') ? 1 : 0 }], { duration: 240, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' });      // they run into each other
         if (r.fx != 'fuse') fly(label, 'tok', col, from, lt, 240, hue);
         if (P && putIn) for (const j of r.to.slice(1)) fly(toldIn(P, li, j), 'tok', col, from, mid(row(j).querySelector(`[data-z="${M.tells(P[li])}"]`)), 240, hue);      // it goes to every line that needs it, at once
         if (!own) fly(label, 'tok', col, from, [nr.right + 26, nr.top + nr.height / 2], 240, hue);
@@ -1137,7 +1165,7 @@
       if (!pick.draft || now - pick.at > 4000) S.used += dt;      // the time this answer takes; choosing the digits of a guess is not counted
       // stuck: first the outer layer stirs, then the number that takes it off lights up (and the stars are fewer)
       const fresh = save.n < 2 || save.hold != null, usual = save.pace || 8, a = fresh ? 6 : Math.max(10, usual * 2.5), b = fresh ? 12 : Math.max(20, usual * 5);
-      if (S.phase == 'play' && S.idle > a) { const top = S.sys && (M.ready(S.sys) || pairOf(S)) ? eq.querySelector('.ln.ready') || eq.querySelector('.ln.on .mv:not(.dim)') : S.sys ? row(1).querySelector('.sh.top') : (S.rx || S.layers.length && S.layers[S.layers.length - 1].k == 'b') && eq.querySelector(`.tap[data-x="${S.rx}"]`) || eq.querySelector('.sh.top'); top && top.classList.add('nudge'); }
+      if (S.phase == 'play' && S.idle > a) { const top = S.sys && (M.ready(S.sys) || pairOf(S)) ? eq.querySelector('.ln.ready') || eq.querySelector('.ln.on .mv:not(.dim)') : S.sys ? row(1).querySelector('.sh.top') : (S.rx || S.layers.length && S.layers[S.layers.length - 1].k == 'b') && tapOf(S.rx) || eq.querySelector('.sh.top'); if (top && !top.querySelector('.hand')) top.classList.add('nudge'); if (top && top.matches('.join,.tap')) coach(true); }
       if (S.phase == 'play' && S.idle > b && !document.querySelector('#dial .hint,#sums .hint,#eq .hint')) {
         const op = M.solve(S.layers, S.cfg, S.rx, S.sys)[0]; if (op && (pairOf(S) ? S.on != (op.on || 0) : op.on && !S.on)) { focus(op.on); dims(); }
         const el = op && segEl(armOf(op), op.v, op);
