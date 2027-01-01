@@ -443,6 +443,15 @@ eq(await page.evaluate(() => [[1, 0], [36, 36], [137, 36], [500, 90], [20000, 10
   eq([await say(), await look()], ['y = x + 2, x + y = 10', [0, 32, 'play', 2, true, true]], 'the second lock is told by the first'); await shot('math-22-system-told');
   await tapAt('#eq .ln[data-l="0"] .lock.u1'); await sleep(1000); eq(await say(), 'x + x + 2 = 10', 'the lock itself can be tapped too, and an expression comes in its place');
   await tapAt('#eq .tap'); await sleep(300); await tapSeg('-', 2); await tapSeg('/', 2); await sleep(50); eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.rhs]), ['won', 4], 'the same locks are joined');
+  // a bunch is one button, and a hand shows it until the player has done it three times, and again when they are stuck
+  { const bunch = (taps, L = [['b', [1, 1]]], x = 4, rx) => page.evaluate((taps, L, x, rx) => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(78.2); NOIDMATH.save.taps = taps; NOIDMATH.set(L, x, true, rx); return NOIDMATH.text(); }, taps, L, x, rx);
+    const see = () => page.evaluate(() => [document.querySelectorAll('#eq .join').length, !!document.querySelector('#eq .join .hand'), (document.querySelector('#eq .gh b') || {}).textContent || '', document.querySelectorAll('#eq .takes').length]);
+    await bunch([0, 0]); await sleep(60); eq(await see(), [1, true, '2', 0], 'a hand shows that two locks become 2·x');
+    await tapAt('#eq .join>i'); await sleep(900); eq([await say(), await see(), await page.evaluate(() => NOIDMATH.save.taps)], ['2·x = 8', [0, false, '', 0], [1, 0]], 'the green plus joins them');
+    await bunch([3, 0]); await sleep(60); eq(await see(), [1, false, '', 0], 'who has done it three times sees no hand');
+    await page.evaluate(() => { NOIDMATH.S.idle = 999; }); await sleep(120); eq((await see())[1], true, 'but it comes to who is stuck');
+    await bunch([3, 0], [['m', 2]], 4, 1); await sleep(60); eq([await say(), await page.evaluate(() => [document.querySelectorAll('#eq .tap .hand').length, document.querySelectorAll('#eq .takes').length])], ['2·x = x + 4', [1, 2]], 'a lock at the right is shown to leave both sides');
+    await tapAt('#eq .tap .lock'); await sleep(900); eq([await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.save.taps])], [['won', [3, 1]]], 'and it does'); await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.save.taps = [9, 9]; }); }
   await page.evaluate(() => { NOIDMATH.flush(); NOIDMATH.flush(); NOIDMATH.level(13.2); NOIDMATH.set([['m', 2], ['y', 1]], 3, true, 0, [[['a', 3]], 5]); NOIDMATH.S.on = 0; NOIDMATH.S.idle = 999; }); await sleep(120);
   eq(await page.evaluate(() => [NOIDMATH.S.on, !!document.querySelector('#dial .hint')]), [1, true], 'the hint goes to the line it is about');
   await page.keyboard.press('-'); await page.keyboard.press('2'); await sleep(300); await page.keyboard.press('-'); await page.keyboard.press('1'); await sleep(700); await page.keyboard.press('y'); await sleep(60); eq(await say(), '2·x + 5 = 11', 'and it all works at the keyboard');
@@ -618,7 +627,7 @@ await shot('math-10-landscape');
     eq(await page.evaluate(() => [NOIDMATH.S.phase, NOIDMATH.S.moves]), ['play', 0], 'a kept lock that does not add up is dropped for a new one');
 
     // several locks: they are tapped where they stand, and a reload keeps those too
-    const on = () => page.evaluate(() => [NOIDMATH.text(), NOIDMATH.S.pot, document.querySelectorAll('#eq .lock').length, NOIDMATH.S.phase]), tapLock = async () => { const p = await page.evaluate(() => { const r = document.querySelector('#eq .tap:not(.dim)[data-x="' + NOIDMATH.S.rx + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, Math.min(r.width, r.height)]; }); ok(p[2] > 30, 'a lock to tap is large enough: ' + p[2]); await page.touchscreen.tap(p[0], p[1]); };
+    const on = () => page.evaluate(() => [NOIDMATH.text(), NOIDMATH.S.pot, document.querySelectorAll('#eq .lock:not(.gh *,.takes *)').length, NOIDMATH.S.phase]), tapLock = async () => { const p = await page.evaluate(() => { const r = document.querySelector('#eq .tap:not(.dim)[data-x="' + NOIDMATH.S.rx + '"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, Math.min(r.width, r.height)]; }); ok(p[2] > 30, 'a lock to tap is large enough: ' + p[2]); await page.touchscreen.tap(p[0], p[1]); };
     await page.evaluate(() => { NOIDMATH.screen(''); NOIDMATH.level(12.7); NOIDMATH.set([['b', [4, 1]], ['a', 3]], 7, true, 2); }); await sleep(150);
     eq(await on(), ['4·x + x + 3 = 2·x + 24', 32, 3, 'play'], 'locks on both sides'); await tapLock(); await sleep(900);
     eq(await on(), ['4·x + x − 2·x + 3 = 24', 18, 3, 'play'], 'the locks at the right are taken from both sides');

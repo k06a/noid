@@ -1,4 +1,7 @@
 [
+  { "v": "1.36", "date": "2027-01-01",
+    "en": ["Lock + lock is now one button with a green plus: the locks lean to each other, and a tap anywhere on them puts them together", "The first times, and whenever you are stuck, a hand shows where to tap and what comes of it", "The same hand shows that a lock at the right is taken from both sides"],
+    "ru": ["Замок + замок теперь одна кнопка с зеленым плюсом: замки тянутся друг к другу, и нажатие в любое место складывает их", "Первые разы и когда ты застрял, рука показывает, куда нажать и что получится", "Та же рука показывает, что замок справа снимается сразу с двух сторон"] },
   { "v": "1.35", "date": "2026-12-31",
     "en": ["Coins in the lying roll have thickness: every coin shows its ribbed edge, the last one its face", "Where many coins lie in little room, several are drawn as one thick coin, and the length still tells the prize coin by coin", "All rolls of a lock keep one scale: a longer roll is a bigger prize, a cut one is shorter", "Nothing sticks out of the screen on the narrowest phones"],
     "ru": ["У монет в лежащей стопке появилась толщина: у каждой видно ребристое ребро, у последней еще и лицо", "Где монет много, а места мало, несколько рисуются одной толстой, а длина по-прежнему показывает награду до монеты", "У всех стопок замка один масштаб: длиннее стопка, больше награда, отрубленная короче", "На самых узких телефонах ничего не вылезает за экран"] },
